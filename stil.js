@@ -32,6 +32,8 @@ export const FEST = {                     // in jeder Stimmung gleich
   holz: ['#080405', '#170c0b', '#2c1712', '#4a281b', '#6d3f27', '#956038', '#c28d57'],
   robe: ['#100405', '#260709', '#470c0f', '#761717', '#a82a20', '#d2503a', '#f0906a'],
   bronze: ['#0b0705', '#241409', '#4a2c12', '#7d4f1f', '#b07c35', '#dcb163', '#fbe6a8'],
+  ranke: ['#050c07', '#0d2113', '#1c4220', '#34702e', '#62a544', '#a4d86a', '#e4f7a4'],
+  reich: ['#e8792f', '#5fb4e8', '#9fb0b4', '#7cc455', '#e6dcc0', '#dcb163'],   // Pulver, Arkan, Stein, Wildwuchs, Gebein, Uhrwerk
   nacht: '#040406', knochen: '#e6dcc0',
 };
 
@@ -73,8 +75,9 @@ export const grain = (x, y) => grainTile[(y & 127) * GR + (x & 127)];
 
 // Zeichenplatte: je Pixel Rampe + Helligkeit
 export class Plate {
-  constructor(w, h) { this.w = w; this.h = h; this.tone = new Float32Array(w * h); this.ramp = new Int8Array(w * h).fill(-1); }
-  put(x, y, ramp, tone) { if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const i = y * this.w + x; this.ramp[i] = ramp; this.tone[i] = tone; }
+  constructor(w, h) { this.w = w; this.h = h; this.tone = new Float32Array(w * h); this.ramp = new Int8Array(w * h).fill(-1); this.x0 = 0; this.x1 = w; }
+  wipe(x0, x1) { this.x0 = Math.max(0, x0); this.x1 = Math.min(this.w, x1); for (let y = 0; y < this.h; y++) this.ramp.fill(-1, y * this.w + this.x0, y * this.w + this.x1); }   // Streifen neu zeichnen
+  put(x, y, ramp, tone) { if (x < this.x0 || y < 0 || x >= this.x1 || y >= this.h) return; const i = y * this.w + x; this.ramp[i] = ramp; this.tone[i] = tone; }
   add(x, y, d) { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.tone[y * this.w + x] += d; }
   clear(x, y) { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.ramp[y * this.w + x] = -1; }
   rect(x, y, w, h, ramp, tone) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put(Math.round(x) + i, Math.round(y) + j, ramp, tone); }
@@ -86,15 +89,21 @@ export class Plate {
       this.put(Math.round(cx + x), Math.round(cy + y), ramp, dark + (light - dark) * Math.max(0, Math.min(1, 0.45 - (x * 0.55 + y * 0.75) / r)));
     }
   }
-  bake(ramps, canvas) {
-    const c = canvas || document.createElement('canvas'); c.width = this.w; c.height = this.h;
-    const ctx = c.getContext('2d'), img = ctx.createImageData(this.w, this.h), out = new Uint32Array(img.data.buffer), R = ramps.map(r => r.map(pack));
-    for (let i = 0; i < out.length; i++) {
-      const r = this.ramp[i]; if (r < 0) continue;
-      const k = R[r], v = Math.floor(this.tone[i] + 0.5 + grain(i % this.w, (i / this.w) | 0) * 0.95);
-      out[i] = k[v < 0 ? 0 : v >= k.length ? k.length - 1 : v];
+  bake(ramps, canvas) {                   // nur der Streifen x0…x1 wird übertragen
+    const c = canvas || document.createElement('canvas'); if (c.width !== this.w || c.height !== this.h) { c.width = this.w; c.height = this.h; }
+    const w = this.x1 - this.x0; if (w <= 0) return c;
+    const ctx = c.getContext('2d'), img = ctx.createImageData(w, this.h), out = new Uint32Array(img.data.buffer), R = ramps.map(r => r.map(pack));
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < w; x++) {
+      const i = y * this.w + x + this.x0, r = this.ramp[i]; if (r < 0) continue;
+      const k = R[r], v = Math.floor(this.tone[i] + 0.5 + grain(x + this.x0, y) * 0.95);
+      out[y * w + x] = k[v < 0 ? 0 : v >= k.length ? k.length - 1 : v];
     }
-    ctx.putImageData(img, 0, 0);
+    ctx.putImageData(img, this.x0, 0);
     return c;
   }
+}
+// 8 × 8-Zeichen aus 16 Hexziffern
+export function glyph(ctx, code, x, y, q, c) {
+  ctx.fillStyle = c;
+  for (let j = 0; j < 8; j++) { const b = parseInt(code.substr(j * 2, 2), 16); for (let i = 0; i < 8; i++) if (b >> (7 - i) & 1) ctx.fillRect(x + i * q, y + j * q, q, q); }
 }

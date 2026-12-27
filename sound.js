@@ -44,6 +44,7 @@ const S = {
   geladen() { [196, 294, 392].forEach((f, i) => tone(f, f * 1.01, 0.5, 0.2, 'sawtooth', i * 0.08)); },
   ende() { [110, 104, 92, 82].forEach((f, i) => tone(f, f * 0.97, 1.1, 0.3, 'sawtooth', i * 0.3)); },
   sieg() { [[110, 0], [165, 0], [220, 0.18], [262, 0.36], [330, 0.54], [440, 0.8]].forEach(([f, d]) => tone(f, f, 1.6, 0.18, 'sawtooth', d)); },
+  lanze() { tone(1400, 180, 0.7, 0.3, 'sawtooth'); tone(2100, 260, 0.5, 0.2, 'triangle'); hiss(7000, 1200, 0.3, 0.5, 0, 'highpass'); tone(90, 30, 0.4, 0.8); },
   donner() { hiss(700, 40, 2.6, 0.5, 0.15); },
   boden() { hiss(900, 100, 0.3, 0.7); tone(90, 36, 0.2, 0.6); },
 };

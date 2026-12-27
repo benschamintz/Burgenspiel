@@ -1,10 +1,12 @@
-// Ablauf, Eingabe, Kamera und Effekte der Schussprobe
+// Ablauf, Eingabe, Kamera und Effekte
 import * as S from './sim.js';
 import * as A from './art.js';
 import * as Ton from './sound.js';
-import { MOODS, grain } from './stil.js';
+import { MOODS, FEST, grain, glyph } from './stil.js';
+import { ARTEN, KNOTEN, knoten } from './skills.js';
+import { baum, icon } from './baum.js';
 
-const { W, view, pal } = A;
+const { view, pal } = A;
 const $ = id => document.getElementById(id);
 const stage = $('spiel'), cv = $('bild'), out = cv.getContext('2d');
 const low = document.createElement('canvas'), ctx = low.getContext('2d');
@@ -12,33 +14,79 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MAX_BITS = 520;                     // feste Obergrenze für Trümmer
 const query = new URLSearchParams(location.search);
 
-let g, ball = null, bits = [], puffs = [], rings = [], rubble = [], path = [], mark = null, focus = null;
-let mode = 'start', t = 0, shake = 0, kick = 0, recoil = 0, flash = 0, wait = 0, stop = 0, slow = 0, zoom = 1, xray = false, tip = { x: W / 2, y: 400 }, msgT = 0;
+let g, balls = [], art = 'kugel', bits = [], puffs = [], rings = [], rubble = [], mark = null, focus = null;
+let mode = 'start', t = 0, shake = 0, kick = 0, recoil = 0, flash = 0, wait = 0, stop = 0, slow = 0, zoom = 1, xray = false, tip = { x: 135, y: 400 }, msgT = 0, turned = false, fahrt = 0, budget = 1, grollen = 0;
+const blick = { yaw: 0, pitch: 0.24 };
 let storm = { next: 4, k: 0, x: 0, on: 0 };
 const aim = { yaw: 0, pitch: 0.24 };
 
-function reset(seed, moodNo, level, saved) {
-  g = saved || S.newGame(seed, level);
+// Fortschritt der Titanenburg: Skills und Punkte bleiben über Burgen hinweg erhalten
+const KEY = 'burgenspiel-titan', profil = { skills: {}, punkte: 3, stufe: 0 };
+try { const p = JSON.parse(localStorage.getItem(KEY)); if (p?.skills) Object.assign(profil, p); } catch { /* ohne Speicher spielbar */ }
+const merke = () => { try { localStorage.setItem(KEY, JSON.stringify(profil)); } catch { /* ohne Speicher spielbar */ } };
+const netz = baum($('baum'), profil, (id, an) => { if (id === 'w3' && g?.ort === 'titan') { g.max += an ? 5 : -5; } if (!an && art === knoten(id).art) art = 'kugel'; merke(); if (an) Ton.play('geladen'); hud(); });
+
+function reset(seed, moodNo, level, ort, saved) {
+  g = saved || S.newGame(seed, level, ort, ort === 'titan' ? profil.skills : {});
+  if (saved) { S.use(g.ort); if (g.ort === 'titan') { for (const k in profil.skills) delete profil.skills[k]; Object.assign(profil.skills, g.skills); g.skills = profil.skills; } }
   g.mood ??= moodNo;
-  A.setMood(g.mood);
+  fit(); A.setMood(g.mood);
   document.documentElement.style.setProperty('--ton', pal.ui);
-  $('stimmung').textContent = MOODS[g.mood % MOODS.length].name;
-  ball = mark = focus = null; bits = []; puffs = []; rings = []; rubble = []; path = []; zoom = 1; wait = stop = slow = 0;
-  bakeAll(); hud();
+  document.body.dataset.ort = g.ort;
+  balls = []; mark = focus = null; bits = []; puffs = []; rings = []; rubble = []; zoom = 1; wait = stop = slow = fahrt = 0; art = 'kugel';
+  aim.yaw = 0; aim.pitch = blick.pitch = 0.24; blick.yaw = 0;
+  for (const r of g.rooms) if (!r.up && r.row === 0) rubble.push({ layer: r.layer, col: r.col });
+  regler.forEach(f => f()); netz.zeige(); bakeAll(); hud();
 }
 const bakeAll = () => S.LAYERS.forEach((_, i) => A.bake(g, i));
 const fresh = () => Math.floor(Math.random() * 1e9);
 
 function hud() {
-  const wd = Math.round(g.wind * S.TUNE.wind * 10) / 10, n = Math.abs(wd) < 0.4 ? 0 : Math.ceil(Math.abs(g.wind) * 3), pc = Math.round(S.intact(g) * 100);
+  const wd = Math.round(S.windOf(g) * 10) / 10, n = Math.abs(wd) < 0.4 ? 0 : Math.ceil(Math.abs(g.wind) * 2), pc = Math.round(S.intact(g) * 100);
   $('schuesse').textContent = g.max - g.shots;
   $('wind').textContent = n ? (wd < 0 ? '←'.repeat(n) + ' ' : '') + Math.abs(wd).toLocaleString('de') + (wd > 0 ? ' ' + '→'.repeat(n) : '') : 'still';
   $('burg').style.width = pc + '%'; $('burgzahl').textContent = `Burg ${pc} %`;
-  $('helden').textContent = `${S.heroesLeft(g)}/3`; $('herz').textContent = `${S.heartLeft(g)}/2`;
+  $('helden').textContent = `${S.heroesLeft(g)}/${g.helden}`; $('herz').textContent = g.ort === 'titan' ? `${g.rooms.filter(r => r.up && r.content?.kind === 'herz').length}/3` : `${S.heartLeft(g)}/${g.herzen}`;
   $('feuer').disabled = mode !== 'zielen';
   $('feuer').style.setProperty('--glut', Math.round(g.glut * 100) + '%');
   $('feuer').classList.toggle('heiss', g.glut >= 1); $('feuertext').textContent = g.glut >= 1 ? 'Glut!' : 'Feuer';
+  $('baumknopf').classList.toggle('neu', profil.punkte > 0); $('frei').textContent = profil.punkte || '';
+  leiste();
 }
+// Geschosswahl: nur, was gelernt ist
+const ICON = { kugel: '003c7e7e7e7e3c00' }; for (const k of KNOTEN) if (k.art) ICON[k.art] = k.icon;
+const farbe = a => (a === 'kugel' ? FEST.eisen[5] : FEST.reich[knoten(a).reich]);
+let leisteKey = '';
+function leiste() {
+  const da = Object.keys(ARTEN).filter(a => S.known(g, a)), key = da.map(a => a + (g.cd[a] || 0)).join() + art;
+  if (key === leisteKey) return; leisteKey = key;
+  $('arten').hidden = da.length < 2;
+  $('arten').replaceChildren(...da.map(a => {
+    const b = document.createElement('button'), cd = g.cd[a] || 0; b.append(icon(ICON[a], cd ? '#6f6a5c' : farbe(a))); b.style.setProperty('--reich', farbe(a));
+    b.setAttribute('aria-pressed', a === art); b.setAttribute('aria-label', ARTEN[a].name + (cd ? `, bereit in ${cd} ${cd === 1 ? 'Schuss' : 'Schüssen'}` : '')); b.title = ARTEN[a].name;
+    if (cd) { const n = document.createElement('i'); n.textContent = cd; b.append(n); }
+    b.onclick = () => waehle(a); return b;
+  }));
+}
+function waehle(a) {
+  if (!S.known(g, a)) return;
+  if (!S.ready(g, a)) { say(`${ARTEN[a].name}: bereit in ${g.cd[a]} ${g.cd[a] === 1 ? 'Schuss' : 'Schüssen'}`); return; }
+  art = a; say(ARTEN[a].name + (a === 'drohne' ? ': im Flug ziehen zum Lenken' : '')); hud();
+}
+// Karte der großen Burg: Umriss, Herzen, Blickrichtung. Antippen schwenkt dorthin.
+const karte = $('karte'), kx = karte.getContext('2d'), KW = 9, KH = 6;
+function zeichneKarte() {
+  if (g.ort !== 'titan') return;
+  const w = S.COLS * KW, h = (S.ROWS + 1) * KH; if (karte.width !== w) { karte.width = w; karte.height = h; }
+  kx.fillStyle = FEST.nacht; kx.fillRect(0, 0, w, h);
+  for (let li = 2; li >= 0; li--) for (const r of g.rooms) if (r.layer === li && A.shown(r)) { const x = r.col * KW, y = h - (r.row + 1) * KH; kx.fillStyle = pal.stein[li][li === 2 ? 3 : 4 - li]; kx.fillRect(x, y, KW, KH); kx.fillStyle = pal.stein[li][li === 2 ? 2 : 3 - li]; kx.fillRect(x, y + KH - 1, KW, 1); kx.fillRect(x + KW - 1, y, 1, KH); }
+  for (const r of g.rooms) if (r.up && r.content && (r.content.kind === 'herz' || S.has(g, 'a2'))) { const k = r.content.kind; kx.fillStyle = k === 'herz' ? pal.herz[Math.sin(t * 3.4) > 0 ? 2 : 1] : k === 'held' ? FEST.robe[5] : pal.licht[1]; kx.fillRect(r.col * KW + 3, h - (r.row + 1) * KH + 1, 3, 3); }
+  const p = S.aimPoint(g, aim.yaw, aim.pitch, art), x = Math.round((p.x - S.LEFT) / S.RW * KW), y = Math.round(h - p.y / S.RH * KH); kx.fillStyle = pal.knochen; kx.fillRect(x - 3, y, 7, 1); kx.fillRect(x, y - 3, 1, 7);
+}
+karte.onpointerdown = e => {
+  if (mode === 'start' || mode === 'ende') return; fahrt = 0; const b = karte.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * S.COLS * S.RW + S.LEFT, y = Math.max(1, (1 - (e.clientY - b.top) / b.height) * (S.ROWS + 1) * S.RH);
+  const a = S.solve({ ...g, wind: 0 }, 1, x, y, art); aim.yaw = aim.pitch = 0; turn(a.yaw, a.pitch);
+};
 function say(text) { $('meldung').textContent = text; $('meldung').className = 'da'; msgT = 2; }
 
 // ---- Effekte ------------------------------------------------------------
@@ -59,20 +107,28 @@ const smoke = () => [pal.nebel[1], pal.nebel[2], pal.stein[1][2], pal.stein[1][3
 function react(ev) {
   const seen = new Set(), hit = ev.find(e => ['treffer', 'innen', 'eisen', 'schwachstelle', 'pulver'].includes(e.t));
   let text = '', baked = false;
+  const fall = ev.filter(e => e.t === 'einsturz'), viel = fall.length > 6, kern = ev.find(e => e.t === 'bollwerk')?.r; budget = Math.min(1, 9 / Math.max(1, fall.length)); let folge = 0;
   for (const e of ev) {
     const first = !seen.has(e.t); seen.add(e.t);
     const li = e.layer ?? e.r?.layer, z = li != null ? S.LAYERS[li].z : e.z;
     const rx = e.r ? S.roomX(e.r) + 4 : e.x, ry = e.r ? S.roomY(e.r) + 3 : e.y;
-    if (!['vorbei', 'boden', 'ende', 'geschenkt'].includes(e.t)) baked = true;
+    if (!['vorbei', 'boden', 'ende', 'geschenkt', 'punkt', 'wuchs'].includes(e.t)) baked = true;
     if (['treffer', 'abprall', 'bolzen', 'eisen', 'schwachstelle', 'innen', 'boden'].includes(e.t)) mark = { x: e.x, y: e.y, z };
     switch (e.t) {
       case 'block': bit(li, e.x, e.y, e.m, 0, 1, hit); break;
-      case 'treffer':
-        puff(e.x, e.y, z, e.glut ? 20 : 9, e.glut ? 16 : 10, smoke(), e.glut ? 3 : 1.6); ember(e.x, e.y, z, e.glut ? 46 : 18);
-        rings.push({ x: e.x, y: e.y, z, r: 2, v: e.glut ? 230 : 150, life: 1 });
-        if (e.glut) puff(e.x, e.y, z, 12, 13, pal.licht.slice(1), 2.5);
-        stop = e.glut ? 0.13 : 0.075; shake = e.glut ? 15 : 9; kick = e.glut ? 0.22 : 0.12; flash = e.glut ? 0.9 : 0.45;
-        Ton.play(e.glut ? 'glut' : 'treffer'); buzz(e.glut ? 60 : 25); break;
+      case 'treffer': {
+        const H = e.glut || e.heavy; if (e.art === 'lanze' || e.art === 'schaedel') { ember(e.x, e.y, z, 16); puff(e.x, e.y, z, 6, 9, e.art === 'lanze' ? pal.herz.slice(1) : [FEST.knochen, pal.nebel[2]], 1.4); }
+        puff(e.x, e.y, z, H ? 20 : 9, H ? 16 : 10, smoke(), H ? 3 : 1.6); ember(e.x, e.y, z, H ? 46 : 18);
+        rings.push({ x: e.x, y: e.y, z, r: 2, v: H ? 230 : 150, life: 1 });
+        if (H) puff(e.x, e.y, z, 12, 13, pal.licht.slice(1), 2.5);
+        stop = H ? 0.13 : 0.075; shake = H ? 15 : 9; kick = H ? 0.22 : 0.12; flash = H ? 0.9 : 0.45;
+        Ton.play(H ? 'glut' : 'treffer'); buzz(H ? 60 : 25); break;
+      }
+      case 'schacht': for (let y = e.y; y > 0; y -= 3) puff(e.x, y, z, 3, 9, smoke(), 1.6, 1); Ton.play('boden'); shake = 14; break;
+      case 'keim': puff(e.x, e.y, z, 10, 6, FEST.ranke.slice(3), 1.5, 3); text ||= 'Die Saat ist gelegt.'; break;
+      case 'flucht': puff(e.x, e.y, S.LAYERS[e.von.layer].z, 14, 10, pal.herz.slice(1), 2, 6); shake = 12; Ton.play('herz'); text = 'Das Herz flieht in einen anderen Raum!'; break;
+      case 'bollwerk': slow = 0.9; shake = 22; Ton.play('explosion'); break;
+      case 'punkt': profil.punkte += e.n; merke(); netz.zeige(); break;
       case 'boden': puff(e.x, e.y + 0.3, z, 9, 9, [pal.fels[2], pal.fels[3], pal.nebel[1]], 1); shake = 4; Ton.play('boden'); text ||= 'In den Fels'; break;
       case 'vorbei': text ||= 'Vorbei'; break;
       case 'abprall': spark(e, z); text = 'Die Panzerplatte hält. Ziel auf die Bolzen!'; break;
@@ -83,13 +139,9 @@ function react(ev) {
       case 'bruch': for (let i = 0; i < 18; i++) bit(li, rx + R(-3, 3), ry + R(-2, 2), 'eisen', 0, 1); Ton.play('bruch'); text = 'Bewehrung gebrochen!'; break;
       case 'bewehrung': text ||= 'Unter der Mauer steckt eine Bewehrung.'; break;
       case 'haelt': text = 'Die Bewehrung hält den Raum noch.'; break;
-      case 'einsturz': {
-        const lag = e.r.row * 0.16;
-        e.cells.forEach((c, i) => { const y = Math.floor(i / S.RW); if (c.hp > 0) bit(li, S.roomX(e.r) + i % S.RW + 0.5, S.roomY(e.r) + y + 0.5, c.m, y * 0.045 + lag, 0.34); });
-        const h = A.spireOf(e.r); for (let y = 0; y < h; y++) for (let i = 0; i < 3; i++) bit(li, rx + R(-1, 1) * 2.4 * (1 - y / h), S.roomY(e.r) + S.RH + y, 'stein', 0.25 + lag + y * 0.02, 0.4);
-        puff(rx, S.roomY(e.r) + 1, z, 20, 17, smoke(), 4.5, 3); puff(rx, 0, z, 10, 20, smoke(), 6, 1);
-        if (e.r.row === 0) rubble.push({ layer: li, col: e.r.col });
-        shake = 17; kick = 0.16; if (first) { Ton.play('einsturz'); buzz([40, 30, 90]); } text = 'Einsturz!'; break;
+      case 'einsturz': {                  // der Raum bleibt stehen, bis er an der Reihe ist; dann bricht() ihn
+        const d = kern && e.r.teil === kern.teil ? Math.hypot(e.r.col - kern.col, e.r.row - kern.row, e.r.layer - kern.layer) * 0.13 + R(0, 0.12) : folge++ * 0.07;
+        e.r.weg = 0.01 + d; if (text !== 'Das Pulverlager geht hoch!' && !text.endsWith('fällt!') && !text.startsWith('Das Herz')) text = viel ? `${fall.length} Räume stürzen ein!` : 'Einsturz!'; break;
       }
       case 'pulver': puff(e.x, e.y, z, 22, 21, pal.licht.slice(1), 4, 5); puff(e.x, e.y, z, 16, 22, smoke(), 5, 4); ember(e.x, e.y, z, 60); rings.push({ x: e.x, y: e.y, z, r: 4, v: 300, life: 1 });
         flash = 1; stop = 0.16; shake = 20; kick = 0.28; Ton.play('explosion'); buzz([80, 30, 120]); text = 'Das Pulverlager geht hoch!'; break;
@@ -100,10 +152,19 @@ function react(ev) {
     }
   }
   if (baked) bakeAll();
+  if (kern) text = `${['Das Westwerk', 'Die Hochburg', 'Das Ostwerk'][kern.teil]} fällt!`;
   if (g.glut >= 1 && !g.told) { g.told = true; Ton.play('geladen'); text ||= 'Glutkugel geladen!'; }
   if (g.glut < 1) g.told = false;
   if (text) say(seen.has('geschenkt') ? text + ' Schuss geschenkt.' : text);
   hud();
+}
+function bricht(r) {
+  const li = r.layer, z = S.LAYERS[li].z, x = S.roomX(r) + 4, y0 = S.roomY(r), dicht = 0.35 + budget * 0.65;
+  r.cells.forEach((c, i) => { const y = Math.floor(i / S.RW); if (c.hp > 0 && Math.random() < dicht * budget + 0.12) bit(li, S.roomX(r) + i % S.RW + 0.5, y0 + y + 0.5, c.m, y * 0.045, 0.34); });
+  const h = A.spireOf(r); if (h && !g.rooms.some(o => A.shown(o) && o !== r && o.layer === li && o.col === r.col && o.row > r.row)) for (let y = 0; y < h; y++) for (let i = 0; i < 3; i++) bit(li, x + R(-1, 1) * 2.4 * (1 - y / h), y0 + S.RH + y, 'stein', y * 0.02, 0.4);
+  puff(x, y0 + 1, z, Math.ceil(20 * dicht), 17, smoke(), 4.5, 3); if (r.row < 2) puff(x, 0, z, Math.ceil(10 * dicht), 20, smoke(), 6, 1);
+  if (r.row === 0) rubble.push({ layer: li, col: r.col });
+  shake = Math.max(shake, 17); kick = Math.max(kick, 0.12); if (t - grollen > 0.35) { grollen = t; Ton.play('einsturz'); buzz([40, 30, 90]); }
 }
 function spark(e, z) { ember(e.x, e.y, z, 26); puff(e.x, e.y, z, 3, 5, pal.eisen[0][5], 0.6); shake = 7; stop = 0.05; Ton.play('eisen'); buzz(20); }
 function buzz(p) { try { if (!calm) navigator.vibrate?.(p); } catch { /* nicht erlaubt */ } }
@@ -111,20 +172,28 @@ function buzz(p) { try { if (!calm) navigator.vibrate?.(p); } catch { /* nicht e
 // ---- Schuss -------------------------------------------------------------
 function shoot() {
   if (mode !== 'zielen') return;
-  Ton.wake(); Ton.play('schuss'); buzz(18);
-  ball = S.fire(g, aim.yaw, aim.pitch); path = []; focus = null; mode = 'flug'; recoil = 1; shake = 7; flash = 0.4; hud();
+  if (!S.ready(g, art)) art = 'kugel';
+  fahrt = 0; Ton.wake(); Ton.play(art === 'lanze' ? 'lanze' : 'schuss'); buzz(18);
+  balls = S.fire(g, aim.yaw, aim.pitch, art); for (const b of balls) b.path = []; focus = null; mode = 'flug'; turned = false; recoil = 1; shake = 7; flash = 0.4; hud();
   for (let i = 0; i < 9; i++) puffs.push({ sx: tip.x + R(-9, 9), sy: tip.y + R(-9, 6), vx: R(-22, 22), vy: -R(8, 40), r: R(6, 13), life: R(0.35, 0.9), max: 0.9, col: any([...smoke(), pal.licht[1]]), screen: true });
 }
-const ballScreen = b => { const p = A.project(b.x, b.y, b.z); return { x: p.x, y: p.y, r: S.BALL_R * p.s }; };   // nur Perspektive, keine Schummelei
+const ballScreen = b => { const p = A.project(b.x, b.y, b.z); return { x: p.x, y: p.y, r: S.BALL_R * p.s }; };   // nur Perspektive
+const flying = b => !b.done && !(b.wait > 0);
+const dauer = () => Math.max(0, ...g.rooms.map(r => r.weg || 0));       // bis der letzte Raum gefallen ist
 function finish() {
+  if (!g.over && !turned) {                // zwischen den Schüssen wachsen Ranken, der Wind dreht
+    turned = true; const ev = S.turn(g);
+    if (ev.length) { react(ev); wait = 0.25 + dauer() + (g.over ? 1.6 : 0); return; }
+  }
+  if (!S.ready(g, art)) art = 'kugel';
   if (g.over) {
-    const how = g.over, rooms = g.rooms.filter(r => !r.up).length;
-    $('titel').textContent = how === 'verloren' ? 'Die Burg steht' : 'Gefallen';
-    $('bilanz').textContent = (how === 'herz' ? 'Das Burgherz ist zersprungen' : how === 'helden' ? 'Alle Helden sind ausgeschaltet' : 'Das Pulver ist verschossen')
-      + `. ${g.shots} ${g.shots === 1 ? 'Schuss' : 'Schüsse'} verbraucht, ${rooms} von 10 Räumen eingestürzt.` + (how === 'verloren' ? '' : ' Die nächste Burg ist stärker bewehrt.');
-    if (how === 'verloren') Ton.play('ende');
+    const how = g.over, rooms = g.rooms.filter(r => !r.up).length, won = how !== 'verloren', titan = g.ort === 'titan';
+    $('titel').textContent = won ? 'Gefallen' : 'Die Burg steht';
+    $('bilanz').textContent = (how === 'herz' ? (titan ? 'Alle drei Herzen sind zersprungen' : 'Das Burgherz ist zersprungen') : how === 'helden' ? 'Alle Helden sind ausgeschaltet' : 'Das Pulver ist verschossen')
+      + `. ${g.salve} ${g.salve === 1 ? 'Schuss' : 'Schüsse'} abgefeuert, ${rooms} von ${g.rooms.length} Räumen eingestürzt.` + (won ? ' Die nächste Burg ist stärker bewehrt.' : titan ? ' Deine Skills behältst du.' : '');
+    if (!won) Ton.play('ende'); else if (titan && !g.verbucht) { profil.stufe = g.level + 1; merke(); } g.verbucht = true;
     mode = 'ende'; $('ende').hidden = false; $('neu').focus({ preventScroll: true });
-  } else { S.nextWind(g); mode = 'zielen'; }
+  } else mode = 'zielen';
   hud();
 }
 
@@ -136,21 +205,29 @@ function update(real) {
   shake = Math.max(0, shake - real * 26); kick = Math.max(0, kick - real * 0.7); recoil = Math.max(0, recoil - real * 3.4); flash = Math.max(0, flash - real * 4);
   if (mode !== 'ende' && mode !== 'start') {
     const v = (held.has('Shift') ? 0.05 : 0.2) * real;
-    if (held.has('ArrowLeft')) turn(-v, 0); if (held.has('ArrowRight')) turn(v, 0);
-    if (held.has('ArrowUp')) turn(0, v); if (held.has('ArrowDown')) turn(0, -v);
+    const kx = held.has('ArrowRight') - held.has('ArrowLeft'), ky = held.has('ArrowUp') - held.has('ArrowDown');
+    if (kx || ky) lenkbar() ? lenke(kx * 60 * real, ky * 60 * real) : turn(kx * v * (g.ort === 'titan' ? 1.7 : 1), ky * v * (g.ort === 'titan' ? 1.7 : 1));
   }
   if (stop > 0) { stop -= real; return; }  // Trefferstopp: ein Wimpernschlag Stillstand
   if (slow > 0) slow -= real;
   const dt = real * (slow > 0 ? 0.35 : 1);
-  if (ball) {
-    path.push({ x: ball.x, y: ball.y, z: ball.z, t });
-    const ev = S.step(g, ball, dt);
-    if (ball.done) { path.push({ x: ball.x, y: ball.y, z: ball.z, t }); focus = { x: ball.x, y: ball.y, z: ball.z }; }
-    if (ev.length) react(ev);
-    if (ball.done) { ball = null; mode = 'nachhall'; wait = g.over ? 2 : ev.some(e => ['einsturz', 'pulver'].includes(e.t)) ? 0.8 : 0.28; }
+  let neu = false;
+  for (const r of g.rooms) if (r.weg > 0 && (r.weg -= dt) <= 0) { delete r.weg; bricht(r); neu = true; }
+  if (neu) bakeAll();
+  if (mode === 'flug') {
+    let ruhe = 0.28;
+    for (const b of balls) if (!b.done) {
+      const say3 = () => b.path.push({ x: b.x, y: b.y, z: b.z, t }); if (flying(b)) say3();
+      const ev = S.step(g, b, dt);
+      if (ev.some(e => e.x != null)) focus = { x: b.x, y: b.y, z: b.z };
+      if (b.done) say3();
+      if (ev.length) react(ev);
+      if (ev.some(e => ['pulver', 'flucht'].includes(e.t))) ruhe = 0.8;
+    }
+    if (balls.every(b => b.done)) { mode = 'nachhall'; const d = dauer(); wait = g.over ? 2 + d : d ? Math.max(ruhe, d + 0.5) : ruhe; }
   } else if (mode === 'nachhall' && (wait -= dt) < 0) finish();
   const near = mode === 'nachhall' && (g.over || wait > 0.3);   // im Flug steht die Kamera still
-  zoom += ((near && !calm ? 1.3 : 1) - zoom) * Math.min(1, dt * (near ? 5 : 7));
+  zoom += ((near && !calm ? (viele() ? 1.08 : 1.3) : 1) - zoom) * Math.min(1, dt * (near ? 5 : 7));
   for (const b of bits) {
     if ((b.delay -= dt) > 0) continue;
     if (b.rest) { b.life -= dt; continue; }
@@ -168,8 +245,14 @@ function update(real) {
     if ((storm.next -= dt) < 0) { storm = { next: R(6, 13), k: Math.floor(R(0, 1e6)), x: R(20, 150), on: 0.32 }; if (mode !== 'start') Ton.play('donner'); }
   }
   // Blick folgt dem Ziel, die Ebenen verschieben sich dabei gegeneinander
-  A.look(aim.yaw, aim.pitch);
+  const d = balls.find(b => b.art === 'drohne' && !b.done), T = d ? { yaw: Math.atan2(d.x, d.z - S.PIVOT.z), pitch: clamp(Math.atan2(d.y, d.z - S.PIVOT.z) + 0.12, 0, S.LIMIT.pitchMax) } : aim;
+  if (fahrt > 0) { fahrt -= real; const k = 1 - Math.max(0, fahrt) / 4.2, w = Math.sin(k * 6.283) * 0.78; blick.yaw = -w; blick.pitch = 0.24 + Math.sin(k * 3.1416) * 0.42; if (fahrt <= 0) hud(); }
+  else { const k = d ? Math.min(1, real * 5) : g.ort === 'titan' ? Math.min(1, real * 16) : 1; blick.yaw += (T.yaw - blick.yaw) * k; blick.pitch += (T.pitch - blick.pitch) * k; }
+  A.look(blick.yaw, blick.pitch);
 }
+const viele = () => g.rooms.filter(r => r.weg > 0).length > 5;
+const lenkbar = () => mode === 'flug' && balls.some(b => b.art === 'drohne' && flying(b));
+const lenke = (x, y) => { for (const b of balls) S.steer(b, x, y); };
 function turn(dy, dp) {
   aim.yaw = clamp(aim.yaw + dy, -S.LIMIT.yaw, S.LIMIT.yaw);
   aim.pitch = clamp(aim.pitch + dp, S.LIMIT.pitchMin, S.LIMIT.pitchMax);
@@ -181,68 +264,78 @@ function cloud(x, y, r, c, a) {           // Rauch aus Filmkorn
   if (r < 2) { ctx.fillRect(x, y, r < 1 ? 1 : 2, r < 1 ? 2 : 2); return; }
   for (let j = -r; j <= r; j += 2) { const w = Math.floor(Math.sqrt(r * r - j * j)); for (let i = -w; i <= w; i += 2) if (grain((x + i) >> 1, (y + j) >> 1) + 0.5 < a * (1.25 - Math.hypot(i, j) / r * 0.7)) ctx.fillRect(x + i, y + j, 2, 2); }
 }
+let karteT = 0;
 function draw() {
   A.paintSky(ctx, t, calm);
   if (storm.on > 0 && A.mood.id === 'sturm' && (storm.on > 0.2 || storm.on < 0.1)) A.bolt(ctx, storm.k, storm.x, view.hor + view.oy - 60);
   if (A.mood.id === 'glut' || A.mood.id === 'mond') A.dragon(ctx, t, calm);
   A.paintFar(ctx, t, calm);
-  let shown = !ball;
   for (let li = 2; li >= 0; li--) {
     const L = S.LAYERS[li], s = L.px, o = A.layerOrigin(li);
-    if (!shown && ball.z >= L.z) { drawBall(); shown = true; }
+    for (const b of balls) if (flying(b) && b.z >= L.z && (li === 2 || b.z < S.LAYERS[li + 1].z)) drawBall(b);
     A.paintLayer(ctx, g, li, t, calm);
-    for (const h of rubble) if (h.layer === li) for (let i = 0; i < 22; i++) { const q = Math.round(s * (0.6 + (i * 7 % 5) * 0.12)), x = (i * 37) % 62, hill = (1 - Math.abs(x - 31) / 31) * 1.6; A.chunk(ctx, Math.round(o.x + (h.col * 8 + x / 8) * s), Math.round(o.y - q + 2 - ((i * 5) % 4) / 3 * hill * s), q, i % 7 ? 'stein' : 'holz', li, i); }
-    for (const b of bits) if (b.layer === li && b.z > 6 && !(b.rest && b.life < 0.6 && (t * 12 | 0) % 2)) { const p = A.project(b.x, b.y, b.z), q = Math.max(2, Math.round(p.s * b.size)); if (p.y < view.H) A.chunk(ctx, Math.round(p.x - q / 2), Math.round(p.y - q / 2), q, b.m, li, b.k); }
+    for (const h of rubble) if (h.layer === li && o.x + h.col * 8 * s < A.W + 9 && o.x + (h.col + 1) * 8 * s > -9) for (let i = 0; i < 22; i++) { const q = Math.round(s * (0.6 + (i * 7 % 5) * 0.12)), x = (i * 37) % 62, hill = (1 - Math.abs(x - 31) / 31) * 1.6; A.chunk(ctx, Math.round(o.x + (h.col * 8 + x / 8) * s), Math.round(o.y - q + 2 - ((i * 5) % 4) / 3 * hill * s), q, i % 7 ? 'stein' : 'holz', li, i); }
+    for (const b of bits) if (b.layer === li && b.z > 6 && !(b.rest && b.life < 0.6 && (t * 12 | 0) % 2)) { const p = A.project(b.x, b.y, b.z), q = Math.max(2, Math.round(p.s * b.size)); if (p.y < view.H && p.x > -9 && p.x < A.W + 9) A.chunk(ctx, Math.round(p.x - q / 2), Math.round(p.y - q / 2), q, b.m, li, b.k); }
     for (const u of puffs) if (!u.screen && (Math.abs(u.z + 0.4 - L.z) < 3 || (li === 0 && u.z < L.z - 3) || (li === 2 && u.z > L.z + 3))) { const p = A.project(u.x, u.y, u.z), k = u.life / u.max; cloud(p.x, p.y, u.r * (1.35 - k * 0.6), u.col, Math.min(1, k * 1.5)); }
   }
   for (const r of rings) { const p = A.project(r.x, r.y, r.z), n = Math.round(r.r * 3); ctx.fillStyle = pal.licht[2]; for (let i = 0; i < n; i++) if (grain(i, r.r | 0) + 0.5 < r.life) { const a = i / n * 6.283; ctx.fillRect(Math.round(p.x + Math.cos(a) * r.r), Math.round(p.y + Math.sin(a) * r.r), 2, 2); } }
+  if (S.has(g, 'a2')) A.paintSight(ctx, g, t);
   if (xray) statik();
   smokeTrail();
   A.paintFront(ctx);
   const free = mode === 'zielen' || mode === 'nachhall';
   if (mark && mode === 'zielen') { const p = A.project(mark.x, mark.y, mark.z), x = Math.round(p.x), y = Math.round(p.y); for (const [c, d] of [[pal.nacht, 1], [pal.robe[5], 0]]) { ctx.fillStyle = c; for (let i = -3; i <= 3; i++) { ctx.fillRect(x + i, y + i + d, 2, 1); ctx.fillRect(x + i, y - i + d, 2, 1); } } }
-  if (free && !g.over) cross();
-  tip = A.cannon(ctx, aim.yaw, aim.pitch, recoil, g.glut >= 1 && !ball, t);
-  if (!shown) drawBall();
+  if (free && !g.over && !fahrt) cross();
+  tip = A.cannon(ctx, aim.yaw, aim.pitch, recoil, g.glut >= 1 && mode !== 'flug', t);
+  for (const b of balls) if (flying(b) && b.z < S.LAYERS[0].z) drawBall(b);
   for (const u of puffs) if (u.screen) cloud(u.sx, u.sy, u.r * (1.6 - u.life / u.max), u.col, u.life / u.max * 1.3);
   if (recoil > 0.72) { const r = Math.round(26 * recoil); A.disc(ctx, tip.x, tip.y, r, pal.licht[1]); A.disc(ctx, tip.x, tip.y - 3, Math.round(r * 0.65), pal.licht[2]); }
   drift();
-  if (flash > 0 && !calm) { ctx.globalAlpha = flash * 0.3; ctx.fillStyle = pal.licht[2]; ctx.fillRect(0, 0, W, view.H); ctx.globalAlpha = 1; }
+  if (flash > 0 && !calm) { ctx.globalAlpha = flash * 0.3; ctx.fillStyle = pal.licht[2]; ctx.fillRect(0, 0, A.W, view.H); ctx.globalAlpha = 1; }
 
-  const k = calm ? 0 : shake, sx = Math.round(Math.sin(t * 91) * k * 0.55), sy = Math.round(Math.cos(t * 77) * k * 0.55), H = view.H, z = zoom + (calm ? 0 : kick);
+  if ((karteT -= 1) < 0) { karteT = 6; zeichneKarte(); }
+  const W = A.W, k = calm ? 0 : shake, sx = Math.round(Math.sin(t * 91) * k * 0.55), sy = Math.round(Math.cos(t * 77) * k * 0.55), H = view.H, z = zoom + (calm ? 0 : kick);
   let x = 0, y = 0; const w = W / z, h = H / z;
   if (focus) { const p = A.project(focus.x, focus.y, Math.max(20, focus.z)); x = clamp(p.x - w / 2 + sx, 0, W - w); y = clamp(p.y - h / 2 + sy, 0, H - h); }
   out.imageSmoothingEnabled = false;
   out.drawImage(low, 0, 0, W, H);          // füllt den Rand beim Wackeln
   out.drawImage(low, x, y, w, h, z > 1.03 ? 0 : sx, z > 1.03 ? 0 : sy, W, H);
 }
+const SPUR = { lanze: FEST.reich[1], samen: FEST.ranke[4], schaedel: FEST.robe[4], drohne: FEST.bronze[4] };
 function smokeTrail() {                   // Rauchspur liegt auf der echten Bahn; beim Zielen bleibt sie als Punkte stehen
-  path.forEach((q, i) => {
+  for (const b of balls) b.path.forEach((q, i) => {
     const p = A.project(q.x, q.y, q.z), age = t - q.t;
-    if (age < 0.7) cloud(p.x, p.y, Math.max(1, S.BALL_R * p.s * (0.45 + age * 0.9)), ball?.glut ? pal.licht[1] : pal.nebel[2], 0.6 - age * 0.85);
+    if (age < 0.7) cloud(p.x, p.y, Math.max(1, S.BALL_R * p.s * (0.45 + age * 0.9)), b.glut ? pal.licht[1] : SPUR[b.art] || pal.nebel[2], 0.6 - age * 0.85);
     else if (mode === 'zielen' && i % 4 === 0 && q.z > 12) { ctx.fillStyle = pal.nacht; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3); ctx.fillStyle = pal.robe[5]; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
   });
 }
-function drawBall() {
-  const hot = ball.glut;
-  const p = ballScreen(ball), r = Math.max(3, Math.round(p.r)) + (hot ? 2 : 0);
+function drawBall(b) {
+  const hot = b.glut, p = ballScreen(b), a = b.art, r = Math.max(3, Math.round(p.r * (a === 'bombe' ? (b.klein ? 1.2 : 1.6) : a === 'fels' ? 1.7 : 1))) + (hot ? 2 : 0), x = Math.round(p.x), y = Math.round(p.y);
+  if (hot && a !== 'kugel') A.disc(ctx, x, y, r + 3, pal.licht[1]);
+  if (a === 'lanze') { const e = A.project(b.x - b.vx * 0.07, b.y - b.vy * 0.07, b.z - b.vz * 0.07), n = Math.ceil(Math.hypot(e.x - p.x, e.y - p.y)); for (const [w, c] of [[5, FEST.reich[1]], [3, '#dff4ff']]) { ctx.fillStyle = c; for (let i = 0; i <= n; i += 2) ctx.fillRect(Math.round(p.x + (e.x - p.x) * i / n) - (w >> 1), Math.round(p.y + (e.y - p.y) * i / n) - (w >> 1), w, w); } return; }
+  if (a === 'fels') { A.disc(ctx, x, y, r + 1, pal.nacht); A.disc(ctx, x, y, r, pal.stein[0][2]); A.disc(ctx, x - r * 0.2, y - r * 0.25, Math.round(r * 0.72), pal.stein[0][4]); A.disc(ctx, x - r * 0.35, y - r * 0.4, Math.round(r * 0.35), pal.stein[0][5]); const q = t * 9; ctx.fillStyle = pal.stein[0][1]; for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(x + Math.cos(q + i * 2) * r * 0.5), Math.round(y + Math.sin(q + i * 2) * r * 0.5), 2, 2); return; }
+  if (a === 'samen') { A.disc(ctx, x, y, r + 1, pal.nacht); A.disc(ctx, x, y, r, FEST.ranke[3]); A.disc(ctx, x - 1, y - 1, Math.max(1, r - 2), FEST.ranke[4]); ctx.fillStyle = FEST.ranke[6]; ctx.fillRect(x - 2, y - r, 1, r); ctx.fillRect(x + 1, y - r + 1, 1, r); return; }
+  if (a === 'schaedel') { const q = p.r > 7 ? 2 : 1; for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) glyph(ctx, ICON.schaedel, x - 4 * q + i, y - 4 * q + j, q, pal.nacht); glyph(ctx, ICON.schaedel, x - 4 * q, y - 4 * q, q, FEST.knochen); return; }
+  if (a === 'drohne') { const f = Math.sin(t * 38) > 0 ? 1 : -1, B = FEST.bronze; for (const d of [-1, 1]) for (let i = 1; i < 11; i++) { ctx.fillStyle = B[i % 3 ? 5 : 3]; ctx.fillRect(x + d * i - (d < 0 ? 1 : 0), y - Math.round(f * i * 0.45), 2, i > 7 ? 2 : 4); } A.disc(ctx, x, y, 5, pal.nacht); A.disc(ctx, x, y, 4, B[4]); A.disc(ctx, x - 1, y - 1, 2, B[6]); ctx.fillStyle = pal.licht[2]; ctx.fillRect(x - 1, y + 2, 2, 2); return; }
   A.disc(ctx, p.x, p.y, r + 1, hot ? pal.licht[1] : pal.nacht); A.disc(ctx, p.x, p.y, r, hot ? pal.licht[2] : pal.eisen[0][1]); A.disc(ctx, p.x - r * 0.25, p.y - r * 0.25, Math.max(1, Math.round(r * 0.55)), hot ? '#ffffff' : pal.eisen[0][3]);
   if (!hot) { ctx.fillStyle = pal.eisen[0][6]; ctx.fillRect(Math.round(p.x - r * 0.55), Math.round(p.y - r * 0.55), 2, 2); }
 }
 function cross() {                        // zeigt den Einschlag bei Windstille; den Wind musst du selbst vorhalten
-  const a = S.aimPoint(g, aim.yaw, aim.pitch), p = A.project(a.x, a.y, a.z), x = Math.round(p.x), y = Math.round(p.y), c = mode === 'zielen' ? pal.knochen : pal.nebel[2];
+  const a = S.aimPoint(g, aim.yaw, aim.pitch, art);
+  if (S.has(g, 'a1')) for (let i = 2; i < 22; i++) { const q = S.place(g, aim.yaw, aim.pitch, art, a.t * i / 22, 1), e = A.project(q.x, q.y, q.z); ctx.fillStyle = pal.nacht; ctx.fillRect(Math.round(e.x) - 1, Math.round(e.y) - 1, 4, 4); ctx.fillStyle = FEST.reich[1]; ctx.fillRect(Math.round(e.x), Math.round(e.y), 2, 2); }
+  const p = A.project(a.x, a.y, a.z), x = Math.round(p.x), y = Math.round(p.y), c = mode === 'zielen' ? pal.knochen : pal.nebel[2];
   const line = (i, j, w, h) => { ctx.fillStyle = pal.nacht; ctx.fillRect(x + i - 1, y + j - 1, w + 2, h + 2); ctx.fillStyle = c; ctx.fillRect(x + i, y + j, w, h); };
   line(-1, -1, 2, 2); line(-17, -1, 9, 2); line(8, -1, 9, 2); line(-1, -17, 2, 9); line(-1, 8, 2, 9);
 }
 function drift() {                        // Asche und Flocken im Wind
   if (calm) return;
-  const v = g.wind * 75;
+  const v = g.wind * 75, W = A.W;
   for (let i = 0; i < 26; i++) { const x = ((i * 53 + t * v * (0.6 + i % 3 * 0.4) + Math.sin(t * 0.8 + i) * 6) % W + W) % W, y = (i * 71 + t * (6 + i % 5 * 3)) % (view.H - 90); ctx.fillStyle = i % 6 ? pal.nebel[3] : pal.licht[1]; ctx.fillRect(x | 0, y | 0, 1 + Math.round(Math.abs(g.wind) * 4), 1); }
 }
 function statik() {                       // Balken je Raum: Tragkraft, Strich = Einsturzgrenze
   for (const r of g.rooms) {
     if (!r.up || g.rooms.some(o => o.up && o.layer < r.layer && o.col === r.col && o.row === r.row)) continue;
-    const s = S.LAYERS[r.layer].px, o = A.layerOrigin(r.layer), x = o.x + r.col * S.RW * s + 6, y = o.y - r.row * S.RH * s - 12, w = S.RW * s - 12;
+    const s = S.LAYERS[r.layer].px, o = A.layerOrigin(r.layer), x = o.x + r.col * S.RW * s + 6; if (x < -60 || x > A.W) continue; const y = o.y - r.row * S.RH * s - 12, w = S.RW * s - 12;
     const v = clamp(S.strength(r), 0, 1), n = S.needed(g, r);
     ctx.fillStyle = pal.nacht; ctx.fillRect(x - 2, y - 2, w + 4, 9);
     ctx.fillStyle = v - n > 0.25 ? pal.knochen : v > n ? pal.licht[1] : pal.robe[5]; ctx.fillRect(x, y, Math.round(w * v), 5);
@@ -253,18 +346,21 @@ function statik() {                       // Balken je Raum: Tragkraft, Strich =
 
 // ---- Eingabe ------------------------------------------------------------
 let drag = null;
-cv.addEventListener('pointerdown', e => { if (mode === 'start' || mode === 'ende') return; Ton.wake(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointerdown', e => { if (mode === 'start' || mode === 'ende') return; fahrt = 0; Ton.wake(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
-  const k = W / cv.clientWidth * 0.0036;
-  turn((e.clientX - drag.x) * k, -(e.clientY - drag.y) * k); drag.x = e.clientX; drag.y = e.clientY;
+  const k = A.W / cv.clientWidth, dx = (e.clientX - drag.x) * k, dy = -(e.clientY - drag.y) * k; fahrt = 0;
+  if (lenkbar()) lenke(dx * 0.42, dy * 0.42); else turn(dx * 0.0036, dy * 0.0036);
+  drag.x = e.clientX; drag.y = e.clientY;
 });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { drag = null; });
 addEventListener('keydown', e => {
   const play = mode !== 'start' && mode !== 'ende';
   if (e.key.startsWith('Arrow') && play) { held.add(e.key); e.preventDefault(); }
+  if (play && /^[1-7]$/.test(e.key)) { const a = Object.keys(ARTEN).filter(a => S.known(g, a))[e.key - 1]; if (a) waehle(a); }
+  if (e.key === 'Escape' && !$('baum').hidden) zu();
   if (e.key === 'Shift') held.add('Shift');
-  if (e.code === 'Space' && play && !['ton', 'statik'].includes(document.activeElement.id)) { e.preventDefault(); if (!e.repeat) shoot(); }
+  if (e.code === 'Space' && play && $('baum').hidden && (document.activeElement === cv || document.activeElement === document.body || document.activeElement.id === 'feuer')) { e.preventDefault(); if (!e.repeat) shoot(); }
 });
 addEventListener('keyup', e => held.delete(e.key));
 addEventListener('blur', () => held.clear());
@@ -272,19 +368,27 @@ $('feuer').onclick = shoot;
 $('statik').onclick = () => { xray = !xray; $('statik').setAttribute('aria-pressed', xray); if (xray) say('Balken: Tragkraft. Roter Strich: hier stürzt der Raum ein.'); };
 $('ton').onclick = () => { Ton.wake(); $('ton').setAttribute('aria-pressed', Ton.toggle()); };
 const begin = () => { $('start').hidden = $('ende').hidden = true; mode = 'zielen'; hud(); cv.focus({ preventScroll: true }); };
-$('los').onclick = () => { Ton.wake(); begin(); };
-$('neu').onclick = () => { reset(fresh(), g.mood + 1, g.over === 'verloren' ? g.level : g.level + 1); begin(); };
-$('nochmal').onclick = () => { reset(g.seed, g.mood, g.level); begin(); };
+const auf = () => { netz.zeige(); $('baum').hidden = false; $('zu').focus({ preventScroll: true }); };
+function zu() { $('baum').hidden = true; hud(); cv.focus({ preventScroll: true }); if (g.neu) { g.neu = false; if (!calm) fahrt = 4.2; say('Drei Bollwerke, drei Herzen. Bring sie zum Einsturz!'); } }
+$('baumknopf').onclick = auf; $('zu').onclick = zu;
+const titan = (seed, mood, level) => { reset(seed, mood, level, 'titan'); begin(); g.neu = true; if (profil.punkte > 0) auf(); else zu(); };
+$('los').onclick = () => { Ton.wake(); reset(+query.get('burg') || fresh(), g.mood, 0, 'mark'); begin(); };
+$('los2').onclick = () => { Ton.wake(); titan(+query.get('burg') || fresh(), +(query.get('stimmung') ?? profil.stufe + 2), profil.stufe); };
+$('zurueck').onclick = () => { $('ende').hidden = true; $('start').hidden = false; mode = 'start'; hud(); $('los2').focus({ preventScroll: true }); };
+$('neu').onclick = () => { const lv = g.over === 'verloren' ? g.level : g.level + 1; if (g.ort === 'titan') titan(fresh(), g.mood + 1, lv); else { reset(fresh(), g.mood + 1, lv, 'mark'); begin(); } };
+$('nochmal').onclick = () => { if (g.ort === 'titan') titan(g.seed, g.mood, g.level); else { reset(g.seed, g.mood, g.level, 'mark'); begin(); } };
+const regler = [];
 for (const k of ['speed', 'gravity', 'wind', 'blast']) {
   const i = $('w-' + k), show = () => { $('o-' + k).textContent = S.TUNE[k].toLocaleString('de'); };
-  i.value = S.TUNE[k]; show(); i.oninput = () => { S.TUNE[k] = +i.value; show(); };
+  regler.push(() => { i.value = S.TUNE[k]; show(); }); i.oninput = () => { S.TUNE[k] = +i.value; show(); };
 }
 
-function fit() {
-  const h = innerHeight, w = Math.min(innerWidth, h * 0.62), H = Math.round(clamp(W * h / w, 435, 620));
+function fit() {                         // die große Burg darf im Querformat breiter werden
+  const h = innerHeight, max = S.COLS > 9 ? 1.12 : 0.62, w = Math.min(innerWidth, h * max);
+  const H = Math.round(w / h > 0.62 ? 435 : clamp(270 * h / w, 435, 620)), W = Math.max(270, Math.round(H * w / h));
   stage.style.width = w + 'px';
-  low.width = cv.width = W; low.height = cv.height = H;
-  view.H = H; view.hor = Math.round(H * 0.475);
+  if (cv.width !== W || cv.height !== H) { low.width = cv.width = W; low.height = cv.height = H; }
+  A.size(W, H);
 }
 addEventListener('resize', fit);
 
@@ -295,13 +399,13 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function boot(d) {
-  fit();
-  const keep = d?.g && !d.g.over && d.g.max ? d.g : null, seed = query.get('burg');
-  reset(seed ? +seed : fresh(), +(query.get('stimmung') ?? 0), 0, keep);
+  const keep = d?.g && !d.g.over && d.g.ort ? d.g : null, seed = query.get('burg');
+  if (keep) { for (const r of keep.rooms) delete r.weg; keep.fliegt = 0; }
+  reset(seed ? +seed : fresh(), +(query.get('stimmung') ?? 0), 0, keep?.ort || 'mark', keep);
   if (keep && d.playing) begin();
   requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ g, playing: mode !== 'start' && mode !== 'ende' }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
-if (query.has('test')) window.probe = { get g() { return g; }, get mode() { return mode; }, aim, shoot, S, bakeAll };
+if (query.has('test')) window.probe = { get g() { return g; }, get mode() { return mode; }, aim, shoot, S, A, bakeAll, profil, netz, waehle, get balls() { return balls; }, stop() { fahrt = 0; } };

@@ -1,24 +1,38 @@
-# Schussprobe
+# Burgenspiel (Schussprobe und Titanenburg)
 
-Erster Meilenstein des Burgenspiels (eigenes Projekt, unabhängig von Jursimania): eine Kanone, eine Burg mit
-10 Räumen, Wind, Zerstörung, Einsturz. Frage: Macht das Schießen allein schon Spaß?
+Eigenes Projekt, unabhängig von Jursimania. Man zielt aus der Sicht hinter einer Kanone auf gotische Burgen und schießt
+sie Block für Block auseinander. Reines Canvas 2D mit ES-Modulen, ohne Build und ohne Bilddateien.
 
-- Starten: `npx vite burgenspiel/schussprobe` (aus dem Hauptordner), `?burg=7` lädt eine feste Burg
-- Weitere Schalter: `?stimmung=0…3` (Blutabend, Türkisnacht, Sternennebel, Gewitter)
-- Prüfen: `node burgenspiel/schussprobe/test.mjs` (Regeln, Flugbahn, Bots mit unterschiedlicher Treffsicherheit)
-- `sim.js` Regeln ohne Grafik, `stil.js` Farbrampen und Filmkorn, `art.js` Pixelgrafik per Code,
-  `sound.js` Klänge per WebAudio, `game.js` Ablauf
-- Startwerte in `TUNE` und `SHOTS` (`sim.js`), im Spiel nach dem Kampf unter „Werte verstellen“
+- Starten: `npx vite` in diesem Ordner
+- Schalter: `?burg=7` feste Burg, `?stimmung=0…3` (Blutabend, Türkisnacht, Sternennebel, Gewitter), `?test` legt `window.probe` an
+- Prüfen: `node test.mjs` (Regeln, Flugbahn, Wirkung der Skills, Bots mit unterschiedlicher Treffsicherheit)
+
+| Datei | Inhalt |
+|---|---|
+| `sim.js` | Regeln ohne Grafik: Schauplätze (`ORTE`), Burgpläne, Flugbahn, Statik, Geschosse |
+| `skills.js` | 30 Knoten in sechs Reichen, Voraussetzungen, Werte der Geschosse (`ARTEN`) |
+| `baum.js` | Ansicht des Skillbaums |
+| `art.js`, `stil.js` | Pixelgrafik per Code, Farbrampen, Filmkorn, 8×8-Zeichen |
+| `game.js`, `sound.js` | Ablauf, Eingabe, Effekte, Klänge per WebAudio |
 
 ## Regeln
-- Sieg: Burgherz zerstört oder alle Helden ausgeschaltet. Der Gegner schießt noch nicht zurück.
+- Sieg: alle Burgherzen zerstört oder alle Helden ausgeschaltet. Der Gegner schießt noch nicht zurück.
 - Flugbahn: echte Wurfparabel ab Rohrmündung in Rohrrichtung, Wind als gleichmäßige Beschleunigung. Kanone und Kugel
-  nutzen dieselbe Projektion, die Kamera steht im Flug still. Das Fadenkreuz rechnet den Fall ein, den Wind nicht.
-- Einsturz, Pulver, Held und Herztreffer kosten keinen Schuss. 45 zerstörte Blöcke laden eine Glutkugel.
-- Bewehrung (anfangs 2, eine davon immer am Burgherz, je Sieg eine mehr) hält den Raum, bis Schloss oder Eisen bricht.
-  Die Panzerplatte (1 je Burg) fällt, wenn beide Bolzen ab sind. Je Sieg 2 Schüsse weniger (18 bis 12).
+  nutzen dieselbe Projektion. Das Fadenkreuz rechnet den Fall ein, den Wind erst mit dem Skill „Sternenbahn“.
+- Zerstörte Blöcke laden eine Glutkugel. Bewehrungen halten einen Raum, bis Schloss oder Eisen bricht.
+  Panzerplatten fallen, wenn beide Bolzen ab sind.
+- **Grenzmark:** 10 Räume, 18 Schüsse, je Sieg zwei weniger und eine Bewehrung mehr. Einstürze und Volltreffer sind gratis.
+- **Titanenburg:** rund 100 Räume, 30 Schüsse, drei Bollwerke mit je einem Herz (vier Leben, je Schuss höchstens eine Wunde).
+  Stürzt der Raum eines Herzens ein, flieht es angeschlagen in einen anderen Raum. Zerspringt es, fällt das ganze Bollwerk.
+  Gratis sind nur Treffer auf Herzen, Helden und Pulver. Skillpunkte: 3 zum Start, 1 je Held, 2 je Herz, 1 je 10 Einstürze.
+  Skills und Stufe bleiben im Browser gespeichert (`localStorage`).
+
+## Technik
+- Jede Burgebene ist ein fertiges Bild; nach einem Treffer werden nur veränderte Spalten neu gezeichnet.
+- Einstürzende Räume zählen sofort als zerstört, bleiben aber sichtbar, bis sie an der Reihe sind (`r.weg`).
+- Trümmer sind reine Optik mit fester Obergrenze (`MAX_BITS`).
 
 ## Stil
 Old-School Dark Fantasy nach Referenzen des Nutzers (Buchcover der 70er/80er): schlanke gotische Türme auf einer
 Felskrone über Nebel, hartes Seitenlicht von links, viel Schwarz, Filmkorn, je Stimmung nur zwei bis drei Farbtöne
-und ein Turm in Akzentfarbe. Nur die Machart übernehmen, keine Bilder nachbauen. Neue Farben nur in `stil.js`.
+und Türme in Akzentfarbe. Nur die Machart übernehmen, keine Bilder nachbauen. Neue Farben nur in `stil.js`.
