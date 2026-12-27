@@ -3,47 +3,51 @@
 <head>
 <meta charset="utf-8">
 <title>Schussprobe</title>
-<meta name="claude:search" content="Ein spielbarer Pixel-Art-Prototyp: Man zielt aus der Sicht hinter einer Kanone auf eine düstere Fantasy-Burg mit zehn Räumen, rechnet Wind und Fall ein und schießt sie Block für Block auseinander. Belagerungsspiel, Artilleriespiel, Burg zerstören, Retro-Look der 80er.">
+<meta name="claude:search" content="Ein spielbarer Pixel-Art-Prototyp im Stil alter Dark-Fantasy-Buchcover: Man zielt aus der Sicht hinter einer Kanone auf eine gotische Burg auf einer Felskrone, hält den Wind vor und schießt sie Block für Block auseinander. Vier Stimmungen: Blutabend, Türkisnacht, Sternennebel, Gewitter. Belagerungsspiel, Artilleriespiel.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=VT323&display=swap">
 <style>
-:root{color-scheme:dark;--nacht:#08090f;--tief:#142a30;--knochen:#e6d9b6;--matt:#a9b3a3;--rose:#e0aa9a;--glut:#ff8a3c}
+:root{color-scheme:dark;--nacht:#040406;--knochen:#e6dcc0;--matt:#9a927e;--ton:#ef7038}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--nacht);color:var(--knochen);font:21px/1.2 "VT323",ui-monospace,monospace}
 #spiel{position:relative;height:100dvh;margin:auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-canvas{display:block;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair;touch-action:none}
-button{font:inherit;font-weight:600;color:var(--knochen);background:var(--nacht);border:2px solid var(--matt);min-height:44px;padding:0 14px;cursor:pointer}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair;touch-action:none;outline:0}
+button{font:inherit;color:var(--knochen);background:var(--nacht);border:2px solid var(--matt);min-height:44px;padding:0 14px;cursor:pointer}
 button:hover{border-color:var(--knochen)}
-button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ton);outline-offset:2px}
 button[aria-pressed=true]{background:var(--matt);color:var(--nacht)}
-#oben{position:absolute;inset:0 0 auto;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:8px 12px 10px;pointer-events:none;background:rgb(8 9 15/.78);text-shadow:0 2px 0 var(--nacht),2px 0 0 var(--nacht),-2px 0 0 var(--nacht),0 -2px 0 var(--nacht)}
-#oben b{display:block;font-size:27px;line-height:1.1;font-weight:600}
-#oben div:nth-child(2){text-align:center}#oben div:nth-child(3){text-align:right}
-#meldung{position:absolute;inset:78px 12px auto;text-align:center;font-size:25px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .25s;text-shadow:0 2px 0 var(--nacht),2px 0 0 var(--nacht),-2px 0 0 var(--nacht),0 -2px 0 var(--nacht)}
+#oben{position:absolute;inset:0 0 auto;padding:8px 12px 9px;pointer-events:none;background:var(--nacht);border-bottom:2px solid var(--ton)}
+#balken{position:relative;height:22px;background:#241f1c;text-align:center;line-height:22px}
+#burg{position:absolute;inset:0 auto 0 0;background:var(--ton);transition:width .25s steps(6)}
+#burgzahl{position:relative;color:#fff;text-shadow:1px 1px 0 var(--nacht),-1px 0 0 var(--nacht),0 -1px 0 var(--nacht),2px 2px 0 var(--nacht)}
+#werte{display:flex;justify-content:space-between;gap:6px;margin-top:5px;white-space:nowrap}
+#werte span{color:var(--matt)}#werte b{font-weight:400;color:var(--knochen)}
+#meldung{position:absolute;inset:80px 12px auto;text-align:center;font-size:25px;pointer-events:none;opacity:0;transition:opacity .2s;text-shadow:0 2px 0 var(--nacht),2px 0 0 var(--nacht),-2px 0 0 var(--nacht),0 -2px 0 var(--nacht),2px 2px 0 var(--nacht),-2px 2px 0 var(--nacht)}
 #meldung.da{opacity:1}
 #unten{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:flex-end;padding:12px;pointer-events:none}
-#unten>*{pointer-events:auto}
-#links{display:grid;gap:8px}
-#feuer{width:88px;height:88px;border:0;background:var(--glut);color:var(--nacht);font-size:29px;padding:0;box-shadow:inset -5px -5px 0 #b5512a,inset 5px 5px 0 #ffc07c}
-#feuer:active{box-shadow:inset 5px 5px 0 #b5512a}#feuer:disabled{background:#3d5760;box-shadow:none;cursor:default}
-.tafel{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:14px;padding:20px;text-align:center;background:rgb(8 9 15/.8);overflow:auto}
+#unten>*{pointer-events:auto}#links{display:grid;gap:8px}
+#feuer{position:relative;width:92px;height:92px;padding:0;font-size:29px;border:3px solid var(--ton);overflow:hidden}
+#feuer::before{content:"";position:absolute;inset:auto 0 0;height:var(--glut,0%);background:var(--ton);opacity:.5}
+#feuertext{position:relative}
+#feuer.heiss{background:var(--ton);color:var(--nacht)}#feuer.heiss::before{opacity:0}
+#feuer:active{transform:translateY(3px)}#feuer:disabled{border-color:var(--matt);cursor:default}
+.tafel{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:14px;padding:20px;text-align:center;background:rgb(4 4 6/.76);overflow:auto}
 .tafel[hidden]{display:none}
-h1,h2{font:400 clamp(46px,13vw,64px)/1 "Jacquard 24","UnifrakturCook",serif;margin:0;color:var(--rose)}
+h1,h2{font:400 clamp(50px,15vw,72px)/.95 "Jacquard 24","UnifrakturCook",serif;margin:0;color:var(--ton)}
 .tafel p{margin:0;max-width:21em}
 .reihe{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-.haupt{background:var(--rose);color:var(--nacht);border-color:var(--rose);font-size:25px;padding:0 22px}
+.haupt{background:var(--ton);color:var(--nacht);border-color:var(--ton);font-size:25px;padding:0 22px}
 details{width:min(100%,19em);text-align:left}summary{cursor:pointer;min-height:44px;display:grid;place-content:center;color:var(--matt)}
-label{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin-bottom:10px}label input{grid-column:1/3;width:100%;height:28px;accent-color:var(--rose)}
+label{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin-bottom:10px}label input{grid-column:1/3;width:100%;height:28px;accent-color:var(--ton)}
 </style>
 </head>
 <body>
 <main id="spiel">
   <canvas id="bild" tabindex="0" aria-label="Blick hinter der Kanone auf die Burg. Ziehen oder Pfeiltasten zum Zielen, Leertaste zum Schießen."></canvas>
   <div id="oben">
-    <div>Schüsse<b id="schuesse"></b></div>
-    <div>Wind<b id="wind"></b></div>
-    <div>Helden <span id="helden"></span><br>Burgherz <span id="herz"></span></div>
+    <div id="balken"><div id="burg"></div><div id="burgzahl"></div></div>
+    <div id="werte"><span>Schuss <b id="schuesse"></b></span><span>Wind <b id="wind"></b></span><span>Helden <b id="helden"></b></span><span>Herz <b id="herz"></b></span></div>
   </div>
   <div id="meldung" role="status"></div>
   <div id="unten">
@@ -51,13 +55,14 @@ label{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin-bottom:10px}l
       <button id="ton" aria-pressed="true">Ton</button>
       <button id="statik" aria-pressed="false">Statik</button>
     </div>
-    <button id="feuer">Feuer</button>
+    <button id="feuer"><span id="feuertext">Feuer</span></button>
   </div>
   <section class="tafel" id="start">
     <h1>Schussprobe</h1>
-    <p>Zerstöre das Burgherz oder schalte alle drei Helden aus. Du hast 15 Schüsse.</p>
-    <p>Ziehen zum Zielen. Die Kugel fällt, also ziel höher, und rechne den Wind ein.</p>
-    <p>Hält ein Raum trotz Löchern, steckt eine Bewehrung darin. Leg sie frei und triff ihr leuchtendes Schloss.</p>
+    <p id="stimmung"></p>
+    <p>Zerstöre das Burgherz oder schalte alle drei Helden aus.</p>
+    <p>Ziehen zum Zielen. Das Kreuz rechnet den Fall schon ein, nur den Wind musst du vorhalten.</p>
+    <p>Trümmer laden die Glutkugel. Einstürze und Volltreffer kosten keinen Schuss.</p>
     <button class="haupt" id="los">An die Kanone</button>
   </section>
   <section class="tafel" id="ende" hidden>
@@ -65,10 +70,10 @@ label{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin-bottom:10px}l
     <p id="bilanz"></p>
     <div class="reihe"><button class="haupt" id="neu">Neue Burg</button><button id="nochmal">Gleiche Burg</button></div>
     <details><summary>Werte verstellen</summary>
-      <label for="w-speed">Kugeltempo <output id="o-speed"></output><input id="w-speed" type="range" min="26" max="46" step="1"></label>
-      <label for="w-gravity">Fallkraft <output id="o-gravity"></output><input id="w-gravity" type="range" min="4" max="16" step="0.5"></label>
-      <label for="w-wind">Windstärke <output id="o-wind"></output><input id="w-wind" type="range" min="0" max="9" step="0.5"></label>
-      <label for="w-blast">Sprengradius <output id="o-blast"></output><input id="w-blast" type="range" min="1.2" max="3.6" step="0.1"></label>
+      <label for="w-speed">Kugeltempo <output id="o-speed"></output><input id="w-speed" type="range" min="34" max="60" step="1"></label>
+      <label for="w-gravity">Fallkraft <output id="o-gravity"></output><input id="w-gravity" type="range" min="6" max="24" step="0.5"></label>
+      <label for="w-wind">Windstärke <output id="o-wind"></output><input id="w-wind" type="range" min="0" max="14" step="0.5"></label>
+      <label for="w-blast">Sprengradius <output id="o-blast"></output><input id="w-blast" type="range" min="1.6" max="4" step="0.1"></label>
     </details>
   </section>
 </main>

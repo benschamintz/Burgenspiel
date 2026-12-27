@@ -7,11 +7,16 @@ export const LEFT = -(COLS * RW) / 2;   // linke Burgkante
 export const FOCAL = 320;
 // Drei Fassaden; px = Blockgröße auf dem Bildschirm (ganzzahlig), z folgt daraus
 export const LAYERS = [8, 7, 6].map(px => ({ px, z: FOCAL / px }));
-export const MUZZLE = { x: 0, y: 3, z: 3 };
+// Das Rohr dreht sich um PIVOT; die Kugel startet an der Mündung in Rohrrichtung
+export const PIVOT = { x: 0, y: 1.05, z: 6 }, BARREL = 4;
+export const direction = (yaw, pitch) => ({ x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) });
+export const muzzle = (yaw, pitch, len = BARREL) => { const d = direction(yaw, pitch); return { x: PIVOT.x + d.x * len, y: PIVOT.y + d.y * len, z: PIVOT.z + d.z * len }; };
 export const LIMIT = { yaw: 0.36, pitchMin: -0.04, pitchMax: 0.52 };
-export const SHOTS = 15;
+export const SHOTS = 18;
+export const CRAG = { z: 38, half: 16, depth: 16 };   // Felskrone unter der Burg
+export const GLUT_BLOCKS = 45;                        // so viele Blöcke laden eine Glutkugel
 
-export const TUNE = { speed: 34, gravity: 10, wind: 4.5, blast: 2.2 };
+export const TUNE = { speed: 38, gravity: 20, wind: 7, blast: 2.9 };
 export const BALL_R = 0.5;
 
 const HP = { stein: 2, holz: 1, glas: 1 };
@@ -49,8 +54,7 @@ function makeRoom([layer, col, row]) {
     for (let x = 0; x < RW; x++) {
       let m = 'stein';
       if (gate && x > 0 && x < 7 && y < 5) m = 'holz';
-      else if (!gate && (x === 3 || x === 4) && (y === 3 || y === 4)) m = 'glas';
-      else if (!gate && row > 0 && y === 0) m = 'holz';
+      else if (!gate && (x === 3 || x === 4) && y >= 2 && y <= 4) m = 'glas';
       cells.push({ m, hp: HP[m] });
     }
   }
@@ -59,7 +63,7 @@ function makeRoom([layer, col, row]) {
   return r;
 }
 
-export function newGame(seed) {
+export function newGame(seed, level = 0) {   // level = bisherige Siege in Folge
   const rand = rng(seed);
   const rooms = PLAN.map(makeRoom);
   const at = id => rooms.find(r => r.id === id);
@@ -70,12 +74,13 @@ export function newGame(seed) {
   for (const id of ['000', '021', '111']) at(id).content = { kind: 'held', hp: 1 };
   at('020').content = { kind: 'pulver', hp: 1 };
 
-  // Verstärkungen sind begrenzt: zwei Bewehrungen, eine Panzerplatte
-  heart.brace = { hp: 4, seen: false };
-  at(pick(['020', '111', '000'])).brace = { hp: 4, seen: false };
+  // Verstärkungen sind begrenzt: anfangs zwei Bewehrungen, je Sieg eine mehr (höchstens fünf), eine Panzerplatte
+  heart.brace = { hp: 3, seen: false };
+  const spots = ['020', '111', '000', '010', '021', '210'];
+  for (let i = 0; i < 1 + Math.min(level, 3); i++) { const id = pick(spots); spots.splice(spots.indexOf(id), 1); at(id).brace ??= { hp: 3, seen: false }; }
   at('020').plate = { hp: 3, bolts: [true, true] };
 
-  const g = { seed, rooms, shots: 0, wind: 0, over: null, roll: Math.floor(rand() * 1e9) };
+  const g = { seed, level, max: Math.max(12, SHOTS - level * 2), rooms, shots: 0, wind: 0, glut: 0, over: null, roll: Math.floor(rand() * 1e9) };
   nextWind(g);
   return g;
 }
@@ -157,6 +162,7 @@ function hurt(g, r, x, y, dmg, ev) {
   if (c.hp <= 0 || covered(r, x, y)) return;
   c.hp -= dmg;
   if (c.hp > 0) return;
+  g.glut = Math.min(1, g.glut + 1 / GLUT_BLOCKS);
   ev.push({ t: 'block', layer: r.layer, x: roomX(r) + x + 0.5, y: roomY(r) + y + 0.5, m: c.m });
   if (r.brace && !r.brace.seen && isBar(x, y)) { r.brace.seen = true; ev.push({ t: 'bewehrung', r }); }
 }
@@ -199,8 +205,8 @@ function breakBrace(r, ev) { r.brace = null; ev.push({ t: 'bruch', r }); }
 
 export function fire(g, yaw, pitch) {
   g.shots++;
-  const s = TUNE.speed, c = Math.cos(pitch);
-  return { ...MUZZLE, vx: s * Math.sin(yaw) * c, vy: s * Math.sin(pitch), vz: s * Math.cos(yaw) * c, t: 0, done: false };
+  const s = TUNE.speed, d = direction(yaw, pitch);
+  return { ...muzzle(yaw, pitch), glut: g.glut >= 1, vx: s * d.x, vy: s * d.y, vz: s * d.z, t: 0, done: false };
 }
 
 // Bewegt die Kugel um dt, gibt Ereignisse zurück. b.done = Schuss vorbei.
@@ -209,13 +215,22 @@ export function step(g, b, dt) {
   const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
   for (let i = 0; i < n && !b.done; i++) {
     const oz = b.z;
-    b.vy -= TUNE.gravity * h; b.vx += g.wind * TUNE.wind * h;
-    b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h; b.t += h;
+    const ax = g.wind * TUNE.wind, ay = -TUNE.gravity;          // gleichmäßig beschleunigte Bewegung: echte Wurfparabel
+    b.x += b.vx * h + ax * h * h / 2; b.y += b.vy * h + ay * h * h / 2; b.z += b.vz * h;
+    b.vx += ax * h; b.vy += ay * h; b.t += h;
     LAYERS.forEach((L, li) => { if (!b.done && oz < L.z && b.z >= L.z) cross(g, b, li, ev); });
-    if (!b.done && b.y < 0.2) { b.done = true; ev.push({ t: 'boden', x: b.x, y: 0, z: b.z }); }
-    if (b.z > 75) { b.done = true; ev.push({ t: 'vorbei' }); }
+    const onRock = Math.abs(b.x) < CRAG.half;
+    if (!b.done && onRock && oz < CRAG.z && b.z >= CRAG.z && b.y < 0 && b.y > -CRAG.depth) { b.done = true; ev.push({ t: 'boden', x: b.x, y: b.y, z: CRAG.z }); }
+    if (!b.done && onRock && b.z > CRAG.z && b.z < 58 && b.y < 0.2) { b.done = true; ev.push({ t: 'boden', x: b.x, y: 0, z: b.z }); }
+    if (!b.done && (b.z > 75 || b.y < -20)) { b.done = true; ev.push({ t: 'vorbei' }); }
   }
-  if (b.done) { settle(g, ev); judge(g, ev); }
+  if (b.done) {
+    settle(g, ev);
+    if (b.spent) g.glut = 0;               // Glutkugel lädt sich nicht selbst wieder auf
+    // Ein wirkungsvoller Treffer kostet kein Pulver
+    if (ev.some(e => ['einsturz', 'pulver', 'held', 'angeschlagen'].includes(e.t))) { g.shots--; ev.push({ t: 'geschenkt' }); }
+    judge(g, ev);
+  }
   return ev;
 }
 
@@ -238,11 +253,12 @@ function touching(g, layer, x, y, test) {   // nächster Block unter der Kugel, 
 
 function cross(g, b, layer, ev) {
   const { x, y } = b;
-  const stop = t => { b.done = true; b.z = LAYERS[layer].z; ev.push({ t, layer, x, y }); };
+  const stop = t => { b.done = true; b.z = LAYERS[layer].z; ev.push({ t, layer, x, y, glut: b.glut }); b.spent = b.glut; };
 
   let hit = touching(g, layer, x, y, covered);
   if (hit) {
     const { r } = hit, lx = x - roomX(r), ly = y - roomY(r);
+    if (b.glut) { stop('treffer'); r.plate = null; ev.push({ t: 'platte', r }); blast(g, layer, x, y, TUNE.blast * 1.4, ev); return; }
     const i = BOLTS.findIndex((o, k) => r.plate.bolts[k] && Math.hypot(o.x - lx, o.y - ly) < 1.15);
     if (i >= 0) r.plate.bolts[i] = false; else r.plate.hp--;
     stop(i >= 0 ? 'bolzen' : 'abprall');
@@ -252,13 +268,14 @@ function cross(g, b, layer, ev) {
   hit = touching(g, layer, x, y, (r, cx, cy) => cell(r, cx, cy).hp > 0);
   if (hit) {
     stop('treffer');
-    blast(g, layer, x, y, TUNE.blast, ev);
+    if (b.glut && hit.r.brace) breakBrace(hit.r, ev);
+    blast(g, layer, x, y, TUNE.blast * (b.glut ? 1.8 : 1), ev);
     return;
   }
   hit = touching(g, layer, x, y, (r, cx, cy) => r.brace && isBar(cx, cy));
   if (hit) {
     const { r } = hit;
-    const weak = Math.hypot(x - roomX(r) - NODE.x, y - roomY(r) - NODE.y) < 1.3;
+    const weak = b.glut || Math.hypot(x - roomX(r) - NODE.x, y - roomY(r) - NODE.y) < 1.3;
     r.brace.hp -= weak ? 4 : 1;
     stop(weak ? 'schwachstelle' : 'eisen');
     blast(g, layer, x, y, 1.3, ev, 1);
@@ -268,7 +285,7 @@ function cross(g, b, layer, ev) {
   const r = roomAt(g, layer, x - LEFT, y);
   if (r?.content) {
     const p = contentPos(r);
-    if (Math.hypot(p.x - x, p.y - y) < p.r + BALL_R) { stop('innen'); kill(g, r, ev, 1); }
+    if (Math.hypot(p.x - x, p.y - y) < p.r + BALL_R) { const d = b.glut ? 2 : 1; stop('innen'); kill(g, r, ev, d); }
   }
 }
 
@@ -279,17 +296,33 @@ function judge(g, ev) {
   if (g.over) return;
   if (!heartLeft(g)) g.over = 'herz';
   else if (!heroesLeft(g)) g.over = 'helden';
-  else if (g.shots >= SHOTS) g.over = 'verloren';
+  else if (g.shots >= g.max) g.over = 'verloren';
   if (g.over) ev.push({ t: 'ende', how: g.over });
+}
+
+// Anteil der Mauer, der noch steht
+export const intact = g => g.rooms.reduce((n, r) => n + (r.up ? r.cells.filter(c => c.hp > 0).length : 0), 0) / (g.rooms.length * RW * RH);
+
+// Wo der Schuss ohne Wind einschlägt: Fall ist eingerechnet, Wind nicht
+export function aimPoint(g, yaw, pitch) {
+  const d = direction(yaw, pitch), m = muzzle(yaw, pitch), v = TUNE.speed;
+  let p;
+  for (let layer = 0; layer < LAYERS.length; layer++) {
+    const z = LAYERS[layer].z, t = (z - m.z) / (v * d.z);
+    p = { layer, z, x: m.x + v * d.x * t, y: m.y + v * d.y * t - 0.5 * TUNE.gravity * t * t };
+    const r = roomAt(g, layer, p.x - LEFT, p.y);
+    if (r && (r.content || touching(g, layer, p.x, p.y, (o, x, y) => cell(o, x, y).hp > 0 || (o.brace && isBar(x, y))))) break;
+  }
+  return p;
 }
 
 // Richtung, mit der die Kugel (x, y) auf Ebene layer trifft (für Tests)
 export function solve(g, layer, x, y) {
   let yaw = 0, pitch = 0.1;
   for (let i = 0; i < 40; i++) {
-    const c = Math.cos(pitch), t = (LAYERS[layer].z - MUZZLE.z) / (TUNE.speed * Math.cos(yaw) * c);
-    const px = MUZZLE.x + TUNE.speed * Math.sin(yaw) * c * t + 0.5 * g.wind * TUNE.wind * t * t;
-    const py = MUZZLE.y + TUNE.speed * Math.sin(pitch) * t - 0.5 * TUNE.gravity * t * t;
+    const d = direction(yaw, pitch), m = muzzle(yaw, pitch), v = TUNE.speed, t = (LAYERS[layer].z - m.z) / (v * d.z);
+    const px = m.x + v * d.x * t + 0.5 * g.wind * TUNE.wind * t * t;
+    const py = m.y + v * d.y * t - 0.5 * TUNE.gravity * t * t;
     yaw += (x - px) / 45; pitch += (y - py) / 45;
   }
   return { yaw, pitch };
