@@ -2,12 +2,12 @@
 export const REICHE = ['Pulver', 'Arkan', 'Stein', 'Wildwuchs', 'Gebein', 'Uhrwerk'];
 export const GESCHOSSE = {
   kugel: { name: 'Eisenkugel', kosten: 1, tempo: 1, icon: '3c7effffffff7e3c' },
-  bombe: { name: 'Bombarde', kosten: 3, tempo: 0.9, icon: '0c123c7efeffff7e' },
-  lanze: { name: 'Lichtlanze', kosten: 2, tempo: 0, icon: '070f1e3c78f06040' },
-  kette: { name: 'Kettenkugel', kosten: 2, tempo: 0.96, icon: '60f0f8100c1f0f06' },
-  ranke: { name: 'Rankenanker', kosten: 2, tempo: 1, icon: '0c1e3e3c7c783020' },
-  kraehe: { name: 'Knochenkrähe', kosten: 2, tempo: 0, icon: '81c3e77e3c5a1824' },
-  bohrer: { name: 'Uhrwerkbohrer', kosten: 2, tempo: 1, icon: 'ff7e7e3c3c181810' },
+  bombe: { name: 'Bombarde', kosten: 3, vorrat: 3, tempo: 0.9, icon: '0c123c7efeffff7e' },
+  lanze: { name: 'Lichtlanze', kosten: 2, vorrat: 4, tempo: 0, icon: '070f1e3c78f06040' },
+  kette: { name: 'Kettenkugel', kosten: 2, vorrat: 5, tempo: 0.96, icon: '60f0f8100c1f0f06' },
+  ranke: { name: 'Rankenanker', kosten: 2, vorrat: 3, tempo: 1, icon: '0c1e3e3c7c783020' },
+  kraehe: { name: 'Knochenkrähe', kosten: 2, vorrat: 4, tempo: 0, icon: '81c3e77e3c5a1824' },
+  bohrer: { name: 'Uhrwerkbohrer', kosten: 2, vorrat: 4, tempo: 1, icon: 'ff7e7e3c3c181810' },
 };
 const N = (id, reich, name, text, icon, art) => ({ id, reich, name, text, icon, art });
 export const KNOTEN = [
@@ -20,7 +20,7 @@ export const KNOTEN = [
   N('kette', 2, 'Kettenkugel', 'Zwei Kugeln an einer Kette reißen einen breiten, flachen Schlitz in die Außenmauer. Mehrmals auf dieselbe Höhe, und der Turm kippt.', '60f0f8100c1f0f06', 'kette'),
   N('lang', 2, 'Lange Kette', 'Der Schlitz wird breiter und tiefer.', 'c0e0733f3f73e0c0'),
   N('schwer', 2, 'Schwere Kugel', 'Die Eisenkugel schlägt größere Löcher und bricht große Quader sofort.', '3c7efffbf7ff7e3c'),
-  N('ranke', 3, 'Rankenanker', 'Wurzelt in der Mauer und zermürbt sie mit jeder Runde. Steine bröckeln heraus, bis ein angeschlagener Turm irgendwann nachgibt.', '0c1e3e3c7c783020', 'ranke'),
+  N('ranke', 3, 'Rankenanker', 'Wurzelt in der Mauer und zermürbt sie langsam. Allein fällt sie keinen Turm, aber angeschlagene Mauern geben früher nach.', '0c1e3e3c7c783020', 'ranke'),
   N('tief', 3, 'Tiefe Wurzeln', 'Die Mauer wird schneller und stärker zermürbt.', '18181818183c5a99'),
   N('sporen', 3, 'Sporen', 'Ranken springen nach und nach auf Nachbartürme über.', '66e7421818427e18'),
   N('kraehe', 4, 'Knochenkrähe', 'Lenkbar: Zieh im Flug oder nimm die Pfeiltasten. Fliegt um die Burg herum und explodiert beim Aufprall.', '81c3e77e3c5a1824', 'kraehe'),
@@ -34,6 +34,8 @@ export const offen = (skills, id) => { const k = KNOTEN.find(k => k.id === id); 
 export const BAUSTEINE = [
   ['kammer', 'Fensterlose Kammer', 'Drei davon bergen ein Herz, in den anderen lagert Pulver. Hinter dickem Stein pocht es leise, wenn du nah dran bist.'],
   ['weich', 'Dach, Holz, Stein', 'Dächer, Holz und Stoff reißen leicht ab. Mauern halten umso besser, je näher sie am Fels stehen.'],
+  ['balliste', 'Balliste', 'Schießt auf deine Kisten und zerstört Spezialgeschosse, wenn sie dich sehen kann. Ein Treffer genügt.'],
+  ['waffe', 'Spezialwaffe', 'Jede Burg hat eine andere. Sie lädt mit jedem Schuss; jeder Treffer wirft sie zurück, der zweite oder dritte zerstört sie.'],
   ['quader', 'Großer Quader', 'Doppelt so groß und zäh. Braucht zwei Treffer, fällt dann am Stück.'],
   ['pulver', 'Pulverfass', 'Fliegt in die Luft, wenn du es triffst, und zündet andere Fässer mit. Auch im fallenden Turm.'],
   ['schluss', 'Schlussstein', 'Hält Bogen und Gewölbe. Bricht er, stürzt der ganze Abschnitt ein.'],

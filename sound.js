@@ -57,6 +57,10 @@ const S = {
   kraehe() { for (let i = 0; i < 3; i++) { tone(640, 380, 0.16, 0.25, 'sawtooth', i * 0.22); hiss(2200, 900, 0.14, 0.3, i * 0.22); } },
   lernen() { [294, 440, 587, 880].forEach((f, i) => tone(f, f, 0.7, 0.16, 'triangle', i * 0.07)); },
   donner() { hiss(700, 40, 2.6, 0.5, 0.15); },
+  balliste() { tone(180, 60, 0.18, 0.8, 'sawtooth'); hiss(3500, 600, 0.35, 0.5); tone(900, 420, 0.7, 0.06, 'triangle', 0.08); },
+  drache() { tone(95, 38, 1.7, 0.7, 'sawtooth'); tone(141, 52, 1.5, 0.4, 'square', 0.05); hiss(1800, 260, 1.8, 0.9, 0.15); },
+  flut() { hiss(500, 1600, 1.2, 0.7); hiss(1500, 200, 2.4, 0.8, 0.8); tone(50, 30, 2.2, 0.8); },
+  platsch() { hiss(2600, 500, 0.4, 0.8); tone(210, 60, 0.18, 0.5); },
   boden() { hiss(900, 100, 0.3, 0.7); tone(90, 36, 0.2, 0.6); },
 };
 export const play = n => { if (ac && on) S[n]?.(); };

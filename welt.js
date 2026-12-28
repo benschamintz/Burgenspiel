@@ -1,5 +1,7 @@
 import { GESCHOSSE } from './arsenal.js';
 import { BURGEN } from './burgen.js';
+import { LAND, um } from './land.js';
+import { ruesten } from './wehr.js';
 // Weltkern ohne Grafik: Gelände, Burg aus Blöcken, Statik, fallende Türme, Flugbahn. Einheit = 1 Mauerblock.
 // x nach Osten, y nach oben, z nach Süden.
 export function rng(seed) {
@@ -11,72 +13,66 @@ export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) =
 export const stufe = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---- Gelände ------------------------------------------------------------
-export const FELD = 3, NF = 161, RAND = FELD * (NF - 1) / 2;      // Höhenraster: 161 × 161 Punkte, 3 Blöcke Abstand
+export const FELD = 2, NF = 241, RAND = FELD * (NF - 1) / 2;      // Höhenraster: 241 × 241 Punkte, 2 Blöcke Abstand
 function rauschen(seed) {
   const v = (x, z) => { const X = Math.floor(x), Z = Math.floor(z), u = x - X, w = z - Z, a = u * u * (3 - 2 * u), b = w * w * (3 - 2 * w); return mix(mix(hash(X, Z, seed), hash(X + 1, Z, seed), a), mix(hash(X, Z + 1, seed), hash(X + 1, Z + 1, seed), a), b); };
   return (x, z, n = 4) => { let s = 0, k = 0.5; for (let i = 0; i < n; i++) { s += v(x, z) * k; x = x * 2.03 + 17; z = z * 2.03 + 5; k *= 0.5; } return s / (1 - 0.5 ** n); };
 }
-const um = (a, d) => [Math.sin(a * Math.PI / 180) * d, -Math.cos(a * Math.PI / 180) * d];
-function wege(h, r, burg) {
-  const PLAETZE = burg.plaetze;
-  const roh = (x, z) => h[clamp(Math.round((z + RAND) / FELD), 0, NF - 1) * NF + clamp(Math.round((x + RAND) / FELD), 0, NF - 1)], strich = [], plan = [];
-  const ring = a => 99 + Math.sin(a * 0.052) * 6 + Math.sin(a * 0.123 + 1) * 4; let g = [];
-  for (let a = 0; a < 360; a += 2) g.push([...um(a, ring(a)), 0]);
-  for (const p of g) p[2] = clamp(roh(p[0], p[1]), 7, 24);
-  for (let i = 0; i < 60; i++) g = g.map((p, k) => [p[0], p[1], (g[(k + 179) % 180][2] + p[2] * 2 + g[(k + 1) % 180][2]) / 4]);
-  for (const p of g) strich.push([...p, 4.2]);
-  for (const o of PLAETZE) {                // Serpentine vom Ring hinauf, nie steiler als etwa 1:3
-    const hoch = o.y - g[Math.round(o.a / 2) % 180][2], bogen = Math.max(0, (Math.abs(hoch) * 2.7 - (o.d - 99)) / 100) * 57.3 / 1.1, sinn = o.a % 2 ? 1 : -1, von = g[Math.round((o.a + sinn * bogen + 360) / 2) % 180][2], n = 60;
-    for (let i = 0; i <= n; i++) { const t = i / n, a = o.a + sinn * bogen * (1 - t); strich.push([...um(a, mix(ring((a + 360) % 360), o.d, stufe(0, 1, t))), mix(von, o.y, t), 3.4]); }
-    plan.push([...um(o.a, o.d), o.y, 13]);
+// Hauptweg und Anstiege zu den Aussichtspunkten, eingeebnet ins Gelände
+function wege(h, r, burg, land) {
+  const PLAETZE = burg.plaetze, frei = burg.frei, [breit, voll] = land.sektor || [32, 17];
+  const roh = (x, z) => h[clamp(Math.round((z + RAND) / FELD), 0, NF - 1) * NF + clamp(Math.round((x + RAND) / FELD), 0, NF - 1)], strich = [], plan = [], rund = !!land.rund;
+  let g = land.weg().map(([x, z]) => [x, z, clamp(roh(x, z), Math.max(land.tief || 7, (land.wasser || 0) + 2), land.hoch || 24)]); const N = g.length, bei = k => (rund ? (k % N + N) % N : clamp(k, 0, N - 1));
+  for (let i = 0; i < 60; i++) g = g.map((p, k) => [p[0], p[1], (g[bei(k - 1)][2] + p[2] * 2 + g[bei(k + 1)][2]) / 4]);
+  const takt = Math.hypot(g[1][0] - g[0][0], g[1][1] - g[0][1]); for (const p of g) strich.push([...p, 4.2]);
+  for (const o of PLAETZE) {                // Serpentine vom Hauptweg hinauf, nie steiler als etwa 1:3
+    const [ox, oz] = um(o.a, o.d); let k = 0; g.forEach((p, i) => { if (Math.hypot(p[0] - ox, p[1] - oz) < Math.hypot(g[k][0] - ox, g[k][1] - oz)) k = i; });
+    const hoch = o.y - g[k][2], ab = Math.hypot(g[k][0] - ox, g[k][1] - oz), schritt = Math.max(0, (Math.abs(hoch) * 2.7 - ab) / takt / 1.1); let sinn = o.a % 2 ? 1 : -1; if (!rund && (sinn > 0 ? N - 1 - k : k) < schritt) sinn = k < N / 2 ? 1 : -1;
+    const n = 60, an = q => { const i = Math.floor(q), a = g[bei(i)], b = g[bei(i + 1)], t = q - i; return [mix(a[0], b[0], t), mix(a[1], b[1], t), a[2]]; }, von = an(k + sinn * schritt)[2];
+    for (let i = 0; i <= n; i++) { const t = i / n, p = an(k + sinn * schritt * (1 - t)), s = stufe(0, 1, t); strich.push([mix(p[0], ox, s), mix(p[1], oz, s), mix(von, o.y, t), 3.4]); }
+    plan.push([ox, oz, o.y, 13]);
   }
-  const neu = h.slice(), pfad = new Uint8Array(NF * NF);
+  const neu = h.slice(), pfad = new Uint8Array(NF * NF), W = new Float32Array(NF * NF), Y = new Float32Array(NF * NF), nah = new Float32Array(NF * NF);
+  const im = (x, z, R, f) => { for (let j = Math.max(0, Math.ceil((z - R + RAND) / FELD)); j <= Math.min(NF - 1, (z + R + RAND) / FELD); j++) for (let i = Math.max(0, Math.ceil((x - R + RAND) / FELD)); i <= Math.min(NF - 1, (x + R + RAND) / FELD); i++) { const a = i * FELD - RAND, b = j * FELD - RAND, d = Math.hypot(a - x, b - z); if (d <= R) f(j * NF + i, d, a, b); } };
+  for (const [px, pz, y, br] of strich) im(px, pz, br * 3.4, (k, d) => { const w = stufe(br * 3.4, br, d) ** 2, q = w * w * w + 1e-9; W[k] += q; Y[k] += q * y; nah[k] = Math.max(nah[k], w); if (d < 2.4) pfad[k] = 1; });
   for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) {
-    const x = i * FELD - RAND, z = j * FELD - RAND, k = j * NF + i; if (Math.hypot(x, z) > 190) continue; let W = 0, Y = 0, nah = 0;
-    for (const [px, pz, y, br] of strich) { const d = Math.hypot(x - px, z - pz); if (d > br * 3.4) continue; const w = stufe(br * 3.4, br, d) ** 2; W += w * w * w + 1e-9; Y += (w * w * w + 1e-9) * y; nah = Math.max(nah, w); if (d < 3) pfad[k] = 1; }
-    let q = h[k]; const D = Math.hypot(x, z), A = Math.atan2(x, -z) * 57.2958;
-    for (const o of PLAETZE) if (D > burg.frei && D < o.d + 14) { const da = Math.abs(((A - o.a) % 360 + 540) % 360 - 180), m = stufe(32, 17, da) * stufe(o.d + 14, o.d + 4, D), hoch = o.y - 3 + r(x * 0.05, z * 0.05) * 3 - Math.max(0, o.d - D) * 0.03; if (q > hoch) q = mix(q, hoch, m); }      // freier Blick vom Platz zur Burg
-    neu[k] = nah ? mix(q, Y / W, nah) : q;
-    for (const [px, pz, y, br] of plan) { const d = Math.hypot(x - px, z - pz) + (r(x * 0.1, z * 0.1) - 0.5) * 7; if (d < br * 2) neu[k] = mix(neu[k], y, stufe(br * 2, br, d)); }
+    const x = i * FELD - RAND, z = j * FELD - RAND, k = j * NF + i, D = Math.hypot(x, z); if (D > 190) continue; let q = h[k]; const A = Math.atan2(x, -z) * 57.2958;
+    if (D > frei) for (const o of PLAETZE) if (D < o.d + 14) { const da = Math.abs(((A - o.a) % 360 + 540) % 360 - 180); if (da > breit) continue; const hoch = o.y - 3 - Math.max(0, o.d - D) * 0.03; if (q > hoch) q = mix(q, hoch + r(x * 0.05, z * 0.05) * 3, stufe(breit, voll, da) * stufe(o.d + 14, o.d + 4, D)); }      // freier Blick vom Platz zur Burg
+    neu[k] = (nah[k] ? mix(q, Y[k] / W[k], nah[k]) : q); if (nah[k] < 1 && D > frei + 4) neu[k] += (r(x * 0.13 + 8, z * 0.13, 2) - 0.5) * 9 * Math.min(1, Math.abs(q - h[k]) * 0.09 + (nah[k] ? Math.abs(neu[k] - q) * 0.09 : 0)) * (1 - nah[k]) ** 0.5;      // abgetragene Hänge bleiben rau
   }
+  for (const [px, pz, y, br] of plan) im(px, pz, br * 2.4, (k, d, x, z) => { d += (r(x * 0.1, z * 0.1) - 0.5) * 7; if (d < br * 2) neu[k] = mix(neu[k], y, stufe(br * 2, br, d)); });
   return { h: neu, pfad };
 }
 function gelaende(seed, burg) {
-  const r = rauschen(seed), h = new Float32Array(NF * NF);
-  for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) {
-    const x = i * FELD - RAND, z = j * FELD - RAND, d = Math.hypot(x, z), grat = 1 - Math.abs(r(x * 0.013 + 40, z * 0.013 + 7) * 2 - 1);
-    let y = 5 + r(x * 0.02, z * 0.02) * 12 + stufe(70, 125, d) * (6 + grat ** 2 * 34) * (0.45 + r(x * 0.009 + 3, z * 0.009) * 1.1);
-    const S = 8, q = y / S, f = q - Math.floor(q), steil = 0.12 + r(x * 0.03 + 70, z * 0.03) * 0.75;    // Terrassen, dazwischen Wände oder Rampen
-    y = S * (Math.floor(q) + stufe(0.5 - steil * 0.5, 0.5 + steil * 0.5, f)) + r(x * 0.12, z * 0.12, 2) * 1.6;
-    y += Math.max(0, d - 172) ** 1.15 * (0.5 + r(x * 0.02 + 8, z * 0.02 + 30) * 0.9) + stufe(172, 200, d) * r(x * 0.06, z * 0.06) * 18;
-    y = burg.form(x, z, y, r);
-    h[j * NF + i] = y;
-  }
-  return wege(h, r, burg);
+  const r = rauschen(seed), h = new Float32Array(NF * NF), land = LAND[burg.land], roh = (x, z) => burg.form(x, z, land.hoehe(x, z, Math.hypot(x, z), r), r);
+  for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) h[j * NF + i] = roh(i * FELD - RAND, j * FELD - RAND);
+  return { ...wege(h, r, burg, land), roh };
 }
 export function boden(w, x, z) {
   const u = clamp((x + RAND) / FELD, 0, NF - 1.001), v = clamp((z + RAND) / FELD, 0, NF - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, h = w.h, k = j * NF + i;
   return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + NF] * (1 - a) + h[k + NF + 1] * a) * b;
 }
 
+export const flaeche = (w, x, z) => Math.max(w.wasser, boden(w, x, z));      // was man sieht und trifft: Boden oder Wasserspiegel
+
 // ---- Blockraster der Burg ------------------------------------------------
 export const X0 = -108, Y0 = 0, Z0 = -52, NX = 164, NY = 168, NZ = 104, CH = 16;
 export const idx = (x, y, z) => ((y - Y0) * NZ + (z - Z0)) * NX + (x - X0);
 export const drin = (x, y, z) => x >= X0 && y >= Y0 && z >= Z0 && x < X0 + NX && y < Y0 + NY && z < Z0 + NZ;
 export const ort = i => [i % NX + X0, Math.floor(i / (NX * NZ)) + Y0, Math.floor(i / NX) % NZ + Z0];
-export const M = { luft: 0, stein: 1, dach: 2, licht: 3, holz: 4, eisen: 5, schutt: 6, herz: 7, dunkel: 8, hell: 9, quader: 10, pulver: 11, schluss: 12, platte: 13, schwebe: 14, glocke: 15, ranke: 16, fels: 17, prunk: 18, stoff: 19, gold: 20, laub: 21, feuer: 22 };
+export const M = { luft: 0, stein: 1, dach: 2, licht: 3, holz: 4, eisen: 5, schutt: 6, herz: 7, dunkel: 8, hell: 9, quader: 10, pulver: 11, schluss: 12, platte: 13, schwebe: 14, glocke: 15, ranke: 16, fels: 17, prunk: 18, stoff: 19, gold: 20, laub: 21, feuer: 22, balliste: 23, waffe: 24 };
 // Sonderbausteine belegen mehrere Felder und verhalten sich als ein Stück: Kantenlänge und Treffer, bis sie brechen
-export const SONDER = { quader: [2, 2], pulver: [2, 1], schluss: [2, 1], platte: [3, 5], schwebe: [3, 2], glocke: [5, 2] };
+export const SONDER = { quader: [2, 2], pulver: [2, 1], schluss: [2, 1], platte: [3, 5], schwebe: [3, 2], glocke: [5, 2], balliste: [3, 1], waffe: [3, 3] };
 export const fest = (w, x, y, z) => { x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); return drin(x, y, z) && w.m[idx(x, y, z)] > 0; };
 
 export function neueWelt(seed = 7, art = 'sporn') {
-  const plan = BURGEN[art], gel = gelaende(seed, plan), w = { seed, art, plan, plaetze: plan.plaetze, start: um(plan.plaetze[0].a, plan.plaetze[0].d), h: gel.h, pfad: gel.pfad, m: new Uint8Array(NX * NY * NZ), p: new Uint8Array(NX * NY * NZ), s: new Uint16Array(NX * NY * NZ), sonder: [null], skills: {}, zuender: [], teile: [{ id: 0, name: '', art: '' }], herzen: [], kammern: [], fahnen: [], koerper: [], schmutz: new Set(), wund: new Set(), winde: [0, 0, 0, 0, 0], roll: seed * 7919 >>> 0 };
+  const plan = BURGEN[art], land = LAND[plan.land], gel = gelaende(seed, plan), w = { seed, art, plan, land, wasser: land.wasser ?? -99, pegel: land.wasser ?? -99, roh: gel.roh, zu: new Uint8Array(NF * NF), narben: [], plaetze: plan.plaetze, start: um(plan.plaetze[0].a, plan.plaetze[0].d), h: gel.h, pfad: gel.pfad, m: new Uint8Array(NX * NY * NZ), p: new Uint8Array(NX * NY * NZ), s: new Uint16Array(NX * NY * NZ), sonder: [null], skills: {}, zuender: [], teile: [{ id: 0, name: '', art: '' }], herzen: [], kammern: [], fahnen: [], koerper: [], schmutz: new Set(), wund: new Set(), winde: [0, 0, 0, 0, 0], roll: seed * 7919 >>> 0 };
   plan.baue(w); lose(w, []); w.koerper = []; w.wund.clear(); w.kid = 0; for (const q of w.sonder) if (q) { q.vox = q.vox.filter(i => w.s[i] === q.id && w.m[i]); if (!q.vox.length) q.da = false; } w.ur = w.m.slice(); w.urp = w.p.slice();
   for (const t of w.teile) Object.assign(t, { x0: 999, x1: -999, y0: 999, y1: -999, z0: 999, z1: -999, n: 0, da: true });
   for (let i = 0; i < w.m.length; i++) if (w.m[i]) { const t = w.teile[w.p[i]], [x, y, z] = ort(i); t.x0 = Math.min(t.x0, x); t.x1 = Math.max(t.x1, x); t.y0 = Math.min(t.y0, y); t.y1 = Math.max(t.y1, y); t.z0 = Math.min(t.z0, z); t.z1 = Math.max(t.z1, z); t.n++; }
   for (const t of w.teile) if (t.id) { let N = 0, X = 0, Z = 0; const s = schichten(w, t); t.voll = s.map(q => q.n); t.mx = []; t.mz = []; for (let i = s.length - 1; i >= 0; i--) { const q = s[i]; t.mx[i] = N && q.n ? X / N - q.sx / q.n : 0; t.mz[i] = N && q.n ? Z / N - q.sz / q.n : 0; N += q.n; X += q.sx; Z += q.sz; } }
   for (const h of w.herzen) h.entdeckt = false;
-  w.anfang = w.m.reduce((n, k) => n + (k > 0), 0);
+  w.wehr = ruesten(w); w.anfang = w.m.reduce((n, k) => n + (k > 0), 0);
   neuerWind(w); w.weg = wegenetz(w, plan);
   const zuFuss = reichweite(w, ...w.start, 9999); for (let k = 0; k < w.weg.length; k++) if (zuFuss[k] === Infinity) w.weg[k] = 0;     // Unerreichbares gar nicht erst anbieten
   return w;
@@ -86,7 +82,7 @@ export const stehtNoch = w => { let n = 0; for (let i = 0; i < w.m.length; i++) 
 
 // ---- Wind ----------------------------------------------------------------
 export const SCHICHT = 28, WIND = 15;
-export function neuerWind(w) { const a = chance(w) * 6.283, s = 0.3 + chance(w) * 0.6; w.winde = w.winde.map((_, i) => { const d = a + (i - 1) * (chance(w) - 0.5) * 2.6, k = Math.min(1, s * (0.5 + i * 0.22)); return { x: Math.cos(d) * k, z: Math.sin(d) * k }; }); }
+export function neuerWind(w) { if (w.wehr?.sturm) { const a = chance(w) * 6.283; w.winde = w.winde.map((_, i) => { const d = a + (chance(w) - 0.5) * 0.8, k = 0.85 + i * 0.12; return { x: Math.cos(d) * k, z: Math.sin(d) * k }; }); return; } const a = chance(w) * 6.283, s = 0.3 + chance(w) * 0.6; w.winde = w.winde.map((_, i) => { const d = a + (i - 1) * (chance(w) - 0.5) * 2.6, k = Math.min(1, s * (0.5 + i * 0.22)); return { x: Math.cos(d) * k, z: Math.sin(d) * k }; }); }
 export function windBei(w, y) { if (w.windstill) return { x: 0, z: 0 }; const k = clamp(y / SCHICHT, 0, w.winde.length - 1), i = Math.min(w.winde.length - 2, Math.floor(k)), a = w.winde[i], b = w.winde[i + 1]; return { x: mix(a.x, b.x, k - i), z: mix(a.z, b.z, k - i) }; }
 
 // ---- Wege und Stellungen ---------------------------------------------------
@@ -95,8 +91,8 @@ export const knotenBei = (x, z) => clamp(Math.round((z + RAND) / FELD), 0, NF - 
 function wegenetz(w, plan) {                     // 0 gesperrt, 1 begehbar, 2 Platz für eine Kanone
   const q = new Uint8Array(NF * NF), r = rauschen(w.seed);
   for (let j = 2; j < NF - 2; j++) for (let i = 2; i < NF - 2; i++) {
-    const [x, z] = punkt(i, j), d = Math.hypot(x, z), k = j * NF + i; if (d > 176 || plan.sperr(x, z, r) < 1.42) continue;
-    let s = 0; for (const o of [1, -1, NF, -NF]) s = Math.max(s, Math.abs(w.h[k + o] - w.h[k]) / FELD); q[k] = s < 0.36 && plan.sperr(x, z, r) > 1.6 ? 2 : s < 1.3 || w.pfad[k] ? 1 : 0;
+    const [x, z] = punkt(i, j), d = Math.hypot(x, z), k = j * NF + i; if (d > 176 || w.h[k] < w.wasser + 0.8 || plan.sperr(x, z, r) < 1.42) continue;
+    let s = 0; for (const o of [1, -1, NF, -NF]) s = Math.max(s, Math.abs(w.h[k + o] - w.h[k]) / FELD); q[k] = s < 0.36 && plan.sperr(x, z, r) > 1.6 ? 2 : s < 1.3 || w.pfad[k] ? 1 : 0;      // bei Hochwasser kommt w.zu dazu
   }
   return q;
 }
@@ -113,7 +109,7 @@ export function reichweite(w, x, z, max) {  // Wegkosten zu Fuß; Steigungen kos
 }
 export function sichtFrei(w, x, y, z, h) { // Sichtlinie zu einem Herzen; die Wände seines eigenen Turms zählen nicht
   const dx = h.x - x, dy = h.y - y, dz = h.z - z, L = Math.hypot(dx, dy, dz);
-  for (let t = 3; t < L - 7; t += 0.8) { const X = x + dx * t / L, Y = y + dy * t / L, Z = z + dz * t / L; if (Y < boden(w, X, Z)) return false; const a = Math.floor(X), b = Math.floor(Y), c = Math.floor(Z); if (drin(a, b, c)) { const i = idx(a, b, c); if (w.m[i] && w.p[i] !== h.teil) return false; } }
+  for (let t = 3; t < L - 7; t += 0.8) { const X = x + dx * t / L, Y = y + dy * t / L, Z = z + dz * t / L; if (Y < flaeche(w, X, Z)) return false; const a = Math.floor(X), b = Math.floor(Y), c = Math.floor(Z); if (drin(a, b, c)) { const i = idx(a, b, c); if (w.m[i] && w.p[i] !== h.teil) return false; } }
   return true;
 }
 
@@ -141,6 +137,7 @@ export function spreng(w, x, y, z, R, ev, wucht = 1, bricht = false, leise = fal
   return weg.length + gross.size;
 }
 function schlage(w, q, n, ev, x, y, z) {   // Treffer auf einen Sonderbaustein
+  if (q?.art === 'waffe') { n = Math.min(2, n); if (w.schuss && q.salve === w.schuss) return; if (w.wehr) w.wehr.ladung = Math.max(0, w.wehr.ladung - 2); }
   if (!q?.da || (n < 2 && w.schuss && q.salve === w.schuss)) return; q.salve = w.schuss; q.hp -= n; if (q.art === 'glocke') ev.push({ t: 'glocke', q, x: q.x, y: q.y, z: q.z });
   if (q.hp > 0) { if (q.art !== 'glocke') ev.push({ t: 'riss', q, x: q.x, y: q.y, z: q.z }); else laeute(w, q, ev); return; }
   q.da = false; for (const i of q.vox) if (w.s[i] === q.id) nimmWeg(w, i); ev.push({ t: 'sonder', q, x: q.x, y: q.y, z: q.z, vx: q.x - x, vy: q.y - y, vz: q.z - z });
@@ -156,14 +153,14 @@ function saege(w, x, y, z, fx, fz, breit, tief, ev) {
 // Unbeschädigt hält ein Turm das lange aus, zusammen mit Treffern gibt er früher nach.
 export function wachse(w, ev) {
   for (const t of w.teile) if (t.ranke) {
-    if (!w.p.includes(t.id)) { t.ranke = null; continue; } const q = t.ranke, tief = w.skills.tief ? 1 : 0; q.k = Math.min(tief ? 0.78 : 0.7, q.k + (tief ? 0.11 : 0.07)); q.r = Math.min(13, q.r + 1.4); begruene(w, t);
+    if (!w.p.includes(t.id)) { t.ranke = null; continue; } const q = t.ranke, tief = w.skills.tief ? 1 : 0; q.k = Math.min(tief ? 0.42 : 0.32, q.k + (tief ? 0.045 : 0.03)); q.r = Math.min(10, q.r + 0.8); begruene(w, t);
     const l = []; for (let y = Math.max(t.y0, Math.floor(q.y - q.r * 0.5)); y <= Math.min(t.y1, q.y + q.r * 0.5); y++) for (let z = t.z0; z <= t.z1; z++) for (let x = t.x0; x <= t.x1; x++) { const i = idx(x, y, z); if (w.p[i] === t.id && w.m[i] === M.ranke) l.push([i, chance(w) - ((x - q.x) * q.dx + (z - q.z) * q.dz) * 0.05]); }
-    const weg = l.sort((a, b) => a[1] - b[1]).slice(0, Math.round((2 + q.k * 12) * (tief ? 1.5 : 1))).map(a => nimmWeg(w, a[0])); if (weg.length) ev.push({ t: 'bloecke', x: q.x, y: q.y, z: q.z, weg, leise: true }); w.wund.add(t.id);
-    if (w.skills.sporen && chance(w) < 0.35) { const n = w.teile.filter(o => o.id && !o.ranke && o.art === 'turm' && w.p.includes(o.id) && Math.hypot((o.x0 + o.x1 - t.x0 - t.x1) / 2, (o.z0 + o.z1 - t.z0 - t.z1) / 2) < 18); if (n.length) { const o = n[Math.floor(chance(w) * n.length)]; ranke(w, o, (o.x0 + o.x1) / 2, clamp(q.y, o.y0 + 6, o.y1 - 6), (o.z0 + o.z1) / 2, q.dx, q.dz); } }
+    const weg = l.sort((a, b) => a[1] - b[1]).slice(0, Math.round((1 + q.k * 4) * (tief ? 1.3 : 1))).map(a => nimmWeg(w, a[0])); if (weg.length) ev.push({ t: 'bloecke', x: q.x, y: q.y, z: q.z, weg, leise: true }); w.wund.add(t.id);
+    if (w.skills.sporen && chance(w) < 0.14) { const n = w.teile.filter(o => o.id && !o.ranke && o.art === 'turm' && w.p.includes(o.id) && Math.hypot((o.x0 + o.x1 - t.x0 - t.x1) / 2, (o.z0 + o.z1 - t.z0 - t.z1) / 2) < 18); if (n.length) { const o = n[Math.floor(chance(w) * n.length)]; ranke(w, o, (o.x0 + o.x1) / 2, clamp(q.y, o.y0 + 6, o.y1 - 6), (o.z0 + o.z1) / 2, q.dx, q.dz); } }
   }
   statik(w, ev);
 }
-function ranke(w, t, x, y, z, dx, dz) { if (t.ranke) { t.ranke.k = Math.min(0.74, t.ranke.k + 0.1); return; } t.ranke = { x, y, z, dx, dz, k: 0, r: 4 }; begruene(w, t); }
+function ranke(w, t, x, y, z, dx, dz) { if (t.ranke) { t.ranke.k = Math.min(0.32, t.ranke.k + 0.05); return; } t.ranke = { x, y, z, dx, dz, k: 0, r: 4 }; begruene(w, t); }
 function begruene(w, t) { const q = t.ranke; for (let y = Math.max(t.y0, Math.floor(q.y - q.r)); y <= Math.min(t.y1, q.y + q.r); y++) for (let z = t.z0; z <= t.z1; z++) for (let x = t.x0; x <= t.x1; x++) { const i = idx(x, y, z); if (w.p[i] === t.id && FEST.has(w.m[i]) && w.m[i] !== M.dunkel && !w.s[i] && hash(x, y, z + 77) < 0.25 + q.k * 0.5 - Math.abs(y - q.y) / q.r * 0.2 && (!fest(w, x + 1, y, z) || !fest(w, x - 1, y, z) || !fest(w, x, y, z + 1) || !fest(w, x, y, z - 1))) { w.m[i] = M.ranke; beruehrt(w, x, y, z); } } }
 const schwund = (t, y) => (t.ranke ? 1 - t.ranke.k * Math.max(0, 1 - Math.abs(y - t.ranke.y) / (t.ranke.r + 4)) : 1);
 // Ein Herz ist erst zu sehen, wenn sein Raum offen ist: Strahlen vom Herzen müssen ins Freie kommen
@@ -274,8 +271,8 @@ export function takt(w, dt) {
       if (!k.frei && k.knick.length && k.th > k.knick[0]) { k.knick.shift(); if (k.H > 10) spalte(w, k, k.py + k.H * (0.5 + chance(w) * 0.22), ev); }     // Der Schaft reißt im Kippen, oben bleibt es zurück
       if (i % 2) continue;
       let grund = 0; const treff = []; for (const v of k.probe) { if (!k.frei && v[1] - k.py < 4) continue; const [x, y, z] = lage(k, v[0] + 0.5, v[1] + 0.5, v[2] + 0.5); if (y < boden(w, x, z)) grund++; else if (fest(w, x, y, z)) treff.push([x, y, z, v]); }
-      let tief = 0; for (const v of k.kern) if ((k.frei || v[1] - k.py >= 4) && fest(w, ...lage(k, v[0] + 0.5, v[1] + 0.5, v[2] + 0.5))) tief++;
-      const steckt = tief / Math.max(1, k.kern.length), anteil = treff.length / Math.max(1, k.probe.length); let hin = steckt > 0.16;
+      let tief = 0, zahl = 0; for (const v of k.kern) if (k.frei || v[1] - k.py >= 4) { zahl++; if (fest(w, ...lage(k, v[0] + 0.5, v[1] + 0.5, v[2] + 0.5))) tief++; }
+      const steckt = tief / Math.max(12, zahl), anteil = treff.length / Math.max(1, k.probe.length); let hin = steckt > 0.16;
       if (treff.length && (k.pause <= 0 || hin)) {
         for (const p of treff) p[4] = Math.hypot(...schwung(k, p[0], p[1], p[2])); treff.sort((a, b) => b[4] - a[4]); const tv = treff[0][4], R = clamp(1.2 + tv * 0.085 * Math.sqrt(k.n / 700), hin ? 2.6 : 1.2, 6.5), stellen = [treff[0]];
         for (const p of treff) if (stellen.length < (hin ? 5 : 3) && stellen.every(q => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > R * 1.5)) stellen.push(p);
@@ -323,7 +320,7 @@ const gerade = b => b.art === 'lanze' || (b.art === 'kraehe' && b.t < b.luft);
 // Einschlagpunkt für das Visier: ohne Wind, außer mit Sternenauge
 export function vorschau(w, s, yaw, pitch, kraft, art) {
   const b = schuss(s, yaw, pitch, kraft, art), flach = art === 'lanze' || art === 'kraehe', h = 0.9 / tempo(kraft, art);
-  while (b.t < 7) { const wi = !flach && w.skills.auge ? windBei(w, b.y) : { x: 0, z: 0 }, g = flach ? 0 : SCHWER; b.t += h; b.x += b.vx * h + wi.x * WIND * h * h / 2; b.y += b.vy * h - g * h * h / 2; b.z += b.vz * h + wi.z * WIND * h * h / 2; b.vx += wi.x * WIND * h; b.vz += wi.z * WIND * h; b.vy -= g * h; if (fest(w, b.x, b.y, b.z) || b.y < boden(w, b.x, b.z)) return [b.x, b.y, b.z, true]; if (Math.hypot(b.x, b.z) > 230 && b.t > 1) break; }
+  while (b.t < 7) { const wi = !flach && w.skills.auge ? windBei(w, b.y) : { x: 0, z: 0 }, g = flach ? 0 : SCHWER; b.t += h; b.x += b.vx * h + wi.x * WIND * h * h / 2; b.y += b.vy * h - g * h * h / 2; b.z += b.vz * h + wi.z * WIND * h * h / 2; b.vx += wi.x * WIND * h; b.vz += wi.z * WIND * h; b.vy -= g * h; if (fest(w, b.x, b.y, b.z) || b.y < flaeche(w, b.x, b.z)) return [b.x, b.y, b.z, true]; if (Math.hypot(b.x, b.z) > 230 && b.t > 1) break; }
   return [b.x, b.y, b.z, false];
 }
 const amHerz = (w, b) => w.herzen.some(q => q.hp > 0 && !q.k && q.salve !== w.schuss && Math.hypot(q.x - b.x, q.y - b.y, q.z - b.z) < 2.4);
@@ -348,7 +345,7 @@ export function flug(w, b, dt, ev) {
       else if (b.art === 'bombe') { const r = R * 1.6; treffer(r); spreng(w, x + u[0], y + u[1], z + u[2], r, ev, 1, true); spreng(w, x + u[0] * r, y + u[1] * r, z + u[2] * r, r * 0.8, ev, 1, true); if (w.skills.brand) w.zuender.push({ t: 0.45, x: x + u[0] * 3, y: y + u[1] * 3, z: z + u[2] * 3, R: 4.2, n: 1 }); }
       else { const r = R * (b.art === 'kraehe' ? 1.15 : w.skills.schwer ? 1.18 : 1), l = 2.2 + 2.2 * b.kraft, hart = w.skills.schwer && b.art === 'kugel'; treffer(r); if (hart) feld(w, x, y, z, 3, 3, 3, i => { const q = w.sonder[w.s[i]]; if (q?.art === 'quader') q.hp = 1; }); spreng(w, x + u[0], y + u[1], z + u[2], r, ev); spreng(w, x + u[0] * l, y + u[1] * l, z + u[2] * l, r * 0.7, ev); }
       statik(w, ev);
-    } else if (y < boden(w, x, z)) { b.fertig = true; ev.push({ t: 'boden', x, y, z }); if (b.drin) statik(w, ev); } else if (b.t > 14 || Math.hypot(x, z) > 330) { b.fertig = true; if (b.drin) statik(w, ev); else ev.push({ t: 'vorbei' }); }
+    } else if (y < flaeche(w, x, z)) { b.fertig = true; ev.push({ t: y > boden(w, x, z) ? 'platsch' : 'boden', x, y: flaeche(w, x, z), z }); if (b.drin) statik(w, ev); } else if (b.t > 14 || Math.hypot(x, z) > 330) { b.fertig = true; if (b.drin) statik(w, ev); else ev.push({ t: 'vorbei' }); }
   }
 }
 const naechstes = (w, x, y, z) => { let b = 0, d = 99; feld(w, x, y, z, 4, 4, 4, (i, q, r, s) => { const l = Math.hypot(q, r, s); if (w.p[i] && l < d) { d = l; b = w.p[i]; } }); return b; };

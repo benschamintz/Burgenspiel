@@ -2,20 +2,20 @@
 
 Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln. Privates Projekt.
 
-- **`/` – Burgenspiel in 3D:** drei Burgen aus je 85 000 bis 108 000 Blöcken, ringsum begehbares Gebirge.
+- **`/` – Burgenspiel in 3D:** sechs Burgen aus je 85 000 bis 120 000 Blöcken, jede in einer eigenen Landschaft, alle wehren sich.
 - **`/schussprobe` – Schussprobe:** der frühere 2D-Prototyp mit Skillbaum, Geschossarten und Titanenburg (eigene README).
 
 ## Starten und testen
 
-`npm start` (beliebiger Webserver genügt, kein Build) und `npm test` (Teile: `node test.mjs regeln [Stichwort]` oder `bots`). Schalter in der Adresse: `?burg=7` festes Gelände, `?ort=sporn|dom|nadeln`,
-`?stimmung=0…3`, `?test` legt `window.probe` für automatische Tests an.
+`npm start` (beliebiger Webserver genügt, kein Build) und `npm test` (Teile: `node test.mjs regeln [Stichwort]` oder `bots`). Schalter in der Adresse: `?burg=7` festes Gelände, `?ort=sporn|dom|nadeln|strom|horn|klamm`,
+`?stimmung=0…5`, `?test` legt `window.probe` für automatische Tests an.
 
 ## Regeln
 
 - **Ziel:** Drei Herzen je Burg finden und löschen. Sie liegen jedes Mal in anderen Kammern. Kammern erkennt man daran, dass
   das Geschoss keine Fenster hat; in den übrigen lagert Pulver. Erst wenn die Mauer offen ist, schimmert das Herz heraus und
   steht auf der Karte. Einschläge in der Nähe verraten sich („pocht“). Drei Treffer löschen ein Herz, ein gefallener Turm auch.
-  Pulver: Bergsporn 40, die beiden anderen 50.
+  Pulver je Burg zwischen 40 und 60 (`pulver` in `burgen.js`).
 - **Karte:** freie Platzwahl auf allem, was eben genug und zu Fuß erreichbar ist (gepunktet, orange = eine Nacht). Acht benannte
   Aussichtspunkte. Vorab sieht man freie Sichtlinien zu entdeckten Herzen, Entfernung, Höhe und Marschdauer.
 - **Marsch:** je weiter, desto mehr Steine mauert die Besatzung nach. Eingestürztes bleibt liegen.
@@ -28,11 +28,43 @@ Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln.
 - **Widerstand:** Dach, Holz, Stoff und Fenster reißen leichter ab als Stein, Mauern halten am Fuß besser als oben (`weich` in `welt.js`).
   Ein normaler Schuss reißt höchstens 42 % einer Turmschicht heraus, damit kein Turm nach einem Treffer fällt.
 
+## Gegenwehr (`wehr.js`)
+
+Nach jedem Schuss ist die Burg am Zug. In der Kopfzeile steht, wie weit ihre Waffe geladen ist und wie viele Ballisten noch stehen.
+
+- **Ballisten (alle Burgen):** vier auf Mauern und Türmen. Wer dich sehen kann, nimmt zwei Runden Maß und schießt dann auf deine Kisten;
+  ein Treffer zerstört ein Spezialgeschoss. Ein Einschlag genügt, um eine Balliste auszuschalten.
+- **Spezialwaffe (je Burg eine andere):** lädt 6 bis 8 Runden, warnt und schlägt nach deinem nächsten Schuss zu. Treffer werfen sie zwei Stufen zurück,
+  der zweite oder dritte zerstört sie. Wer vorher weiterzieht, verliert nur die alte Stellung. Ist die eigene Stellung zerstört, muss man umziehen.
+
+| Burg | Waffe | Wirkung |
+| --- | --- | --- |
+| Bergsporn | Drachenkopf | Verbrennt die Stellung und eine ganze Kiste. |
+| Dornendom | Dornenrose | Überwuchert die Stellung. |
+| Himmelsbrücken | Sturmrufer | Blitz ins Pulver, danach drei Runden Sturm. |
+| Stromwacht | Flutschleuse | Strom steigt vier Runden, tiefe Stellungen gehen unter. |
+| Sonnenhorn | Sonnenspiegel | Verglüht, was er sieht. Hügel geben Deckung. |
+| Klammtor | Klammriese | Steinschlag im weiten Umkreis. |
+
+**Vorrat:** Spezialgeschosse liegen in Kisten neben der Kanone, 3 bis 5 Stück je Sorte und Belagerung (`vorrat` in `arsenal.js`). Eisenkugeln nur durch Pulver begrenzt.
+
+## Landschaften (`land.js`, Bewuchs in `natur.js`)
+
+- **Alpen** (Bergsporn), **Moor** mit Gräbern und Ruinen (Dornendom), **Bergsee** (Himmelsbrücken): Beschuss von allen Seiten.
+- **Fluss** (Stromwacht): breiter Strom vor der Burg, Steilwände dahinter, Stellungen nur am Südufer.
+- **Ebene** (Sonnenhorn): letzter Berg einer Kette, ringsum Felder, Dörfer und Mühlen; von Norden schützt der Berg.
+- **Schlucht** (Klammtor): Sperrburg zwischen Felswänden, Stellungen nur im Westen, am Grund oder auf Felsbändern.
+
+Fels hat Schichten, Risse und Grate, dazu Wiesen, Äcker, Uferstreifen, Schnee und fernes Gelände bis zum Horizont.
+
 ## Burgen (`burgen.js`)
 
 - **Bergsporn:** Ritterburg mit Brücke und schwebenden Türmen.
 - **Dornendom:** gotische Kathedralenfestung, Doppelturmfront mit Rosette, Strebebögen, Nadelturm.
 - **Himmelsbrücken:** fünf Felsnadeln, verbunden durch hohe Viadukte und Stege, viele Seitentürme, Wehrgänge aus Holz.
+- **Stromwacht:** Stufenburg mit Ufermauer, Wassertor, Leuchtturm und hellem Bergfried.
+- **Sonnenhorn:** Terrassenstadt mit vier Ebenen, drei Mauerringen, Bürgerhäusern und Sonnenturm.
+- **Klammtor:** drei Riegel hintereinander, Bogendamm über die ganze Schlucht, Türme bis über den Rand.
 - **Einrichtung (`deko.js`):** möblierte Turmzimmer und Säle, Banner, Feuerschalen, Wasserspeier, Höfe mit Brunnen, Marktständen, Bäumen,
   Statuen und Karren, am Dom ein Friedhof. Alles zerstörbar, trägt aber nichts.
 
@@ -46,15 +78,18 @@ Schwebestein (trägt einen fliegenden Turm), Sturmglocke (Fenster ringsum zerspr
 
 Eisenkugel und sechs Reiche mit je einem Geschoss und zwei Ausbauten: Bombarde, Lichtlanze, Kettenkugel, Rankenanker, Knochenkrähe
 (lenkbar), Uhrwerkbohrer. Die Kette reißt nur die Außenmauer auf; kleine Türme fallen nach 2 bis 6 gezielten Treffern. Ranken ziehen
-nicht, sie zermürben: Die Mauer trägt jede Runde weniger und bröckelt. In der Belagerung ein Punkt zu Beginn, dann je gefallenem Turm und erloschenem Herz; sie bleiben im Browser
+nicht, sie zermürben langsam: Die Mauer trägt mit der Zeit höchstens ein Drittel weniger (mit Tiefen Wurzeln 42 %) und bröckelt etwas. Allein fällen sie keinen Turm. In der Belagerung ein Punkt zu Beginn, dann je gefallenem Turm und erloschenem Herz; sie bleiben im Browser
 gespeichert. Starke Geschosse kosten 2 bis 3 Pulver. **Übungsplatz:** Pulver unendlich, alles frei und einzeln abschaltbar, Marsch
-kostenlos, „Neu bauen“, Wind abschaltbar.
+kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 
 ## Dateien
 
 | Datei | Inhalt |
 | --- | --- |
-| `burgen.js` | Baumeister (Türme, Hallen, Viadukte …), die drei Burgen, ihr Gelände und ihre Aussichtspunkte. |
+| `burgen.js` | Baumeister (Türme, Hallen, Viadukte …), die sechs Burgen, ihr Bauplatz und ihre Aussichtspunkte. |
+| `land.js` | Höhenform, Hauptweg, Wasser und Bewuchs je Landschaft. Ohne Grafik. |
+| `natur.js` | Bäume, Felsen, Häuser, Boote … als Instanzen. |
+| `wehr.js` | Gegenwehr: Ballisten und Spezialwaffen. Ohne Grafik. |
 | `deko.js` | Möbel und Hofschmuck als kleine Blockvorlagen. |
 | `arsenal.js` | Geschosse, Ausbauten und Bausteine als Daten. |
 | `welt.js` | Gelände, Wege, Statik, Geschosse, Sonderbausteine, fallende Körper, Wind, Flugbahn. Ohne Grafik, läuft in Node. |
@@ -68,6 +103,4 @@ Zu langsame Geräte bekommen automatisch gröbere Pixel.
 
 ## Als Nächstes
 
-- **Gegenwehr (Idee des Nutzers):** Bestimmte Elemente in der Burg haben eine eigene Fähigkeit und laden über mehrere Züge auf. Wer sie
-  rechtzeitig zerstört, bleibt verschont, sonst schießen sie eine Stellung weg oder bringen einen anderen Nachteil.
 - Truppen (Bresche stürmen, Stellung halten, Mauer untergraben), weitere Burgen und Leveltypen: umkämpftes Tal, Felsenburg.

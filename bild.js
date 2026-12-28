@@ -2,12 +2,13 @@
 // der letzte Durchgang rastert mit Filmkorn auf die Farben der Stimmung (stil.js) und malt Himmel, Dunst und Konturen.
 import * as T from './lib/three.js';
 import * as W from './welt.js';
+import * as N from './natur.js';
 import { MOODS, FEST, hex, grain, noise } from './stil.js';
 
 const { M, CH, NX, NY, NZ, X0, Y0, Z0, NF, FELD, RAND } = W, { sin, cos, max, min, floor, abs, hypot, PI } = Math;
-const RAMPEN = ['sky', 'stein', 'akzent', 'fels', 'nebel', 'licht', 'herz', 'eisen', 'holz', 'robe', 'bronze', 'ranke', 'arkan'];
+const RAMPEN = ['sky', 'stein', 'akzent', 'fels', 'nebel', 'licht', 'herz', 'eisen', 'holz', 'robe', 'bronze', 'ranke', 'arkan', 'wiese', 'schnee'];
 export const R = Object.fromEntries(RAMPEN.map((n, i) => [n, i]));
-const RAMPE = { [M.stein]: 1, [M.hell]: 1, [M.dunkel]: 1, [M.schutt]: 1, [M.dach]: 2, [M.licht]: 5, [M.herz]: 6, [M.holz]: 8, [M.eisen]: 7, [M.quader]: 1, [M.pulver]: 8, [M.schluss]: 10, [M.platte]: 7, [M.schwebe]: 12, [M.glocke]: 10, [M.ranke]: 11, [M.fels]: 3, [M.prunk]: 2, [M.stoff]: 9, [M.gold]: 10, [M.laub]: 11, [M.feuer]: 5 };
+const RAMPE = { [M.stein]: 1, [M.hell]: 1, [M.dunkel]: 1, [M.schutt]: 1, [M.dach]: 2, [M.licht]: 5, [M.herz]: 6, [M.holz]: 8, [M.eisen]: 7, [M.quader]: 1, [M.pulver]: 8, [M.schluss]: 10, [M.platte]: 7, [M.schwebe]: 12, [M.glocke]: 10, [M.ranke]: 11, [M.fels]: 3, [M.prunk]: 2, [M.stoff]: 9, [M.gold]: 10, [M.laub]: 11, [M.feuer]: 5, [M.balliste]: 8, [M.waffe]: 5 };
 
 export let BW = 1, BH = 1, PX = 1;
 const gl = document.getElementById('bild'); let ren, ziel, schirm, schattenZiel, welt = null, stimmung = 0;
@@ -16,9 +17,9 @@ const szene = new T.Scene(), boeden = new T.Group(), burg = new T.Group(), stuec
 const lichtKam = new T.OrthographicCamera(-150, 150, 120, -120, 10, 620);
 
 // ---- Gemeinsame Werte aller Materialien -------------------------------------------
-const U = { zeit: { value: 0 }, licht: { value: new T.Vector3(0.5, 0.6, 0.6) }, schatten: { value: null }, zuLicht: { value: new T.Matrix4() }, karte: { value: 0 }, felder: { value: null }, lagerort: { value: new T.Vector3(0, -99, 0) }, blitz: { value: 0 } };
+const U = { zeit: { value: 0 }, licht: { value: new T.Vector3(0.5, 0.6, 0.6) }, schatten: { value: null }, zuLicht: { value: new T.Matrix4() }, karte: { value: 0 }, felder: { value: null }, lagerort: { value: new T.Vector3(0, -99, 0) }, blitz: { value: 0 }, land: { value: new T.Vector4(60, 0.7, 0, -99) }, strom: { value: 0 }, wehr: { value: new T.Vector3(5, 0, 0) }, wolken: { value: null } };
 const LICHT = `
-uniform vec3 licht; uniform sampler2D schatten; uniform mat4 zuLicht; uniform float zeit, karte, blitz;
+uniform vec3 licht; uniform sampler2D schatten; uniform mat4 zuLicht; uniform float zeit, karte, blitz; uniform vec4 land;
 float h1(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float imLicht(vec3 p, vec3 n){
   vec4 q = zuLicht * vec4(p + n * .9, 1.); vec3 s = q.xyz * .5 + .5; if (s.x < 0. || s.y < 0. || s.x > 1. || s.y > 1.) return 1.;
@@ -34,7 +35,7 @@ void main(){
   int f = int(d.x); vec3 n = f == 0 ? vec3(1,0,0) : f == 1 ? vec3(-1,0,0) : f == 2 ? vec3(0,1,0) : f == 3 ? vec3(0,-1,0) : f == 4 ? vec3(0,0,1) : vec3(0,0,-1);
   eig = n; off = vec3(mod(d.w, 4.), mod(floor(d.w / 4.), 4.), floor(d.w / 16.)); lok = position - n * .01; nor = mat3(modelMatrix) * n; vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; ao = d.y / 3.; art = d.z; gl_Position = projectionMatrix * viewMatrix * w;
 }`, `
-uniform vec4 herzen[3]; varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
+uniform vec4 herzen[3]; uniform vec3 wehr; varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
 void main(){
   vec3 b = floor(lok), n = normalize(nor); float r = h1(b), t = hell(wo, n) * (.5 + .5 * ao), ramp = 1., glut = 0.;
   float nah = 1. - smoothstep(.12, .5, max(length(dFdx(lok)), length(dFdy(lok))));
@@ -55,13 +56,15 @@ void main(){
     else if (k == ${M.platte}) { ramp = 7.; t = t * .85 + .12 + licht1 * .08 - step(.47, rand) * .2 - step(abs(m.x - m.y), .035) * .1; if (length(m - .38) < .06) t += .3; }
     else { ramp = 12.; glut = 1.; t = .42 + .2 * sin(zeit * 2. + q.y * 7. + q.x * 3.) + step(.44, rand) * .3 + step(abs(m.x - m.y), .05) * .2; }
   }
+  else if (k == ${M.balliste}) { ramp = mod(b.x + b.y + b.z, 3.) < 1. ? 10. : 8.; t = t * .9 + .2 - step(.78, max(fract(uv.x), fract(uv.y))) * .14; }
+  else if (k == ${M.waffe}) { ramp = wehr.x; glut = 1.; vec2 q = abs(fract(uv) - .5); t = .2 + .62 * wehr.y + (.08 + .2 * wehr.y) * sin(zeit * (1.5 + 9. * wehr.y) + (lok.x + lok.y + lok.z) * 1.3) + step(.4, max(q.x, q.y)) * .12 + wehr.z * .4; }
   else if (k == ${M.stoff}) { ramp = 9.; t = t * .8 + .16 - step(.7, fract(uv.x * .5 + .15)) * .12; }
   else if (k == ${M.gold}) { ramp = 10.; t += .16; }
   else if (k == ${M.laub}) { ramp = 11.; t = t * .85 + (h1(floor(lok * 1.5)) - .4) * .35; }
   else if (k == ${M.feuer}) { ramp = 5.; glut = 1.; t = .62 + .3 * sin(zeit * (7. + r * 4.) + r * 40. + uv.y * 3.); }
   else if (k == ${M.glocke}) { ramp = 10.; t += .12 - step(.8, fract(lok.y * .5)) * .12; }
   else if (k == ${M.ranke}) { ramp = 11.; t = t * .8 + (h1(floor(lok * 2.)) - .4) * .3; }
-  else if (k == ${M.fels}) { ramp = 3.; t += (h1(floor(lok / 2.)) - .5) * .14; }
+  else if (k == ${M.fels}) { ramp = 3.; float lage = wo.y * .42 + h1(floor(vec3(wo.xz / 7., 2.))) * .8; t += (h1(vec3(floor(lage), 7., 3.)) - .5) * .13 - step(.76, fract(lage)) * .09 * (1. - a.y) * nah + (h1(floor(lok / 2.)) - .5) * .12; if (a.y > .6 && h1(floor(vec3(wo.xz / 3., 9.))) < land.y * .7) ramp = 13.; }
   else if (k == ${M.holz}) { ramp = 8.; t += .06 - .12 * step(.75, fract(uv.x)); }
   else {
     if (k == ${M.prunk}) ramp = 2.; if (k == ${M.hell}) t += .13; if (k == ${M.schutt}) t = t * .85 + (r - .5) * .16;
@@ -75,19 +78,51 @@ void main(){
   gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., glut, 1.);
 }`, { herzen: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] } });
 
-const bodenMat = mat(`varying vec3 wo; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `
-uniform sampler2D felder; varying vec3 wo;
+const BODENVS = `varying vec3 wo; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, FELDUV = `(wo.xz + ${RAND.toFixed(1)}) / ${(FELD * NF).toFixed(1)} + ${(0.5 / NF).toFixed(6)}`;
+// Gelände: Schichtfels mit Rissen an steilen Stellen, Geröll, Wiese, Äcker, Uferstreifen und Schnee je nach Neigung und Höhe
+const bodenMat = mat(BODENVS, `
+uniform sampler2D felder, wolken; varying vec3 wo; float rn(vec2 p){ return texture2D(wolken, p).r; }
 void main(){
-  vec3 n = normalize(cross(dFdx(wo), dFdy(wo))); if (n.y < 0.) n = -n; vec2 uv = (wo.xz + ${RAND.toFixed(1)}) / ${FELD.toFixed(1)} + .5; vec4 f = texture2D(felder, uv / ${NF.toFixed(1)});
-  float r = h1(floor(wo * 1.4)), g = h1(floor(vec3(wo.xz * .5, 3.))), flach = smoothstep(.72, .93, n.y), t = hell(wo, n), ramp = 3.;
-  t = t * .86 + (r - .5) * .07 * flach - (1. - flach) * (.07 * step(.7, fract(wo.y * .28 + g * .3)) + .02);
-  t += smoothstep(62., 105., wo.y) * flach * .3;
-  if (f.r > .45) { ramp = 8.; t = t * .85 + .12 + (r - .5) * .1; }
-  if (karte > .5) { t += .07; if (f.g > .3) { float s = f.g > .8 ? 1. : .5; vec2 q = fract(wo.xz / 3.); if (s > .9 ? (q.x < .8 && q.y < .8) : (q.x < .3 && q.y < .3)) { ramp = 10.; t = max(t, .42) + .16 * s; } } }
-  if (karte > .5) { float d = length(wo.xz); if (d > 183.) discard; if (d > 181.) t = .9; }
-  if (abs(wo.x) > 237. || abs(wo.z) > 237.) t = 0.;
+  vec3 n = normalize(cross(dFdx(wo), dFdy(wo))); if (n.y < 0.) n = -n; vec4 f = max(abs(wo.x), abs(wo.z)) < ${RAND.toFixed(1)} ? texture2D(felder, ${FELDUV}) : vec4(0., 0., 0., 1.);
+  float r = h1(floor(wo * 1.4)), gr = rn(wo.xz * .0061), fe = rn(wo.xz * .031 + .3), t = hell(wo, n), ramp = 3., nah = 1. - smoothstep(.25, .9, fwidth(wo.y * .42));
+  vec2 wand = abs(n.x) > abs(n.z) ? wo.zy : wo.xy; float lage = wo.y * .42 + gr * 5. + wand.x * .03, steil = smoothstep(.86, .6, n.y);
+  float riss = 1. - smoothstep(.004, .02, abs(rn(vec2(wand.x * .021, wand.y * .005 + .2)) - .5)), feinR = 1. - smoothstep(.0, .016, abs(rn(vec2(wand.x * .055 + .4, wand.y * .017)) - .46));
+  t = t * .9 + (h1(vec3(floor(lage), 7., 3.)) - .5) * .14 * steil + (fe - .5) * .2; t -= steil * nah * (step(.8, fract(lage)) * .09 + riss * .16 + feinR * .09); t += (1. - steil) * (h1(floor(wo * .8)) - .5) * .13;
+  float saum = n.y + (fe - .5) * .22 + (r - .5) * .06; bool wiese = saum > .8 && gr + (r - .5) * .06 > (1. - land.y) * .85;
+  if (wiese) { ramp = 13.; t = t * .92 + (h1(floor(vec3(wo.xz * 1.3, 1.))) - .5) * .13 + (fe - .5) * .16; }
+  if (land.z > .5 && wiese && n.y > .945 && wo.y < 27.) {      // Äcker und Raine
+    vec2 q = mat2(.94, .34, -.34, .94) * wo.xz / vec2(27., 20.); q.x += .37 * mod(floor(q.y), 3.); vec2 c = floor(q), e = abs(fract(q) - .5); float k = h1(vec3(c, 5.));
+    if (max(e.x, e.y) > .475) t -= .14; else if (k < .3) { t += .13 - step(.62, fract(q.y * 9.)) * .1; } else if (k < .5) { ramp = 8.; t = t * .8 + .1 - step(.55, fract(q.x * 13.)) * .12; } else if (k < .68) t += -.07 + step(.5, fract(q.y * 7.)) * .07;
+  }
+  float schnee = wo.y + (gr - .5) * 30. + (fe - .5) * 18.; if (schnee > land.x && saum > .62 + .22 * smoothstep(land.x + 30., land.x, schnee)) { ramp = 14.; t = t * .8 + .2; }
+  float nass = wo.y - land.w; if (nass < 1.4 + fe) { ramp = nass < .5 ? 3. : 8.; t = t * .62 + .05 + fe * .12; }
+  if (f.r > .45) { ramp = 8.; t = t * .85 + .12 + (r - .5) * .12 - step(.5, r) * .03; }
+  if (f.a < .9) { if (f.a > .7) { ramp = r > .93 ? 5. : 7.; t = ramp > 6. ? t * .35 : .5; } else if (f.a > .5) { ramp = 11.; t = t * .7 - .02; } else if (f.a > .3) { ramp = 12.; t = t * .5 + .1 + riss * .3; } else { ramp = 3.; t = t * .85 + (r - .5) * .25; } }
+  if (karte > .5) { t += .07 - step(.9, fract(wo.y / 8.)) * .09; if (f.g > .3) { float s = f.g > .8 ? 1. : .5; vec2 q = fract(wo.xz / 3.); if (s > .9 ? (q.x < .8 && q.y < .8) : (q.x < .3 && q.y < .3)) { ramp = 10.; t = max(t, .42) + .16 * s; } } }
+  if (karte > .5) { float d = length(wo.xz); if (d > 183.) discard; if (!gl_FrontFacing) { ramp = 3.; t = .03; } else if (d > 181. && n.y > .5) t = .9; }
   gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., 0., 1.);
 }`, {}, { side: T.DoubleSide });
+// Wasser spiegelt den Himmel, am Ufer läuft heller Schaum
+const wasserMat = mat(BODENVS, `
+uniform sampler2D felder, wolken; uniform float strom; varying vec3 wo; float rn(vec2 p){ return texture2D(wolken, p).r; }
+void main(){
+  float d = length(wo.xz); if (karte > .5 && d > 183.) discard; vec3 v = normalize(wo - cameraPosition); vec2 z = vec2(-zeit * .01 * strom, 0.); float a = rn(wo.xz * vec2(.012, .03) + z + zeit * .002), b = rn(wo.xz * vec2(.034, .08) + z * 2.4 - zeit * .003), nahe = 1. - smoothstep(90., 420., distance(wo, cameraPosition));
+  vec3 n = normalize(vec3((a - .5) * .5 * nahe, 1., (b - .5) * .7 * nahe)), s = reflect(v, n); float t = .8 - pow(max(s.y, 0.), .55) * .85, spiegel = .3 + .7 * pow(1. - max(-v.y, 0.), 1.6);
+  t = t * spiegel * (.62 + .38 * imLicht(wo, vec3(0., 1., 0.))) + step(.6, a * .5 + b * .5) * .1 * nahe + pow(max(dot(s, licht), 0.), 24.) * .35 + blitz * .2; float ramp = 0.;
+  if (max(abs(wo.x), abs(wo.z)) < ${(RAND - 2).toFixed(1)}) { float tief = (texture2D(felder, ${FELDUV}).b * 255. - 100.) / 12.; if (karte > .5 && tief < -.4) discard; if (tief < .55 + .5 * sin(zeit * 1.3 + a * 18.) * b) { ramp = 14.; t = .62 + b * .3; } else if (tief < 2.2 && fract(tief * 1.1 - zeit * .16 + a) > .86) { ramp = 14.; t = .5; } }
+  gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., 0., 1.);
+}`);
+// Bewuchs, Häuser und Kleinkram: Rampe und Grundhelligkeit je Ecke, Streuung je Instanz
+const naturMat = mat(`
+attribute vec2 farbe; uniform vec3 lagerort; uniform float karte; varying vec3 wo; varying vec3 rm;
+void main(){ mat4 m = modelMatrix;
+  #ifdef USE_INSTANCING
+  m = modelMatrix * instanceMatrix;
+  #endif
+  vec4 w = m * vec4(position, 1.); vec3 o = m[3].xyz; if (distance(o.xz, lagerort.xz) < 15. || karte > .5 && length(o.xz) > 180.) w.xyz = o - vec3(0., 40., 0.); wo = w.xyz; rm = vec3(farbe, fract(sin(dot(o.xz, vec2(12.99, 78.23))) * 43758.5)); gl_Position = projectionMatrix * viewMatrix * w; }`, `
+varying vec3 wo, rm;
+void main(){ vec3 n = normalize(cross(dFdx(wo), dFdy(wo))); float ramp = floor(rm.x + .5), t = hell(wo, n) * .88 + rm.y + (rm.z - .5) * .14 + (h1(floor(wo * 1.6)) - .5) * .13, glut = 0.; if (ramp == 5.) { glut = 1.; t = rm.y + .12 * sin(zeit * 3. + rm.z * 40.); } else if (wo.y > land.x - 4. + rm.z * 12. && n.y > .3) { ramp = 14.; t = t * .7 + .28; }
+  gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., glut, 1.); }`);
 
 // Dinge: Bäume, Trümmer, Kanone, Zelte. Rampe und Grundhelligkeit je Instanz oder Objekt.
 const dingVs = `
@@ -113,7 +148,7 @@ void main(){ float l = length(uv2); vec2 p = floor(gl_FragCoord.xy); float b = f
 const nebelMat = mat(`varying vec3 wo; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `
 varying vec3 wo; uniform sampler2D wolken; uniform float dichte;
 void main(){ vec2 p = floor(gl_FragCoord.xy); float b = fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))), n = texture2D(wolken, wo.xz * .0045 + vec2(zeit * .0022, zeit * .0013)).r * .65 + texture2D(wolken, wo.zx * .011 - zeit * .003).r * .35;
-  float d = smoothstep(.42, .75, n) * dichte * (1. - karte * .75) * (1. - smoothstep(170., 235., length(wo.xz))); if (d < b) discard; if (karte > .5 && length(wo.xz) > 183.) discard; gl_FragColor = vec4(.18 + n * .5, 4. / 15., 0., 1.); }`, { wolken: { value: null }, dichte: { value: 0.5 } }, { side: T.DoubleSide });
+  float d = smoothstep(.42, .75, n) * dichte * (1. - karte * .75) * (1. - smoothstep(420., 740., length(wo.xz))) * smoothstep(20., 130., distance(wo, cameraPosition)); if (d < b) discard; if (karte > .5 && length(wo.xz) > 140.) discard; gl_FragColor = vec4(.18 + n * .5, 4. / 15., 0., 1.); }`, { wolken: { value: null }, dichte: { value: 0.5 } });
 const fahnenMat = mat(`attribute vec3 wind; uniform float zeit; varying float s; varying vec3 wo;
 void main(){ vec3 o = instanceMatrix[3].xyz; float k = length(wind.xz), l = position.x * (2.5 + 7. * k), haengt = 1. - smoothstep(0., .55, k); vec2 r = wind.xz / max(k, .001); float w = sin(position.x * 7. - zeit * (5. + 9. * k) + o.x) * position.x;
   vec3 p = o + vec3(r.x * l * (1. - haengt * .7), position.y - haengt * l * .8 * position.x + w * .3, r.y * l * (1. - haengt * .7)) + vec3(-r.y, 0., r.x) * w * .9; s = w; vec4 v = modelMatrix * vec4(p, 1.); wo = v.xyz; gl_Position = projectionMatrix * viewMatrix * v; }`,
@@ -126,7 +161,7 @@ const schattenMat = new T.ShaderMaterial({ vertexShader: `void main(){ vec4 w = 
 
 // ---- Letzter Durchgang -----------------------------------------------------------------
 const FINAL = `
-uniform sampler2D bild, tiefe, palette, korn, wolken; uniform vec2 gr; uniform float laenge[13]; uniform mat4 zurueck; uniform vec3 auge, licht, blick, mond; uniform float zeit, nah, fern, karte, dunst, blitz, schuss, hatSterne; varying vec2 bu;
+uniform sampler2D bild, tiefe, palette, korn, wolken; uniform vec2 gr; uniform float laenge[15]; uniform mat4 zurueck; uniform vec3 auge, licht, blick, mond; uniform float zeit, nah, fern, karte, dunst, blitz, schuss, hatSterne; varying vec2 bu;
 float lin(float d){ float z = d * 2. - 1.; return 2. * nah * fern / (fern + nah - z * (fern - nah)); }
 vec3 farbe(float ramp, float t, float k){ float n = laenge[int(ramp + .5)]; float i = clamp(floor(t * (n - .02) + k), 0., n - 1.); return texture2D(palette, vec2((i + .5) / 16., (ramp + .5) / 16.)).rgb; }
 float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -152,31 +187,32 @@ void main(){
   vec2 v = bu - .5; float vig = dot(v, v); if (vig * 1.25 + k * .16 > .52) c *= .6; c = mix(c, vec3(1., .96, .86), clamp(schuss, 0., 1.) * .6);
   gl_FragColor = vec4(c, 1.);
 }`;
-const schirmU = { bild: { value: null }, tiefe: { value: null }, palette: { value: null }, korn: { value: null }, wolken: { value: null }, gr: { value: new T.Vector2() }, laenge: { value: new Array(13).fill(7) }, zurueck: { value: new T.Matrix4() }, auge: { value: new T.Vector3() }, blick: { value: new T.Vector3() }, licht: U.licht, mond: { value: new T.Vector3() }, zeit: U.zeit, nah: { value: 1 }, fern: { value: 1400 }, karte: U.karte, dunst: { value: 0.0022 }, blitz: U.blitz, schuss: { value: 0 }, hatSterne: { value: 1 } };
+const schirmU = { bild: { value: null }, tiefe: { value: null }, palette: { value: null }, korn: { value: null }, wolken: { value: null }, gr: { value: new T.Vector2() }, laenge: { value: new Array(15).fill(7) }, zurueck: { value: new T.Matrix4() }, auge: { value: new T.Vector3() }, blick: { value: new T.Vector3() }, licht: U.licht, mond: { value: new T.Vector3() }, zeit: U.zeit, nah: { value: 1 }, fern: { value: 1400 }, karte: U.karte, dunst: { value: 0.0022 }, blitz: U.blitz, schuss: { value: 0 }, hatSterne: { value: 1 } };
 const schirmSz = new T.Scene(), schirmKam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 const tex = (data, w, h, f = T.RedFormat, art = T.UnsignedByteType, filter = T.NearestFilter, wrap = true) => { const t = new T.DataTexture(data, w, h, f, art); t.magFilter = t.minFilter = filter; if (wrap) t.wrapS = t.wrapT = T.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
-let palTex = null; const felder = new Uint8Array(NF * NF * 4), felderTex = tex(felder, NF, NF, T.RGBAFormat, T.UnsignedByteType, T.NearestFilter, false); U.felder.value = felderTex;
+let palTex = null; const felder = new Uint8Array(NF * NF * 4), felderTex = tex(felder, NF, NF, T.RGBAFormat, T.UnsignedByteType, T.NearestFilter, false); U.felder.value = felderTex; const sparsam = matchMedia('(pointer: coarse)').matches ? 0.6 : 1;
 
+const schleier = [], wasser = new T.Mesh(new T.PlaneGeometry(2600, 2600), wasserMat); let stand = 0; wasser.rotation.x = -PI / 2; wasser.userData.ohneSchatten = true;
 export function start() {
   ren = new T.WebGLRenderer({ canvas: gl, antialias: false, powerPreference: 'high-performance', stencil: false }); ren.outputColorSpace = T.LinearSRGBColorSpace; ren.autoClear = false;
   schirm = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: schirmU, vertexShader: 'varying vec2 bu; void main(){ bu = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FINAL, depthTest: false, depthWrite: false })); schirm.frustumCulled = false; schirmSz.add(schirm);
   schattenZiel = new T.WebGLRenderTarget(2048, 2048, { depthTexture: new T.DepthTexture(2048, 2048, T.UnsignedIntType), minFilter: T.NearestFilter, magFilter: T.NearestFilter }); U.schatten.value = schattenZiel.depthTexture;
   const k = new Uint8Array(128 * 128); for (let i = 0; i < k.length; i++) k[i] = (grain(i & 127, i >> 7) + 0.5) * 255; schirmU.korn.value = tex(k, 128, 128);
-  const w = new Uint8Array(256 * 256); for (let i = 0; i < w.length; i++) w[i] = noise(i & 255, i >> 8) * 255; const wt = tex(w, 256, 256, T.RedFormat, T.UnsignedByteType, T.LinearFilter); schirmU.wolken.value = wt; nebelMat.uniforms.wolken.value = wt;
-  szene.add(boeden, burg, stuecke, lager); for (const [y, dichte] of [[13, 0.75], [19, 0.5], [27, 0.28]]) { const m = nebelMat.clone(); m.uniforms = { ...nebelMat.uniforms, ...U, dichte: { value: dichte } }; const p = new T.Mesh(new T.PlaneGeometry(480, 480), m); p.rotation.x = -PI / 2; p.position.y = y; p.userData.ohneSchatten = true; szene.add(p); }
-  baueLager(); szene.add(truemmer, rauch);
+  const w = new Uint8Array(256 * 256); for (let i = 0; i < w.length; i++) w[i] = noise(i & 255, i >> 8) * 255; const wt = tex(w, 256, 256, T.RedFormat, T.UnsignedByteType, T.LinearFilter); schirmU.wolken.value = wt; U.wolken.value = wt; nebelMat.uniforms.wolken.value = wt;
+  szene.add(boeden, burg, stuecke, lager); for (const [y, dichte] of [[13, 0.75], [19, 0.5], [27, 0.28]]) { const m = nebelMat.clone(); m.uniforms = { ...nebelMat.uniforms, ...U, dichte: { value: dichte } }; const p = new T.Mesh(new T.PlaneGeometry(1500, 1500), m); p.userData.dichte = dichte; schleier.push(p); p.rotation.x = -PI / 2; p.position.y = y; p.userData.ohneSchatten = true; szene.add(p); }
+  baueLager(); szene.add(truemmer, rauch, wasser);
 }
 export function groesse(cw, ch, feinheit = 1) {
   const dpr = min(3, window.devicePixelRatio || 1), pw = cw * dpr, ph = ch * dpr; PX = max(1, Math.round(Math.sqrt(pw * ph / (300000 * feinheit)))); BW = Math.ceil(pw / PX); BH = Math.ceil(ph / PX);
   ren.setPixelRatio(1); ren.setSize(BW, BH, false); gl.style.width = BW * PX / dpr + 'px'; gl.style.height = BH * PX / dpr + 'px'; ziel?.dispose();
   ziel = new T.WebGLRenderTarget(BW, BH, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthTexture: new T.DepthTexture(BW, BH, T.UnsignedIntType) }); schirmU.bild.value = ziel.texture; schirmU.tiefe.value = ziel.depthTexture; schirmU.gr.value.set(BW, BH); return PX / dpr;
 }
-const SONNE = [[1.05, 0.5, 2.55], [-1, 0.62, -2.6], [0.95, 0.6, 2.75], [-1.1, 0.6, -2.5]];      // Azimut und Höhe des Lichts, Azimut des Monds (0 = Süden)
+const SONNE = [[1.05, 0.5, 2.55], [-1, 0.62, -2.6], [0.95, 0.6, 2.75], [-1.1, 0.6, -2.5], [0.85, 0.62, 2.75], [-0.75, 0.6, 2.8]];      // Azimut und Höhe des Lichts, Azimut des Monds (0 = Süden)
 export function setzeStimmung(i) {
   stimmung = i; const m = MOODS[i], d = new Uint8Array(16 * 16 * 4);
   RAMPEN.forEach((n, y) => { const r = m[n] || FEST[n]; schirmU.laenge.value[y] = r.length; r.forEach((h, x) => d.set([...hex(h), 255], (y * 16 + x) * 4)); });
-  palTex?.dispose(); palTex = tex(d, 16, 16, T.RGBAFormat); schirmU.palette.value = palTex; const [a, h, mo] = SONNE[i]; schirmU.mond.value.set(sin(mo) * 0.93, 0.36, cos(mo) * 0.93).normalize(); U.licht.value.set(sin(a) * cos(h), sin(h), cos(a) * cos(h)); schirmU.hatSterne.value = i === 1 || i === 2 ? 1 : 0; schirmU.dunst.value = [0.0018, 0.0016, 0.0017, 0.0026][i]; schattenAlt = true;
+  palTex?.dispose(); palTex = tex(d, 16, 16, T.RGBAFormat); schirmU.palette.value = palTex; const [a, h, mo] = SONNE[i]; schirmU.mond.value.set(sin(mo) * 0.93, 0.36, cos(mo) * 0.93).normalize(); U.licht.value.set(sin(a) * cos(h), sin(h), cos(a) * cos(h)); schirmU.hatSterne.value = i === 1 || i === 2 ? 1 : 0; schirmU.dunst.value = [0.0013, 0.0012, 0.0012, 0.0019, 0.0013, 0.0012][i]; schattenAlt = true;
 }
 
 // ---- Blöcke zu Netzen ---------------------------------------------------------------------
@@ -206,34 +242,36 @@ let schattenAlt = true, dreiecke = 0;
 export function auffrischen() { if (!welt.schmutz.size) return; for (const id of welt.schmutz) baueBlock(id); welt.schmutz.clear(); schattenAlt = true; }
 
 // ---- Welt aufbauen ---------------------------------------------------------------------------
-let fahnen = null, baeume = null;
+let fahnen = null;
 export function zeige(w) {
   welt = w; for (const m of bloecke.values()) { m.geometry.dispose(); burg.remove(m); } bloecke.clear(); stuecke.clear(); boeden.clear(); koerper.clear(); tr.length = 0; ra.length = 0;
   grund = new Float32Array(NX * NZ); for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) grund[z * NX + x] = min(W.boden(w, x + X0, z + Z0), W.boden(w, x + X0 + 1, z + Z0), W.boden(w, x + X0, z + Z0 + 1), W.boden(w, x + X0 + 1, z + Z0 + 1));
   const g = new T.BufferGeometry(), P = new Float32Array(NF * NF * 3), I = new Uint32Array((NF - 1) ** 2 * 6); let q = 0;
-  for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) { const k = j * NF + i; P.set([i * FELD - RAND, w.h[k], j * FELD - RAND], k * 3); if (i < NF - 1 && j < NF - 1) { if ((i + j) & 1) I.set([k, k + NF, k + 1, k + 1, k + NF, k + NF + 1], q); else I.set([k, k + NF, k + NF + 1, k, k + NF + 1, k + 1], q); q += 6; } }
-  g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(new T.BufferAttribute(I, 1)); boeden.add(new T.Mesh(g, bodenMat));
-  // Wald auf Hängen und Wiesen, Wege und Aussichtspunkte bleiben frei
-  const orte = []; for (let i = 0; i < 9000 && orte.length < 1500; i++) {
-    const a = W.hash(i, 1, 3) * 2 * PI, d = 60 + W.hash(i, 2, 3) * 170, x = sin(a) * d, z = cos(a) * d, y = W.boden(w, x, z), s = max(abs(W.boden(w, x + 2, z) - y), abs(W.boden(w, x, z + 2) - y)); if (s > 2.4 || abs(x) > 232 || abs(z) > 232 || noise(x + 128, z + 128) < 0.47) continue;
-    const k = W.knotenBei(x, z); if (w.pfad[k] || w.pfad[k + 1] || w.pfad[k - 1] || w.pfad[k + NF] || w.pfad[k - NF] || w.plaetze.some(p => hypot(x - sin(p.a * PI / 180) * p.d, z + cos(p.a * PI / 180) * p.d) < 21) || W.fest(w, x, y + 1, z)) continue;
-    orte.push([x, y, z, 0.7 + W.hash(i, 4) * 0.9]);
-  }
-  const kegel = new T.ConeGeometry(2, 5, 6, 1), b = baeume = new T.InstancedMesh(kegel, ding(0, 0, 1), orte.length * 2), rm = new Float32Array(orte.length * 4), m4 = new T.Matrix4(), qu = new T.Quaternion();
-  orte.forEach(([x, y, z, s], i) => { for (let e = 0; e < 2; e++) { m4.compose(new T.Vector3(x, y + s * (e ? 5.2 : 2.6), z), qu.setFromAxisAngle(new T.Vector3(0, 1, 0), i), new T.Vector3(s * (e ? 0.72 : 1), s * (e ? 0.95 : 1.1), s * (e ? 0.72 : 1))); b.setMatrixAt(i * 2 + e, m4); rm.set([3, (W.hash(i, 9) - 0.6) * 0.14], (i * 2 + e) * 2); } });
-  kegel.setAttribute('rampe', new T.InstancedBufferAttribute(rm, 2)); b.frustumCulled = false; boeden.add(b);
+  // Diagonale jedes Feldes folgt dem kleineren Höhensprung, so laufen Grate und Kanten sauber durch
+  for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) { const k = j * NF + i, rand = !i || !j || i === NF - 1 || j === NF - 1; P.set([i * FELD - RAND, w.h[k] - (rand ? 12 : 0), j * FELD - RAND], k * 3); if (i < NF - 1 && j < NF - 1) { if (abs(w.h[k + 1] - w.h[k + NF]) < abs(w.h[k] - w.h[k + NF + 1])) I.set([k, k + NF, k + 1, k + 1, k + NF, k + NF + 1], q); else I.set([k, k + NF, k + NF + 1, k, k + NF + 1, k + 1], q); q += 6; } }
+  g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(new T.BufferAttribute(I, 1)); boeden.add(new T.Mesh(g, bodenMat), ferne(w));
+  const l = w.land; U.land.value.set(l.schnee, l.wiese, l.felder || 0, w.wasser); U.strom.value = l.stroemung || 0.25; stand = w.wasser; wasser.position.y = stand; wasser.visible = w.wasser > 0; for (const p of schleier) p.material.uniforms.dichte.value = max(0, p.userData.dichte + l.nebel);
+  boeden.add(...N.streue(w, naturMat, sparsam));
   // Fahnen auf den Turmspitzen
   const fg = new T.PlaneGeometry(1, 1.9, 6, 1); fg.translate(0.5, -1, 0); fahnen = new T.InstancedMesh(fg, fahnenMat, w.fahnen.length + 1); fg.setAttribute('wind', new T.InstancedBufferAttribute(new Float32Array((w.fahnen.length + 1) * 3), 3)); fahnen.frustumCulled = false; fahnen.userData.ohneSchatten = true; boeden.add(fahnen);
   for (let i = 0; i < w.m.length; i++) if (w.m[i]) { const x = i % NX, z = floor(i / NX) % NZ, y = floor(i / (NX * NZ)); w.schmutz.add((y >> 4) << 12 | (z >> 4) << 6 | x >> 4); }
   setzeFahnen(); auffrischen();
 }
+function ferne(w) {                        // Fernes Gelände bis zum Horizont, nach außen immer gröber
+  const a = []; for (let v = -RAND + 6; v < RAND - 1; v += 12) a.push(v); let s = 13, v = a.at(-1); while (v < 1250) { v += s; s *= 1.13; a.push(v); a.unshift(-v); } const n = a.length, P = new Float32Array(n * n * 3), I = [], g = new T.BufferGeometry(), in_ = v => abs(v) < RAND - 5;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, m = max(abs(a[i]), abs(a[j])), y = m < RAND - 20 ? 0 : w.roh(a[i], a[j]); P.set([a[i], y - (m < RAND + 2 ? 1.5 : 0), a[j]], k * 3); if (i < n - 1 && j < n - 1 && !(in_(a[i]) && in_(a[i + 1]) && in_(a[j]) && in_(a[j + 1]))) I.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); }
+  g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(I); const m = new T.Mesh(g, bodenMat); m.userData.ohneSchatten = true; m.frustumCulled = false; return m;
+}
+const NARBE = { brand: 200, dornen: 150, glas: 100, fels: 50 };
+export function setzeNarben() { for (const m of boeden.children.filter(m => m.userData.narbe)) { boeden.remove(m); m.geometry.dispose(); } for (const z of welt.narben) boeden.add(N.haufen(welt, naturMat, z, z.art)); schattenAlt = true; }
 export function setzeFahnen() {
   const m = new T.Matrix4(), a = fahnen.geometry.attributes.wind;
   welt.fahnen.forEach((f, i) => { const da = W.fest(welt, f.x, f.y - 3, f.z), w = W.windBei(welt, f.y); m.makeTranslation(f.x, da ? f.y : -200, f.z); fahnen.setMatrixAt(i, m); a.setXYZ(i, w.x, 0, w.z); });
   const o = lager.position, w = W.windBei(welt, o.y + 9), n = welt.fahnen.length; m.makeTranslation(o.x + fuss.x, o.y + 10.2, o.z + fuss.z); fahnen.setMatrixAt(n, m); a.setXYZ(n, w.x, 0, w.z); fahnen.instanceMatrix.needsUpdate = a.needsUpdate = true;
 }
-export function setzeFelder(kosten, weit) {
-  for (let k = 0; k < NF * NF; k++) { felder[k * 4] = welt.pfad[k] * 255; felder[k * 4 + 1] = kosten && kosten[k] <= weit && welt.weg[k] === 2 ? 255 : kosten && kosten[k] < 1e9 && welt.weg[k] === 2 ? 110 : 0; felder[k * 4 + 3] = 255; } felderTex.needsUpdate = true;
+export function setzeFelder(kosten, weit, frei = () => true) {
+  for (let k = 0; k < NF * NF; k++) { const da = kosten && kosten[k] < 1e9 && welt.weg[k] === 2 && frei(k); felder[k * 4] = welt.pfad[k] * 255; felder[k * 4 + 1] = da ? (kosten[k] <= weit ? 255 : 110) : 0; felder[k * 4 + 2] = max(0, min(255, 100 + (welt.wasser - welt.h[k]) * 12)); felder[k * 4 + 3] = 255; }
+  for (const z of welt.narben) for (let k = 0; k < NF * NF; k++) { const [x, y] = W.punkt(k % NF, floor(k / NF)); if (hypot(x - z.x, y - z.z) < z.R * (0.82 + 0.3 * noise(x * 3, y * 3))) felder[k * 4 + 3] = NARBE[z.art]; } felderTex.needsUpdate = true;
 }
 
 // ---- Lager: Kanone, Schanzkörbe, Zelt, Fahne ---------------------------------------------------
@@ -251,11 +289,16 @@ function baueLager() {
   geist.add(baueLafette()); const r = baueRohr(); r.position.y = W.ACHSE; r.rotation.x = 0.4; geist.add(r); geist.scale.setScalar(2.6); geist.visible = false; geist.userData.ohneSchatten = true; szene.add(geist);
 }
 const deko = new T.Group();
-export function setzeLager(s, yaw) {       // Zelt und Körbe hinter der Kanone, Blick zur Burg bleibt frei
+export const KISTENRAMPE = { bombe: 9, lanze: 12, kette: 7, ranke: 11, kraehe: 4, bohrer: 10 };
+export const kistenOrt = (yaw, i) => { const f = sin(yaw), c = -cos(yaw), v = -3.2 - (i % 3) * 2.3, r = i < 3 ? 6.6 : 9; return [f * v - c * r, c * v + f * r]; };
+export function setzeLager(s, yaw, kisten = {}) {       // Zelt und Körbe hinter der Kanone, Blick zur Burg bleibt frei
   lager.position.set(s.x, s.y, s.z); U.lagerort.value.set(s.x, s.y, s.z); lager.remove(deko); deko.clear(); const f = sin(yaw), c = -cos(yaw), rx = -c, rz = f, ort = (v, r) => { const x = f * v + rx * r, z = c * v + rz * r; return [x, W.boden(welt, s.x + x, s.z + z) - s.y, z]; };
   for (const [v, r] of [[4, -5], [4.5, -7.4], [4, 5], [4.5, 7.4]]) { const [x, y, z] = ort(v, r); deko.add(teil(new T.CylinderGeometry(1.15, 1, 2.4, 8), R.holz, 0.02, x, y + 1.1, z), teil(new T.CylinderGeometry(0.95, 0.95, 0.4, 8), R.fels, 0.05, x, y + 2.3, z)); }
   for (const [v, r] of [[-1.5, 4.4], [-2.6, 5.2], [-1, 5.6]]) { const [x, y, z] = ort(v, r); deko.add(teil(new T.CylinderGeometry(0.7, 0.7, 1.7, 8), R.holz, 0.08, x, y + 0.8, z)); }
   for (const [v, r] of [[-1.5, -4], [-1.5, -5], [-0.6, -4.5]]) { const [x, y, z] = ort(v, r); deko.add(teil(new T.TorusGeometry(0.3, 0.3, 5, 8), R.eisen, 0.05, x, y + 0.4, z)); }
+  Object.entries(kisten).forEach(([art, n], i) => {      // je Geschossart ein Stapel, so hoch wie der Vorrat, leer steht nur die offene Kiste da
+    const [x, z] = kistenOrt(yaw, i), y = W.boden(welt, s.x + x, s.z + z) - s.y, r = KISTENRAMPE[art]; if (!n) return void deko.add(teil(new T.BoxGeometry(2.1, 0.7, 2.1), R.holz, -0.05, x, y + 0.3, z, 0, yaw + i, 0.1));
+    for (let e = 0; e < Math.ceil(min(n, 6) / 2); e++) { const w = -yaw + (e + i) * 0.35; deko.add(teil(new T.BoxGeometry(1.9, 1.25, 1.9), R.holz, 0.1, x, y + 0.65 + e * 1.32, z, 0, w), teil(new T.BoxGeometry(1.98, 0.4, 1.98), r, 0.2, x, y + 0.65 + e * 1.32, z, 0, w)); } });
   { const [x, y, z] = ort(-10, -8); deko.add(teil(new T.ConeGeometry(4.2, 5.4, 6), R.robe, 0.08, x, y + 2.6, z)); } { const [x, y, z] = ort(9, -10); fuss.x = x; fuss.z = z; deko.add(teil(new T.CylinderGeometry(0.13, 0.16, 10.6 - y, 5), R.holz, 0.1, x, (10.6 + y) / 2, z)); }
   lager.add(deko); setzeFahnen(); schattenAlt = true;
 }
@@ -304,13 +347,25 @@ export function setzeKugel(b, zeit) {      // Form und Flugrichtung des Geschoss
   if (b.art === 'kraehe') for (const f of formen.kraehe.children) if (f.name) f.rotation.z = sin(zeit * 13) * 0.7 * (f.name === 'l' ? -1 : 1);
 }
 
+// ---- Gegenwehr: Bolzen, Blitz, Strahl, steigendes Wasser -----------------------------------------------
+const bolzen = new T.Group(), strahler = new T.Group(); const LADUNG = { drache: 5, dornen: 11, sturm: 12, flut: 0, spiegel: 5, riese: 5 };
+export function setzeWehr(art, ladung, warnt) { U.wehr.value.set(LADUNG[art] ?? 5, ladung, warnt ? 1 : 0); }
+export function setzeBolzen(p, d) {
+  if (!bolzen.parent) { bolzen.add(teil(new T.CylinderGeometry(0.22, 0.22, 7, 6), R.holz, 0.25, 0, 0, 0, PI / 2), teil(new T.ConeGeometry(0.7, 2, 5), R.eisen, 0.3, 0, 0, -4.2, -PI / 2), teil(new T.BoxGeometry(1.8, 0.14, 1.6), R.robe, 0.3, 0, 0, 3), teil(new T.BoxGeometry(0.14, 1.8, 1.6), R.robe, 0.3, 0, 0, 3)); szene.add(bolzen); }
+  bolzen.visible = !!p; if (!p) return; bolzen.position.set(...p); bolzen.rotation.order = 'YXZ'; bolzen.rotation.set(Math.atan2(d[1], hypot(d[0], d[2])), Math.atan2(-d[0], -d[2]), 0);
+}
+export function setzeStrahl(von, bis, dick, ramp, zacken = 0) {      // gerader Strahl oder gezackter Blitz aus Stäben
+  while (strahler.children.length < 12) strahler.add(teil(new T.CylinderGeometry(1, 1, 1, 5), ramp, 0.9)); if (!strahler.parent) { strahler.userData.ohneSchatten = true; szene.add(strahler); } strahler.visible = !!von; if (!von) return; const n = zacken ? 12 : 1, p = i => von.map((v, k) => v + (bis[k] - v) * i / n + (i && i < n ? (Math.random() - 0.5) * zacken : 0)), hoch = new T.Vector3(0, 1, 0); let a = p(0);
+  strahler.children.forEach((m, i) => { m.visible = i < n; if (i >= n) return; const b = p(i + 1), d = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.quaternion.setFromUnitVectors(hoch, d.normalize()); m.scale.set(dick, l, dick); m.material.uniforms.fest.value.set(ramp, 0.9); a = b; });
+}
+
 // ---- Zeichnen ----------------------------------------------------------------------------------------
 const _v = new T.Vector3(); let schattenT = 0;
 export const auf2D = (x, y, z) => { _v.set(x, y, z).project(kamera); return { x: (_v.x * 0.5 + 0.5) * BW, y: (0.5 - _v.y * 0.5) * BH, vorn: _v.z < 1 }; };
 export const strahl = (nx, ny) => { _v.set(nx, ny, 0.5).unproject(kamera).sub(kamera.position).normalize(); return [_v.x, _v.y, _v.z]; };
 export function setze({ zeit, karte, blitz = 0, hell = 0 }) { U.zeit.value = zeit; U.karte.value = karte; U.blitz.value = blitz; schirmU.schuss.value = hell; }
 export function zeichne(dt) {
-  lageKoerper(); schattenT -= dt;
+  lageKoerper(); schattenT -= dt; if (abs(stand - welt.wasser) > 0.01) { stand += max(-1, min(1, welt.wasser - stand)) * min(1, dt * 4); wasser.position.y = stand; U.land.value.w = stand; }
   if (schattenAlt || (koerper.size && schattenT < 0)) {
     schattenAlt = false; schattenT = 0.05; const l = U.licht.value; lichtKam.position.set(l.x * 300, 40 + l.y * 300, l.z * 300); lichtKam.lookAt(0, 40, 0); lichtKam.updateMatrixWorld(); lichtKam.updateProjectionMatrix(); U.zuLicht.value.multiplyMatrices(lichtKam.projectionMatrix, lichtKam.matrixWorldInverse);
     const aus = szene.children.concat(boeden.children).filter(o => o.userData.ohneSchatten && o.visible); aus.forEach(o => { o.visible = false; }); U.schatten.value = null; szene.overrideMaterial = schattenMat; ren.setRenderTarget(schattenZiel); ren.clear(); ren.render(szene, lichtKam); szene.overrideMaterial = null; U.schatten.value = schattenZiel.depthTexture; aus.forEach(o => { o.visible = true; });
