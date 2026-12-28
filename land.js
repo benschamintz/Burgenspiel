@@ -38,7 +38,7 @@ export const LAND = {
   // Letzter Ausläufer einer Bergkette, ringsum flaches Land mit Feldern und Dörfern
   ebene: {
     hoehe(x, z, d, r) {
-      const grat = sin(z * 0.017 + 0.6) * 22 * stufe(40, 130, -z), q = abs(x - grat) + (r(x * 0.03, z * 0.03, 2) - 0.5) * 16, lang = stufe(-6, -50, z), hoch = 40 + stufe(50, 240, -z) * 70 + grate(x, z, r) * 34, breit = 46 + stufe(40, 260, -z) * 70;
+      const grat = sin(z * 0.017 + 0.6) * 22 * stufe(40, 130, -z), q = abs(x - grat) + (r(x * 0.03, z * 0.03, 2) - 0.5) * 16, lang = stufe(-16, -42, z), hoch = 62 + stufe(50, 240, -z) * 62 + grate(x, z, r) * 34, breit = 20 + stufe(18, 62, -z) * 40 + stufe(60, 260, -z) * 60;      // der Kamm wächst bis an die Rückwand der Burg
       const huegel = 9 + r(x * 0.011 + 6, z * 0.011) * 9 + stufe(0.63, 0.8, r(x * 0.017 + 31, z * 0.017)) * 11, fern = stufe(330, 900, d) * grate(x * 0.3, z * 0.3, r) * 46, berg = lang * hoch * stufe(1, 0.12, q / breit) ** 1.15;
       return berg > 4 ? schichten(huegel + berg, x, z, r, 9) + fern : huegel + r(x * 0.1, z * 0.1, 2) * 1.2 + berg + fern;
     },

@@ -8,7 +8,7 @@ import { MOODS, FEST, hex, grain, noise } from './stil.js';
 const { M, CH, NX, NY, NZ, X0, Y0, Z0, NF, FELD, RAND } = W, { sin, cos, max, min, floor, abs, hypot, PI } = Math;
 const RAMPEN = ['sky', 'stein', 'akzent', 'fels', 'nebel', 'licht', 'herz', 'eisen', 'holz', 'robe', 'bronze', 'ranke', 'arkan', 'wiese', 'schnee'];
 export const R = Object.fromEntries(RAMPEN.map((n, i) => [n, i]));
-const RAMPE = { [M.stein]: 1, [M.hell]: 1, [M.dunkel]: 1, [M.schutt]: 1, [M.dach]: 2, [M.licht]: 5, [M.herz]: 6, [M.holz]: 8, [M.eisen]: 7, [M.quader]: 1, [M.pulver]: 8, [M.schluss]: 10, [M.platte]: 7, [M.schwebe]: 12, [M.glocke]: 10, [M.ranke]: 11, [M.fels]: 3, [M.prunk]: 2, [M.stoff]: 9, [M.gold]: 10, [M.laub]: 11, [M.feuer]: 5, [M.balliste]: 8, [M.waffe]: 5 };
+const RAMPE = { [M.stein]: 1, [M.hell]: 1, [M.dunkel]: 1, [M.schutt]: 1, [M.dach]: 2, [M.licht]: 5, [M.herz]: 6, [M.holz]: 8, [M.eisen]: 7, [M.quader]: 1, [M.pulver]: 8, [M.schluss]: 10, [M.platte]: 7, [M.glocke]: 10, [M.ranke]: 11, [M.fels]: 3, [M.prunk]: 2, [M.stoff]: 9, [M.gold]: 10, [M.laub]: 11, [M.feuer]: 5, [M.balliste]: 8, [M.waffe]: 5 };
 
 export let BW = 1, BH = 1, PX = 1;
 const gl = document.getElementById('bild'); let ren, ziel, schirm, schattenZiel, welt = null, stimmung = 0;
@@ -48,8 +48,8 @@ void main(){
   } else if (k == ${M.dunkel}) t = .02 + .1 * t;
   else if (k == ${M.dach}) { ramp = 2.; t = t * .92 + (r - .5) * .09 - .09 * step(.6, fract(lok.y)) * (1. - a.y) ; }
   else if (k == ${M.eisen}) { ramp = 7.; t = t * 1.1; }
-  else if (k == ${M.quader} || k == ${M.pulver} || k == ${M.schluss} || k == ${M.platte} || k == ${M.schwebe}) {      // Sonderbausteine: Muster über den ganzen großen Stein
-    float S = k == ${M.platte} || k == ${M.schwebe} ? 3. : 2.; vec3 g = (lok - b + off) / S; vec2 q = a.y > .6 ? g.xz : a.x > a.z ? g.zy : g.xy, m = abs(q - .5); float rand = max(m.x, m.y), licht1 = step(.4, q.y - .5) - step(.4, .5 - q.y);
+  else if (k == ${M.quader} || k == ${M.pulver} || k == ${M.schluss} || k == ${M.platte}) {      // Sonderbausteine: Muster über den ganzen großen Stein
+    float S = k == ${M.platte} ? 3. : 2.; vec3 g = (lok - b + off) / S; vec2 q = a.y > .6 ? g.xz : a.x > a.z ? g.zy : g.xy, m = abs(q - .5); float rand = max(m.x, m.y), licht1 = step(.4, q.y - .5) - step(.4, .5 - q.y);
     if (k == ${M.quader}) t += .07 + licht1 * .06 - step(.46, rand) * .16 + (h1(b - off) - .5) * .1;
     else if (k == ${M.pulver}) { ramp = 8.; t += .06 - step(.8, fract(q.x * 5.)) * .1; if (m.y > .27 && m.y < .39) { ramp = 7.; t = t * .8 + .12; } if (length(q - .5) < .2) { ramp = 9.; glut = 1.; t = .7 + .25 * sin(zeit * 6. + wo.x); } t -= step(.46, rand) * .15; }
     else if (k == ${M.schluss}) { ramp = 10.; t += .1 + licht1 * .1 - step(.45, rand) * .2; if (m.x + m.y < .27) { ramp = 5.; glut = 1.; t = .75 + .2 * sin(zeit * 3.); } }

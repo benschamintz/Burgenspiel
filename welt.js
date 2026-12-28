@@ -1,4 +1,4 @@
-import { GESCHOSSE } from './arsenal.js';
+import { GESCHOSSE, WERT } from './arsenal.js';
 import { BURGEN } from './burgen.js';
 import { LAND, um } from './land.js';
 import { ruesten } from './wehr.js';
@@ -60,29 +60,36 @@ export const X0 = -108, Y0 = 0, Z0 = -52, NX = 164, NY = 168, NZ = 104, CH = 16;
 export const idx = (x, y, z) => ((y - Y0) * NZ + (z - Z0)) * NX + (x - X0);
 export const drin = (x, y, z) => x >= X0 && y >= Y0 && z >= Z0 && x < X0 + NX && y < Y0 + NY && z < Z0 + NZ;
 export const ort = i => [i % NX + X0, Math.floor(i / (NX * NZ)) + Y0, Math.floor(i / NX) % NZ + Z0];
-export const M = { luft: 0, stein: 1, dach: 2, licht: 3, holz: 4, eisen: 5, schutt: 6, herz: 7, dunkel: 8, hell: 9, quader: 10, pulver: 11, schluss: 12, platte: 13, schwebe: 14, glocke: 15, ranke: 16, fels: 17, prunk: 18, stoff: 19, gold: 20, laub: 21, feuer: 22, balliste: 23, waffe: 24 };
+export const M = { luft: 0, stein: 1, dach: 2, licht: 3, holz: 4, eisen: 5, schutt: 6, herz: 7, dunkel: 8, hell: 9, quader: 10, pulver: 11, schluss: 12, platte: 13, glocke: 15, ranke: 16, fels: 17, prunk: 18, stoff: 19, gold: 20, laub: 21, feuer: 22, balliste: 23, waffe: 24 };
 // Sonderbausteine belegen mehrere Felder und verhalten sich als ein Stück: Kantenlänge und Treffer, bis sie brechen
-export const SONDER = { quader: [2, 2], pulver: [2, 1], schluss: [2, 1], platte: [3, 5], schwebe: [3, 2], glocke: [5, 2], balliste: [3, 1], waffe: [3, 3] };
+export const SONDER = { quader: [2, 2], pulver: [2, 1], schluss: [2, 1], platte: [3, 5], glocke: [5, 2], balliste: [3, 1], waffe: [3, 3] };
 export const fest = (w, x, y, z) => { x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); return drin(x, y, z) && w.m[idx(x, y, z)] > 0; };
 
-export function neueWelt(seed = 7, art = 'sporn') {
-  const plan = BURGEN[art], land = LAND[plan.land], gel = gelaende(seed, plan), w = { seed, art, plan, land, wasser: land.wasser ?? -99, pegel: land.wasser ?? -99, roh: gel.roh, zu: new Uint8Array(NF * NF), narben: [], plaetze: plan.plaetze, start: um(plan.plaetze[0].a, plan.plaetze[0].d), h: gel.h, pfad: gel.pfad, m: new Uint8Array(NX * NY * NZ), p: new Uint8Array(NX * NY * NZ), s: new Uint16Array(NX * NY * NZ), sonder: [null], skills: {}, zuender: [], teile: [{ id: 0, name: '', art: '' }], herzen: [], kammern: [], fahnen: [], koerper: [], schmutz: new Set(), wund: new Set(), winde: [0, 0, 0, 0, 0], roll: seed * 7919 >>> 0 };
+export function neueWelt(seed = 7, art = 'sporn', ausbau = 5) {
+  const plan = BURGEN[art], land = LAND[plan.land], gel = gelaende(seed, plan), w = { seed, art, stufe: ausbau, plan, land, wasser: land.wasser ?? -99, pegel: land.wasser ?? -99, roh: gel.roh, zu: new Uint8Array(NF * NF), narben: [], plaetze: plan.plaetze, start: um(plan.plaetze[0].a, plan.plaetze[0].d), h: gel.h, pfad: gel.pfad, m: new Uint8Array(NX * NY * NZ), p: new Uint8Array(NX * NY * NZ), s: new Uint16Array(NX * NY * NZ), sonder: [null], skills: {}, zuender: [], teile: [{ id: 0, name: '', art: '' }], herzen: [], verstecke: [], kammern: [], fahnen: [], koerper: [], schmutz: new Set(), wund: new Set(), winde: [0, 0, 0, 0, 0], roll: seed * 7919 >>> 0 };
   plan.baue(w); lose(w, []); w.koerper = []; w.wund.clear(); w.kid = 0; for (const q of w.sonder) if (q) { q.vox = q.vox.filter(i => w.s[i] === q.id && w.m[i]); if (!q.vox.length) q.da = false; } w.ur = w.m.slice(); w.urp = w.p.slice();
   for (const t of w.teile) Object.assign(t, { x0: 999, x1: -999, y0: 999, y1: -999, z0: 999, z1: -999, n: 0, da: true });
   for (let i = 0; i < w.m.length; i++) if (w.m[i]) { const t = w.teile[w.p[i]], [x, y, z] = ort(i); t.x0 = Math.min(t.x0, x); t.x1 = Math.max(t.x1, x); t.y0 = Math.min(t.y0, y); t.y1 = Math.max(t.y1, y); t.z0 = Math.min(t.z0, z); t.z1 = Math.max(t.z1, z); t.n++; }
   for (const t of w.teile) if (t.id) { let N = 0, X = 0, Z = 0; const s = schichten(w, t); t.voll = s.map(q => q.n); t.mx = []; t.mz = []; for (let i = s.length - 1; i >= 0; i--) { const q = s[i]; t.mx[i] = N && q.n ? X / N - q.sx / q.n : 0; t.mz[i] = N && q.n ? Z / N - q.sz / q.n : 0; N += q.n; X += q.sx; Z += q.sz; } }
   for (const h of w.herzen) h.entdeckt = false;
+  for (const t of w.teile) if (t.enden) t.lager = t.enden.map(e => stuetze(w, t, e));
   w.wehr = ruesten(w); w.anfang = w.m.reduce((n, k) => n + (k > 0), 0);
   neuerWind(w); w.weg = wegenetz(w, plan);
   const zuFuss = reichweite(w, ...w.start, 9999); for (let k = 0; k < w.weg.length; k++) if (zuFuss[k] === Infinity) w.weg[k] = 0;     // Unerreichbares gar nicht erst anbieten
   return w;
 }
+// Stufe einer Fähigkeit, 0 = nicht gelernt. Ein Geschoss, das fliegt, zählt mindestens als Stufe 1.
+export const rang = (w, id) => (w.skills[id] === true ? 5 : w.skills[id] | 0), max1 = (w, id) => Math.max(1, rang(w, id));
 export const chance = w => { w.roll = (w.roll + 0x9e3779b9) >>> 0; return rng(w.roll)(); };
 export const stehtNoch = w => { let n = 0; for (let i = 0; i < w.m.length; i++) if (w.m[i] && w.m[i] !== M.schutt) n++; return n / w.anfang; };
 
 // ---- Wind ----------------------------------------------------------------
 export const SCHICHT = 28, WIND = 15;
-export function neuerWind(w) { if (w.wehr?.sturm) { const a = chance(w) * 6.283; w.winde = w.winde.map((_, i) => { const d = a + (chance(w) - 0.5) * 0.8, k = 0.85 + i * 0.12; return { x: Math.cos(d) * k, z: Math.sin(d) * k }; }); return; } const a = chance(w) * 6.283, s = 0.3 + chance(w) * 0.6; w.winde = w.winde.map((_, i) => { const d = a + (i - 1) * (chance(w) - 0.5) * 2.6, k = Math.min(1, s * (0.5 + i * 0.22)); return { x: Math.cos(d) * k, z: Math.sin(d) * k }; }); }
+// Ein Wind für die ganze Gegend, in jeder Höhe gleich. Er dreht nur langsam; allein der Sturmrufer entfesselt Böen.
+export function neuerWind(w, mal = 1) {
+  const q = w.wind ||= { a: chance(w) * 6.283, s: 0.15 + chance(w) * 0.4 }; q.a += (chance(w) - 0.5) * 0.16 * mal; q.s = clamp(q.s + (chance(w) - 0.5) * 0.06 * mal, 0.1, 0.6);
+  let { a, s } = q; if (w.wehr?.sturm) { a = w.wehr.boe += (chance(w) - 0.5) * 1.5; s = 1.35 + chance(w) * 0.35; } const v = { x: Math.cos(a) * s, z: Math.sin(a) * s }; w.winde = w.winde.map(() => ({ ...v }));
+}
 export function windBei(w, y) { if (w.windstill) return { x: 0, z: 0 }; const k = clamp(y / SCHICHT, 0, w.winde.length - 1), i = Math.min(w.winde.length - 2, Math.floor(k)), a = w.winde[i], b = w.winde[i + 1]; return { x: mix(a.x, b.x, k - i), z: mix(a.z, b.z, k - i) }; }
 
 // ---- Wege und Stellungen ---------------------------------------------------
@@ -133,7 +140,7 @@ export function spreng(w, x, y, z, R, ev, wucht = 1, bricht = false, leise = fal
   nah.sort((a, b) => a[0] - b[0]); for (const [, i] of nah) if (wucht > 1 || bricht || darf(w, i)) weg.push(nimmWeg(w, i));
   if (weg.length) ev.push({ t: 'bloecke', x, y, z, weg, leise });
   for (const id of gross) schlage(w, w.sonder[id], bricht ? 9 : wucht, ev, x, y, z);
-  for (const h of w.herzen) if (h.hp > 0 && !h.k) { const d = Math.hypot(h.x - x, h.y - y, h.z - z); if (d < (h.entdeckt || wucht > 1 ? R + 2.2 : 2.8)) wunde(w, h, wucht, ev); }
+  for (const h of w.herzen) if (h.hp > 0 && !h.k) { const d = Math.hypot(h.x - x, h.y - y, h.z - z); if (d < (h.entdeckt || wucht > 1 ? R + 2.2 : 2.8)) wunde(w, h, ev); }
   return weg.length + gross.size;
 }
 function schlage(w, q, n, ev, x, y, z) {   // Treffer auf einen Sonderbaustein
@@ -147,33 +154,48 @@ function laeute(w, q, ev) { const weg = []; feld(w, q.x, q.y, q.z, 40, 40, 40, (
 // Kettenkugel: waagerechter Schlitz quer zur Flugrichtung. Weiches gibt tiefer nach als Stein.
 function saege(w, x, y, z, fx, fz, breit, tief, ev) {
   const weg = [], gross = new Set(), R = Math.max(breit, tief * 1.8) + 1; feld(w, x, y, z, R, 2, R, (i, a, b, c) => { const v = a * fx + c * fz, q = Math.abs(a * -fz + c * fx); if (v < -2.5 || q > breit || Math.abs(b) > 1.1 + hash(i % 9973, 5) * 0.5) return; if (v > tief * (1 - 0.3 * (q / breit) ** 2) * weich(w, i, b + y)) return; if (w.s[i]) gross.add(w.s[i]); else weg.push(nimmWeg(w, i)); });
-  if (weg.length) ev.push({ t: 'bloecke', x, y, z, weg }); for (const id of gross) schlage(w, w.sonder[id], 1, ev, x, y, z); for (const h of w.herzen) if (h.hp > 0 && !h.k) { const a = h.x - x, c = h.z - z, v = a * fx + c * fz; if (v < tief + 1.4 && v > -3 && Math.abs(a * -fz + c * fx) < breit && Math.abs(h.y - y) < 3) wunde(w, h, 1, ev); }
+  if (weg.length) ev.push({ t: 'bloecke', x, y, z, weg }); for (const id of gross) schlage(w, w.sonder[id], 1, ev, x, y, z); for (const h of w.herzen) if (h.hp > 0 && !h.k) { const a = h.x - x, c = h.z - z, v = a * fx + c * fz; if (v < tief + 1.4 && v > -3 && Math.abs(a * -fz + c * fx) < breit && Math.abs(h.y - y) < 3) wunde(w, h, ev); }
 }
 // Ranken zermürben das Mauerwerk Runde für Runde: Es trägt weniger, und einzelne Steine bröckeln heraus.
 // Unbeschädigt hält ein Turm das lange aus, zusammen mit Treffern gibt er früher nach.
+const zehrt = w => WERT.ranke(max1(w, 'ranke')) * WERT.tief(rang(w, 'tief'));
 export function wachse(w, ev) {
   for (const t of w.teile) if (t.ranke) {
-    if (!w.p.includes(t.id)) { t.ranke = null; continue; } const q = t.ranke, tief = w.skills.tief ? 1 : 0; q.k = Math.min(tief ? 0.42 : 0.32, q.k + (tief ? 0.045 : 0.03)); q.r = Math.min(10, q.r + 0.8); begruene(w, t);
+    if (!w.p.includes(t.id)) { t.ranke = null; continue; } const q = t.ranke, tief = rang(w, 'tief'), ziel = zehrt(w); q.k = Math.min(ziel, q.k + ziel * 0.1); q.r = Math.min(10, q.r + 0.8); begruene(w, t);
     const l = []; for (let y = Math.max(t.y0, Math.floor(q.y - q.r * 0.5)); y <= Math.min(t.y1, q.y + q.r * 0.5); y++) for (let z = t.z0; z <= t.z1; z++) for (let x = t.x0; x <= t.x1; x++) { const i = idx(x, y, z); if (w.p[i] === t.id && w.m[i] === M.ranke) l.push([i, chance(w) - ((x - q.x) * q.dx + (z - q.z) * q.dz) * 0.05]); }
-    const weg = l.sort((a, b) => a[1] - b[1]).slice(0, Math.round((1 + q.k * 4) * (tief ? 1.3 : 1))).map(a => nimmWeg(w, a[0])); if (weg.length) ev.push({ t: 'bloecke', x: q.x, y: q.y, z: q.z, weg, leise: true }); w.wund.add(t.id);
-    if (w.skills.sporen && chance(w) < 0.14) { const n = w.teile.filter(o => o.id && !o.ranke && o.art === 'turm' && w.p.includes(o.id) && Math.hypot((o.x0 + o.x1 - t.x0 - t.x1) / 2, (o.z0 + o.z1 - t.z0 - t.z1) / 2) < 18); if (n.length) { const o = n[Math.floor(chance(w) * n.length)]; ranke(w, o, (o.x0 + o.x1) / 2, clamp(q.y, o.y0 + 6, o.y1 - 6), (o.z0 + o.z1) / 2, q.dx, q.dz); } }
+    const weg = l.sort((a, b) => a[1] - b[1]).slice(0, Math.round((1 + q.k * 4) * (1 + tief * 0.06))).map(a => nimmWeg(w, a[0])); if (weg.length) ev.push({ t: 'bloecke', x: q.x, y: q.y, z: q.z, weg, leise: true }); w.wund.add(t.id);
+    if (rang(w, 'sporen') && chance(w) < WERT.sporen(rang(w, 'sporen'))) { const n = w.teile.filter(o => o.id && !o.ranke && o.art === 'turm' && w.p.includes(o.id) && Math.hypot((o.x0 + o.x1 - t.x0 - t.x1) / 2, (o.z0 + o.z1 - t.z0 - t.z1) / 2) < 18); if (n.length) { const o = n[Math.floor(chance(w) * n.length)]; ranke(w, o, (o.x0 + o.x1) / 2, clamp(q.y, o.y0 + 6, o.y1 - 6), (o.z0 + o.z1) / 2, q.dx, q.dz); } }
   }
   statik(w, ev);
 }
-function ranke(w, t, x, y, z, dx, dz) { if (t.ranke) { t.ranke.k = Math.min(0.32, t.ranke.k + 0.05); return; } t.ranke = { x, y, z, dx, dz, k: 0, r: 4 }; begruene(w, t); }
+function ranke(w, t, x, y, z, dx, dz) { if (t.ranke) { t.ranke.k = Math.min(zehrt(w), t.ranke.k + 0.04); return; } t.ranke = { x, y, z, dx, dz, k: 0, r: 4 }; begruene(w, t); }
 function begruene(w, t) { const q = t.ranke; for (let y = Math.max(t.y0, Math.floor(q.y - q.r)); y <= Math.min(t.y1, q.y + q.r); y++) for (let z = t.z0; z <= t.z1; z++) for (let x = t.x0; x <= t.x1; x++) { const i = idx(x, y, z); if (w.p[i] === t.id && FEST.has(w.m[i]) && w.m[i] !== M.dunkel && !w.s[i] && hash(x, y, z + 77) < 0.25 + q.k * 0.5 - Math.abs(y - q.y) / q.r * 0.2 && (!fest(w, x + 1, y, z) || !fest(w, x - 1, y, z) || !fest(w, x, y, z + 1) || !fest(w, x, y, z - 1))) { w.m[i] = M.ranke; beruehrt(w, x, y, z); } } }
 const schwund = (t, y) => (t.ranke ? 1 - t.ranke.k * Math.max(0, 1 - Math.abs(y - t.ranke.y) / (t.ranke.r + 4)) : 1);
-// Ein Herz ist erst zu sehen, wenn sein Raum offen ist: Strahlen vom Herzen müssen ins Freie kommen
+// Das Herz: Es gibt nur eines. Es wandert zwischen drei Verstecken und meidet jedes, das einmal offen war.
 const STRAHLEN = Array.from({ length: 260 }, (_, i) => { const y = 1 - (i + 0.5) / 130, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
 export function offenesHerz(w, h) { let n = 0; for (const [a, b, c] of STRAHLEN) { let frei = true; for (let t = 1.4; t < 12; t += 0.6) if (fest(w, h.x + a * t, h.y + b * t, h.z + c * t)) { frei = false; break; } if (frei) n++; } return n > 3; }
+const mauern = (w, h) => { let n = 0; feld(w, h.x, h.y, h.z, 7, 7, 7, () => { n++; }); return n; };
+export const zuflucht = w => { const h = w.herzen[0]; return h ? w.verstecke.filter((v, i) => i !== h.ort && !v.offen) : []; };
 function entdecke(w, ev) {
-  const e = w.einschlag; w.einschlag = null;
-  for (const h of w.herzen) if (h.hp > 0 && !h.k) {
-    let halt = 0; feld(w, h.x, h.y, h.z, 7, 7, 7, () => { halt++; }); if (halt < 30) { h.hp = 0; h.entdeckt = true; ev.push({ t: 'herz', h, x: h.x, y: h.y, z: h.z }); continue; }
-    if (h.entdeckt) continue; if (offenesHerz(w, h)) { h.entdeckt = true; ev.push({ t: 'entdeckt', h, x: h.x, y: h.y, z: h.z }); } else if (e && Math.hypot(e[0] - h.x, e[1] - h.y, e[2] - h.z) < 13) ev.push({ t: 'pocht', x: h.x, y: h.y, z: h.z });
-  }
+  const e = w.einschlag, h = w.herzen[0]; w.einschlag = null;
+  w.verstecke.forEach((v, i) => {
+    const hier = h.ort === i && h.hp > 0; if (v.offen && !hier || hier && h.k) return;
+    if (mauern(w, v) < 30) { v.offen = v.weg = true; if (hier) heimatlos(w, h, ev); else ev.push({ t: 'leer', v, x: v.x, y: v.y, z: v.z }); return; }
+    if (!v.offen && offenesHerz(w, v)) { v.offen = true; if (!hier) ev.push({ t: 'leer', v, x: v.x, y: v.y, z: v.z }); }
+    if (!hier || h.entdeckt) return; if (v.offen) { h.entdeckt = true; h.seit = 0; ev.push({ t: 'entdeckt', h, name: h.name, x: h.x, y: h.y, z: h.z }); } else if (e && Math.hypot(e[0] - h.x, e[1] - h.y, e[2] - h.z) < 13) ev.push({ t: 'pocht', x: h.x, y: h.y, z: h.z });
+  });
 }
-function wunde(w, h, n, ev) { if (n < 2 && w.schuss && h.salve === w.schuss) return; h.salve = w.schuss; h.entdeckt = true; h.hp = Math.max(0, h.hp - n); ev.push({ t: h.hp ? 'angeschlagen' : 'herz', h, x: h.x, y: h.y, z: h.z }); if (!h.hp) (w.herzlos ||= []).push(h.teil); }
+function erlischt(w, h, ev, x, y, z) { h.hp = 0; h.entdeckt = true; ev.push({ t: 'herz', h, name: h.name, x, y, z }); }
+// Ein Schuss kostet das Herz höchstens einen Treffer, egal wie viel dabei explodiert
+function wunde(w, h, ev) { if (w.schuss && h.salve === w.schuss) return; h.salve = w.schuss; h.hp--; if (!h.hp) { (w.herzlos ||= []).push(h.teil); return erlischt(w, h, ev, h.x, h.y, h.z); } h.entdeckt = h.flucht = true; w.verstecke[h.ort].offen = true; ev.push({ t: 'angeschlagen', h, name: h.name, x: h.x, y: h.y, z: h.z }); }
+// Der Turm um das Herz ist gefallen: Es verliert einen Treffer und flieht. Ohne Zuflucht erlischt es.
+function heimatlos(w, h, ev, x = h.x, y = h.y, z = h.z) { w.verstecke[h.ort].offen = w.verstecke[h.ort].weg = true; h.k = 0; if (!w.schuss || h.salve !== w.schuss) h.hp--; h.salve = w.schuss; if (h.hp < 1 || !fliehe(w, ev, 'sturz', x, y, z)) erlischt(w, h, ev, x, y, z); }
+function fliehe(w, ev, warum, x, y, z) {
+  const h = w.herzen[0], l = zuflucht(w); if (!l.length) return false; const v = l[Math.floor(chance(w) * l.length)], von = [x ?? h.x, y ?? h.y, z ?? h.z]; Object.assign(h, { ort: w.verstecke.indexOf(v), name: v.name, teil: v.teil, x: v.x, y: v.y, z: v.z, entdeckt: false, flucht: false, seit: 0, k: 0 });
+  ev.push({ t: 'flieht', warum, h, x: von[0], y: von[1], z: von[2], dx: v.x - von[0], dz: v.z - von[2], rest: l.length }); return true;
+}
+// Nach jeder Runde: getroffen flieht das Herz sofort, entdeckt nach drei Schüssen, sonst zieht es ab und zu um
+export function wandere(w, ev) { const h = w.herzen[0]; if (!h || h.hp <= 0 || h.k) return; h.seit++; if (h.flucht) { h.flucht = false; fliehe(w, ev, 'treffer'); } else if (h.seit > (h.entdeckt ? 3 : 7)) { const v = h.entdeckt; if (!fliehe(w, ev, v ? 'geduld' : 'wandert')) h.seit = 0; } }
 
 // ---- Statik --------------------------------------------------------------------
 // Jedes Bauteil wird Schicht für Schicht geprüft: Wie viel Mauer ist noch da, und liegt die Last darüber noch auf?
@@ -201,9 +223,12 @@ export function statik(w, ev) {
     const liste = [...w.wund]; w.wund.clear();
     for (const id of liste) { const t = w.teile[id]; if (!id) continue; const b = pruefe(w, t); if (b && b.halt < t.soll * ZAEH) brich(w, t, b, ev); }
     lose(w, ev);
+    for (const t of w.teile) if (t.enden && !t.los && t.enden.some((e, i) => t.lager[i] > 4 && stuetze(w, t, e) < t.lager[i] * 0.3)) { t.los = true; const vox = []; for (let i = 0; i < w.m.length; i++) if (w.p[i] === t.id && w.m[i]) vox.push(i); if (vox.length) loese(w, vox, { art: 'faellt', name: t.name, teil: t.id, px: vox[0], py: t.y0, pz: 0, dx: 1, dz: 0, om: 0 }, ev); }
   }
   entdecke(w, ev);
 }
+// Wie viel fremdes Mauerwerk trägt das Ende eines Stegs?
+function stuetze(w, t, [x, y, z]) { let n = 0; for (let a = -4; a <= 4; a++) for (let c = -4; c <= 4; c++) for (let b = -9; b <= 0; b++) { const X = Math.floor(x) + a, Y = Math.floor(y) + b, Z = Math.floor(z) + c; if (drin(X, Y, Z)) { const i = idx(X, Y, Z); if (w.m[i] && w.p[i] && w.p[i] !== t.id) n++; } } return n; }
 function brich(w, t, b, ev) {
   const vox = []; for (let y = b.y; y <= t.y1; y++) for (let z = t.z0; z <= t.z1; z++) { let i = idx(t.x0, y, z); for (let x = t.x0; x <= t.x1; x++, i++) if (w.p[i] === t.id && w.m[i]) vox.push(i); }
   const L = Math.hypot(b.dx, b.dz), kippt = b.e > 0.09 && t.y1 - b.y > 6; let R = 2; if (kippt) for (const i of vox) { const [x, y, z] = ort(i); if (y < b.y + 3) R = Math.max(R, ((x + 0.5 - b.cx) * b.dx + (z + 0.5 - b.cz) * b.dz) / L); }
@@ -211,7 +236,17 @@ function brich(w, t, b, ev) {
   loese(w, vox, { art: kippt ? 'kippt' : 'faellt', name: t.name, teil: t.id, px: b.cx + (kippt ? d.x * R * 0.9 : 0), py: b.y, pz: b.cz + (kippt ? d.z * R * 0.9 : 0), dx: d.x, dz: d.z, om: kippt ? 0.12 + b.e * 0.35 : 0 }, ev);
 }
 export const versatz = (w, i) => { const q = w.sonder[w.s[i]]; if (!q || q.art === 'glocke') return 0; const [x, y, z] = ort(i); return (x - q.x0) | (y - q.y0) << 2 | (z - q.z0) << 4; };    // Lage im großen Stein, für die Zeichnung
+// Brücken kippen nicht als Ganzes: Sie zerfallen in kurze Stücke, die nacheinander senkrecht fallen, Pfeiler von unten nach oben
+function zerlege(w, vox, k, ev) {
+  let sx = 0, sz = 0, y0 = 999; const O = vox.map(i => { const o = ort(i); sx += o[0]; sz += o[2]; y0 = Math.min(y0, o[1]); return o; }); sx /= O.length; sz /= O.length; let xx = 0, zz = 0, xz = 0; for (const [x, , z] of O) { xx += (x - sx) ** 2; zz += (z - sz) ** 2; xz += (x - sx) * (z - sz); }
+  const a = Math.atan2(2 * xz, xx - zz) / 2, ux = Math.cos(a), uz = Math.sin(a), teile = new Map(); O.forEach(([x, y, z], i) => { const u = Math.round(((x - sx) * ux + (z - sz) * uz) / 7 + (hash(y >> 1, z >> 1, k.teil) - 0.5) * 0.25), v = Math.floor((y - y0) / 15), q = u * 64 + v; if (!teile.has(q)) teile.set(q, { u, v, vox: [] }); teile.get(q).vox.push(vox[i]); });
+  for (const { u, v, vox: l } of teile.values()) {
+    if (l.length < 45) { const weg = l.map(i => nimmWeg(w, i)); ev.push({ t: 'bloecke', x: weg[0].x, y: weg[0].y, z: weg[0].z, weg, leise: true }); continue; }
+    let x = 0, y = 999, z = 0; for (const i of l) { const o = ort(i); x += o[0]; y = Math.min(y, o[1]); z += o[2]; } const s = chance(w) < 0.5 ? -1 : 1; loese(w, l, { art: 'faellt', name: k.name, teil: k.teil, px: x / l.length + 0.5, py: y, pz: z / l.length + 0.5, dx: ux * s, dz: uz * s, om: 0.04 + chance(w) * 0.16, warte: Math.abs(u) * 0.09 + v * 0.12 + chance(w) * 0.06, stueck: true }, ev);
+  }
+}
 function loese(w, vox, k, ev) {            // Blöcke werden ein eigener Körper
+  if (w.teile[k.teil]?.art === 'bruecke' && !k.stueck) return zerlege(w, vox, k, ev);
   k.fass = []; for (const id of new Set(vox.map(i => w.s[i]))) if (id) { const q = w.sonder[id]; if (q.da && q.art === 'pulver') k.fass.push([q.x, q.y, q.z]); q.da = false; }
   k.vox = vox.map(i => { const [x, y, z] = ort(i); return [x, y, z, w.m[i], versatz(w, i)]; }); for (const i of vox) nimmWeg(w, i);
   Object.assign(k, { th: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, stoss: 0, pause: 0, brueche: 0, id: w.kid = (w.kid || 0) + 1 }); fuelle(k); k.n0 = k.n; if (k.art === 'kippt') k.knick = [0.2 + chance(w) * 0.14, 0.5 + chance(w) * 0.2]; else umhaengen(k);
@@ -231,7 +266,7 @@ function umhaengen(k) {                    // ab jetzt frei: dreht sich um den e
 // Bricht einen Körper an einer schrägen, rauen Fuge entzwei; der obere Teil wird ein eigener Körper
 function spalte(w, k, hoehe, ev) {
   const a = (chance(w) - 0.5) * 0.7, c = (chance(w) - 0.5) * 0.7, g = (x, z) => hoehe + clamp((x - k.sx) * a + (z - k.sz) * c, -4, 4) + (hash(x >> 1, z >> 1, k.id) - 0.5) * 3, oben = [], unten = []; for (const v of k.vox) (v[1] > g(v[0], v[2]) ? oben : unten).push(v);
-  if (oben.length < 50 || unten.length < 50) return null; k.brueche++;
+  if (oben.length < 50 || unten.length < 50 || w.teile[k.teil]?.art === 'bruecke') return null; k.brueche++;
   const q = { ...k, art: 'kippt', vox: oben, id: ++w.kid, t: 0, stoss: k.stoss * 0.5, pause: 0.1, kind: true, knick: [], fass: k.fass.filter(f => f[1] > g(f[0], f[2])) }; k.fass = k.fass.filter(f => !q.fass.includes(f)); k.vox = unten;
   for (const h of w.herzen) if (h.k === k.id && um7(oben, h) > um7(unten, h)) h.k = q.id;
   fuelle(q); umhaengen(q); fuelle(k); if (k.frei) umhaengen(k); q.om *= 0.7 + chance(w) * 0.2; q.vx *= 0.92; q.vz *= 0.92; w.koerper.push(q); ev.push({ t: 'spaltet', k, kind: q }); return q;
@@ -241,7 +276,7 @@ function lose(w, ev) {
   const N = w.m.length, da = w.puffer ||= new Uint8Array(N), q = w.liste ||= new Int32Array(N); da.fill(0); let a = 0, e = 0; const S = NX * NZ;
   const flute = () => { while (a < e) { const i = q[a++], x = i % NX, z = Math.floor(i / NX) % NZ; if (x > 0 && w.m[i - 1] && !da[i - 1]) { da[i - 1] = 1; q[e++] = i - 1; } if (x < NX - 1 && w.m[i + 1] && !da[i + 1]) { da[i + 1] = 1; q[e++] = i + 1; } if (z > 0 && w.m[i - NX] && !da[i - NX]) { da[i - NX] = 1; q[e++] = i - NX; } if (z < NZ - 1 && w.m[i + NX] && !da[i + NX]) { da[i + NX] = 1; q[e++] = i + NX; } if (i >= S && w.m[i - S] && !da[i - S]) { da[i - S] = 1; q[e++] = i - S; } if (i + S < N && w.m[i + S] && !da[i + S]) { da[i + S] = 1; q[e++] = i + S; } } };
   w.anker ||= (() => { const l = []; for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) { const g = Math.floor(boden(w, x + X0 + 0.5, z + Z0 + 0.5)); l.push(idx(x + X0, clamp(g, 0, NY - 1), z + Z0), idx(x + X0, clamp(g - 1, 0, NY - 1), z + Z0)); } return l; })();
-  for (const i of w.anker) if (w.m[i] && !da[i]) { da[i] = 1; q[e++] = i; } for (const o of w.sonder) if (o?.da && o.art === 'schwebe') for (const i of o.vox) if (!da[i]) { da[i] = 1; q[e++] = i; } flute();
+  for (const i of w.anker) if (w.m[i] && !da[i]) { da[i] = 1; q[e++] = i; } flute();
   const neu = []; for (let i = 0; i < N; i++) if (w.m[i] && !da[i]) { const von = e; da[i] = 1; q[e++] = i; a = von; flute(); neu.push([...q.subarray(von, e)]); }
   for (const v of neu) {
     if (v.length < 60) { const weg = v.map(i => nimmWeg(w, i)); ev.push({ t: 'bloecke', x: weg[0].x, y: weg[0].y, z: weg[0].z, weg, leise: true }); continue; }
@@ -260,8 +295,9 @@ const schwung = (k, x, y, z) => { const [a, b, c] = lage(k, k.px, k.py, k.pz), l
 const brocken = (k, v) => { const [x, y, z] = lage(k, v[0] + 0.5, v[1] + 0.5, v[2] + 0.5), [vx, vy, vz] = schwung(k, x, y, z); return { x, y, z, vx, vy, vz, m: v[3] }; };
 export function takt(w, dt) {
   const ev = []; if (!unruhig(w)) return ev;
-  for (const z of [...w.zuender]) if ((z.t -= dt) <= 0) { w.zuender.splice(w.zuender.indexOf(z), 1); ev.push({ t: 'zuend', x: z.x, y: z.y, z: z.z, R: z.R }); spreng(w, z.x, z.y, z.z, z.R * (w.skills.grob ? 1.12 : 1), ev, z.n || 2, true); w.faellig = true; w.uhr = 1; }
+  for (const z of [...w.zuender]) if ((z.t -= dt) <= 0) { w.zuender.splice(w.zuender.indexOf(z), 1); ev.push({ t: 'zuend', x: z.x, y: z.y, z: z.z, R: z.R }); spreng(w, z.x, z.y, z.z, z.R * WERT.grob(rang(w, 'grob')), ev, z.n || 2, true); w.faellig = true; w.uhr = 1; }
   for (const k of [...w.koerper]) {
+    if (k.warte > 0) { k.warte -= dt; continue; }
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
     if (!k.frei && k.th > 0.05 && k.n > 200) ev.push({ t: 'broeckelt', stuecke: Array.from({ length: 2 }, () => brocken(k, k.vox[Math.floor(chance(w) * k.n)])) });
     for (let i = 0; i < n; i++) {
@@ -291,7 +327,7 @@ export function takt(w, dt) {
 function zerschelle(w, k, ev) {
   if (!w.koerper.includes(k)) return; w.koerper.splice(w.koerper.indexOf(k), 1); const stuecke = []; let schutt = 0;
   for (const f of k.fass) { const [x, y, z] = lage(k, ...f); w.zuender.push({ t: 0.05 + chance(w) * 0.2, x, y, z, R: 5 }); }
-  for (const h of w.herzen) if (h.k === k.id) { const [x, y, z] = lage(k, h.x, h.y, h.z); h.hp = 0; h.entdeckt = true; ev.push({ t: 'herz', h, x, y, z }); }
+  for (const h of w.herzen) if (h.k === k.id) { heimatlos(w, h, ev, ...lage(k, h.x, h.y, h.z)); }
   for (const v of k.vox) {
     const s = brocken(k, v), { x, y, z } = s; stuecke.push(s);
     if (chance(w) < 0.3) {                 // ein Teil bleibt als Schutthaufen liegen
@@ -315,12 +351,12 @@ export const richtung = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.s
 export const tempo = (kraft, art = 'kugel') => (art === 'lanze' ? 170 : art === 'kraehe' ? 38 + 14 * kraft : (52 + 46 * kraft) * GESCHOSSE[art].tempo);
 export function muendung(s, yaw, pitch, l = ROHR) { const d = richtung(yaw, pitch); return [s.x + d[0] * l, s.y + ACHSE + d[1] * l, s.z + d[2] * l]; }
 export function schuss(s, yaw, pitch, kraft, art = 'kugel') { const [x, y, z] = muendung(s, yaw, pitch), d = richtung(yaw, pitch), v = tempo(kraft, art); return { x, y, z, vx: d[0] * v, vy: d[1] * v, vz: d[2] * v, kraft, art, yaw, pitch, t: 0, fertig: false }; }
-export function salve(w, s, yaw, pitch, kraft, art) { return (art === 'lanze' && w.skills.prisma ? [0, -0.045, 0.045] : [0]).map(d => { const b = schuss(s, yaw + d, pitch, kraft, art); if (art === 'kraehe') b.luft = 5.5 + 2 * kraft + (w.skills.leicht ? 5 : 0); if (art === 'lanze') b.tief = 10 + 22 * kraft; return b; }); }
+export function salve(w, s, yaw, pitch, kraft, art) { const pr = WERT.prisma(rang(w, 'prisma')); return (art === 'lanze' && pr ? [0, -0.045, 0.045] : [0]).map(d => { const b = schuss(s, yaw + d, pitch, kraft, art); if (art === 'kraehe') b.luft = WERT.kraehe(max1(w, 'kraehe')) + 2 * kraft + WERT.leicht(rang(w, 'leicht')); if (art === 'lanze') b.tief = (10 + 22 * kraft) * WERT.lanze(max1(w, 'lanze')) * (d ? pr : 1); return b; }); }
 const gerade = b => b.art === 'lanze' || (b.art === 'kraehe' && b.t < b.luft);
 // Einschlagpunkt für das Visier: ohne Wind, außer mit Sternenauge
 export function vorschau(w, s, yaw, pitch, kraft, art) {
-  const b = schuss(s, yaw, pitch, kraft, art), flach = art === 'lanze' || art === 'kraehe', h = 0.9 / tempo(kraft, art);
-  while (b.t < 7) { const wi = !flach && w.skills.auge ? windBei(w, b.y) : { x: 0, z: 0 }, g = flach ? 0 : SCHWER; b.t += h; b.x += b.vx * h + wi.x * WIND * h * h / 2; b.y += b.vy * h - g * h * h / 2; b.z += b.vz * h + wi.z * WIND * h * h / 2; b.vx += wi.x * WIND * h; b.vz += wi.z * WIND * h; b.vy -= g * h; if (fest(w, b.x, b.y, b.z) || b.y < flaeche(w, b.x, b.z)) return [b.x, b.y, b.z, true]; if (Math.hypot(b.x, b.z) > 230 && b.t > 1) break; }
+  const b = schuss(s, yaw, pitch, kraft, art), flach = art === 'lanze' || art === 'kraehe', h = 0.9 / tempo(kraft, art), wind = WERT.auge(rang(w, 'auge'));
+  while (b.t < 7) { const wq = windBei(w, b.y), wi = flach ? { x: 0, z: 0 } : { x: wq.x * wind, z: wq.z * wind }, g = flach ? 0 : SCHWER; b.t += h; b.x += b.vx * h + wi.x * WIND * h * h / 2; b.y += b.vy * h - g * h * h / 2; b.z += b.vz * h + wi.z * WIND * h * h / 2; b.vx += wi.x * WIND * h; b.vz += wi.z * WIND * h; b.vy -= g * h; if (fest(w, b.x, b.y, b.z) || b.y < flaeche(w, b.x, b.z)) return [b.x, b.y, b.z, true]; if (Math.hypot(b.x, b.z) > 230 && b.t > 1) break; }
   return [b.x, b.y, b.z, false];
 }
 const amHerz = (w, b) => w.herzen.some(q => q.hp > 0 && !q.k && q.salve !== w.schuss && Math.hypot(q.x - b.x, q.y - b.y, q.z - b.z) < 2.4);
@@ -330,7 +366,7 @@ export function flug(w, b, dt, ev) {
     b.t += h; if (gerade(b)) { if (b.art === 'kraehe') { const d = richtung(b.yaw, b.pitch), v = tempo(b.kraft, 'kraehe'); [b.vx, b.vy, b.vz] = d.map(q => q * v); } b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h; }
     else if (b.bohrt) { b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h; }
     else { const wi = windBei(w, b.y), ax = wi.x * WIND, az = wi.z * WIND; b.x += b.vx * h + ax * h * h / 2; b.y += b.vy * h - SCHWER * h * h / 2; b.z += b.vz * h + az * h * h / 2; b.vx += ax * h; b.vz += az * h; b.vy -= SCHWER * h; }
-    const v = Math.hypot(b.vx, b.vy, b.vz), u = [b.vx / v, b.vy / v, b.vz / v], [x, y, z] = [b.x, b.y, b.z], grob = w.skills.grob ? 1.12 : 1, R = (1.7 + 1.05 * b.kraft) * grob, treffer = R => { w.einschlag = [x, y, z]; ev.push({ t: 'treffer', x, y, z, R, kraft: b.kraft, art: b.art }); };
+    const v = Math.hypot(b.vx, b.vy, b.vz), u = [b.vx / v, b.vy / v, b.vz / v], [x, y, z] = [b.x, b.y, b.z], grob = WERT.grob(rang(w, 'grob')), R = (1.7 + 1.05 * b.kraft) * grob, treffer = R => { w.einschlag = [x, y, z]; ev.push({ t: 'treffer', x, y, z, R, kraft: b.kraft, art: b.art }); };
     if (b.bohrt) {                         // Bohrer im Gestein
       b.bohrt -= v * h; b.weg = (b.weg || 0) + v * h; if (b.weg > 1) { b.weg = 0; spreng(w, x, y, z, 1.35, ev, 1, true, true); } if (b.bohrt <= 0) { b.fertig = true; const r = (3 + 1.2 * b.kraft) * grob; treffer(r); spreng(w, x, y, z, r, ev, 1, true); statik(w, ev); } continue;
     }
@@ -338,12 +374,12 @@ export function flug(w, b, dt, ev) {
       const q = drin(Math.floor(x), Math.floor(y), Math.floor(z)) ? w.sonder[w.s[idx(Math.floor(x), Math.floor(y), Math.floor(z))]] : null, durch = b.art === 'bombe' || b.art === 'lanze' || b.art === 'bohrer';
       if (q?.art === 'platte' && !durch) { b.x -= u[0] * 0.8; b.y -= u[1] * 0.8; b.z -= u[2] * 0.8; ev.push({ t: 'abprall', x, y, z }); schlage(w, q, 1, ev, x, y, z); if (b.art !== 'kugel' && b.art !== 'kette') { b.fertig = true; continue; } const nx = Math.abs(x - q.x), nz = Math.abs(z - q.z), ny = Math.abs(y - q.y); if (ny > nx && ny > nz) b.vy *= -1; else if (nx > nz) b.vx *= -1; else b.vz *= -1; b.vx *= 0.35; b.vy = b.vy * 0.35 + 5; b.vz *= 0.35; b.art = 'kugel'; b.kraft *= 0.3; if ((b.prall = (b.prall || 0) + 1) > 3) { b.fertig = true; statik(w, ev); } continue; }
       if (b.art === 'lanze') { if (!b.drin) { b.drin = true; treffer(1.6); } b.tief -= v * h; b.weg = (b.weg || 0) + v * h; if (b.weg > 1.1) { b.weg = 0; spreng(w, x, y, z, 1.7 * grob, ev, 1, true, true); } if (b.tief <= 0) { b.fertig = true; statik(w, ev); } continue; }
-      if (b.art === 'bohrer') { b.bohrt = 4 + 5 * b.kraft + (w.skills.werk ? 7 : 0); b.vx = u[0] * 16; b.vy = u[1] * 16; b.vz = u[2] * 16; ev.push({ t: 'bohrt', x, y, z }); continue; }
+      if (b.art === 'bohrer') { b.bohrt = (4 + 5 * b.kraft) * WERT.bohrer(max1(w, 'bohrer')) + WERT.werk(rang(w, 'werk')); b.vx = u[0] * 16; b.vy = u[1] * 16; b.vz = u[2] * 16; ev.push({ t: 'bohrt', x, y, z }); continue; }
       b.fertig = true;
-      if (b.art === 'kette') { const l = Math.hypot(u[0], u[2]) || 1, g = w.skills.lang ? 1.3 : 1; treffer(R); saege(w, x, y, z, u[0] / l, u[2] / l, (2.6 + 1.4 * b.kraft) * g, (0.7 + 0.7 * b.kraft) * g, ev); }
+      if (b.art === 'kette') { const l = Math.hypot(u[0], u[2]) || 1, g = WERT.kette(max1(w, 'kette')) * WERT.lang(rang(w, 'lang')); treffer(R); saege(w, x, y, z, u[0] / l, u[2] / l, (2.6 + 1.4 * b.kraft) * g, (0.7 + 0.7 * b.kraft) * g, ev); }
       else if (b.art === 'ranke') { treffer(1.4); spreng(w, x, y, z, 1.5, ev); const id = naechstes(w, x, y, z), l = Math.hypot(u[0], u[2]) || 1; if (id) { ranke(w, w.teile[id], x, Math.max(y, w.teile[id].y0 + 4), z, -u[0] / l, -u[2] / l); ev.push({ t: 'wurzelt', name: w.teile[id].name, x, y, z }); } }
-      else if (b.art === 'bombe') { const r = R * 1.6; treffer(r); spreng(w, x + u[0], y + u[1], z + u[2], r, ev, 1, true); spreng(w, x + u[0] * r, y + u[1] * r, z + u[2] * r, r * 0.8, ev, 1, true); if (w.skills.brand) w.zuender.push({ t: 0.45, x: x + u[0] * 3, y: y + u[1] * 3, z: z + u[2] * 3, R: 4.2, n: 1 }); }
-      else { const r = R * (b.art === 'kraehe' ? 1.15 : w.skills.schwer ? 1.18 : 1), l = 2.2 + 2.2 * b.kraft, hart = w.skills.schwer && b.art === 'kugel'; treffer(r); if (hart) feld(w, x, y, z, 3, 3, 3, i => { const q = w.sonder[w.s[i]]; if (q?.art === 'quader') q.hp = 1; }); spreng(w, x + u[0], y + u[1], z + u[2], r, ev); spreng(w, x + u[0] * l, y + u[1] * l, z + u[2] * l, r * 0.7, ev); }
+      else if (b.art === 'bombe') { const r = R * WERT.bombe(max1(w, 'bombe')); treffer(r); spreng(w, x + u[0], y + u[1], z + u[2], r, ev, 1, true); spreng(w, x + u[0] * r, y + u[1] * r, z + u[2] * r, r * 0.8, ev, 1, true); if (rang(w, 'brand')) w.zuender.push({ t: 0.45, x: x + u[0] * 3, y: y + u[1] * 3, z: z + u[2] * 3, R: WERT.brand(rang(w, 'brand')), n: 1 }); }
+      else { const r = R * (b.art === 'kraehe' ? 1.15 : WERT.schwer(rang(w, 'schwer'))), l = 2.2 + 2.2 * b.kraft, hart = rang(w, 'schwer') > 2 && b.art === 'kugel'; treffer(r); if (hart) feld(w, x, y, z, 3, 3, 3, i => { const q = w.sonder[w.s[i]]; if (q?.art === 'quader') q.hp = 1; }); spreng(w, x + u[0], y + u[1], z + u[2], r, ev); spreng(w, x + u[0] * l, y + u[1] * l, z + u[2] * l, r * 0.7, ev); }
       statik(w, ev);
     } else if (y < flaeche(w, x, z)) { b.fertig = true; ev.push({ t: y > boden(w, x, z) ? 'platsch' : 'boden', x, y: flaeche(w, x, z), z }); if (b.drin) statik(w, ev); } else if (b.t > 14 || Math.hypot(x, z) > 330) { b.fertig = true; if (b.drin) statik(w, ev); else ev.push({ t: 'vorbei' }); }
   }
