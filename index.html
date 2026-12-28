@@ -76,7 +76,7 @@ body:not([data-ort=titan]) :is(#karte,#baumknopf){display:none}
 #knoteninfo p{max-width:none;margin-top:3px}
 #baum .reihe{width:min(100%,440px)}#lernen{flex:1}button:disabled{color:var(--matt);cursor:default}.haupt:disabled{background:var(--nacht);border-color:var(--matt)}
 @media (max-width:380px){#werte{font-size:19px}}
-@media (max-height:500px){[data-ort=titan] #meldung{inset:80px 8px auto 170px;font-size:21px}
+@media (max-height:500px){#pegel{height:92px;background:repeating-linear-gradient(var(--nacht) 0 20px,var(--matt) 20px 22px)}[data-ort=titan] #meldung{inset:80px 8px auto 170px;font-size:21px}
 #baum{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr auto;justify-items:stretch;gap:6px 18px;padding:10px 14px}
 #netz{grid-area:1/1/4/2;width:max(330px,calc(100dvh - 20px))}#baum header{width:auto}#baum .reihe{width:auto}#knoteninfo{width:auto}}
 @media (max-height:700px){#baum h2{font-size:32px}#knoteninfo{min-height:0}}
