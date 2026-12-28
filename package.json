@@ -1,1 +1,6 @@
-{ "name": "burgenspiel-schussprobe", "private": true, "type": "module" }
+{
+  "name": "burgenspiel",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node test.mjs && cd schussprobe && node test.mjs", "start": "npx --yes http-server -c-1 ." }
+}

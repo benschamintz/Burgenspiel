@@ -2,130 +2,50 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Schussprobe</title>
-<meta name="claude:search" content="Ein spielbarer Pixel-Art-Prototyp im Stil alter Dark-Fantasy-Buchcover: Man zielt aus der Sicht hinter einer Kanone auf eine gotische Burg auf einer Felskrone, hält den Wind vor und schießt sie Block für Block auseinander. In der Titanenburg warten rund 100 Räume, drei Bollwerke mit eigenem Herz und ein Skillbaum mit 30 Knoten und sechs Geschossen. Vier Stimmungen: Blutabend, Türkisnacht, Sternennebel, Gewitter. Belagerungsspiel, Artilleriespiel.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Bergsporn</title>
+<meta name="description" content="Belagerungsspiel in grober 3D-Pixelgrafik: Stellung im Gebirge wählen, Pulver laden, eine große Burg aus Blöcken zum Einsturz bringen.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=VT323&display=swap">
 <style>
-:root{color-scheme:dark;--nacht:#040406;--knochen:#e6dcc0;--matt:#9a927e;--ton:#ef7038}
-*{box-sizing:border-box;min-width:0}
+:root{color-scheme:dark;--nacht:#040406;--knochen:#e6dcc0;--matt:#9a927e;--ton:#ef7038;--rand:0 2px 0 var(--nacht),2px 0 0 var(--nacht),-2px 0 0 var(--nacht),0 -2px 0 var(--nacht),2px 2px 0 var(--nacht),-2px 2px 0 var(--nacht)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--nacht);color:var(--knochen);font:21px/1.2 "VT323",ui-monospace,monospace}
-#spiel{position:relative;height:100dvh;margin:auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-canvas{display:block;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair;touch-action:none;outline:0}
-button{font:inherit;color:var(--knochen);background:var(--nacht);border:2px solid var(--matt);min-height:44px;padding:0 14px;cursor:pointer}
-button:hover{border-color:var(--knochen)}
-button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ton);outline-offset:2px}
-button[aria-pressed=true]{background:var(--matt);color:var(--nacht)}
-#oben{position:absolute;inset:0 0 auto;padding:8px 12px 9px;pointer-events:none;background:var(--nacht);border-bottom:2px solid var(--ton)}
-#balken{position:relative;height:22px;background:#241f1c;text-align:center;line-height:22px}
-#burg{position:absolute;inset:0 auto 0 0;background:var(--ton);transition:width .25s steps(6)}
-#burgzahl{position:relative;color:#fff;text-shadow:1px 1px 0 var(--nacht),-1px 0 0 var(--nacht),0 -1px 0 var(--nacht),2px 2px 0 var(--nacht)}
-#werte{display:flex;justify-content:space-between;gap:6px;margin-top:5px;white-space:nowrap}
-#werte span{color:var(--matt)}#werte b{font-weight:400;color:var(--knochen)}
-#meldung{position:absolute;inset:80px 12px auto;text-align:center;font-size:25px;pointer-events:none;opacity:0;transition:opacity .2s;text-shadow:0 2px 0 var(--nacht),2px 0 0 var(--nacht),-2px 0 0 var(--nacht),0 -2px 0 var(--nacht),2px 2px 0 var(--nacht),-2px 2px 0 var(--nacht)}
-#meldung.da{opacity:1}
-#unten{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:flex-end;padding:12px;pointer-events:none}
-#unten>*{pointer-events:auto}#links{display:flex;flex-wrap:wrap-reverse;gap:6px;width:146px}#links button{padding:0 10px}#baumknopf{width:138px}
-#feuer{position:relative;width:92px;height:92px;padding:0;font-size:29px;border:3px solid var(--ton);overflow:hidden}
-#feuer::before{content:"";position:absolute;inset:auto 0 0;height:var(--glut,0%);background:var(--ton);opacity:.5}
-#feuertext{position:relative}
-#feuer.heiss{background:var(--ton);color:var(--nacht)}#feuer.heiss::before{opacity:0}
-#feuer:active{transform:translateY(3px)}#feuer:disabled{border-color:var(--matt);cursor:default}
-.tafel{position:fixed;inset:0;z-index:1;display:grid;align-content:safe center;justify-items:center;gap:14px;padding:20px;text-align:center;background:rgb(4 4 6/.76);overflow:auto}
-.tafel[hidden]{display:none}
-h1,h2{font:400 clamp(50px,15vw,72px)/.95 "Jacquard 24","UnifrakturCook",serif;margin:0;color:var(--ton)}
-.tafel p{margin:0;max-width:21em}
-.reihe{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-.haupt{background:var(--ton);color:var(--nacht);border-color:var(--ton);font-size:25px;padding:0 22px}
-details{width:min(100%,19em);text-align:left}summary{cursor:pointer;min-height:44px;display:grid;place-content:center;color:var(--matt)}
-label{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin-bottom:10px}label input{grid-column:1/3;width:100%;height:28px;accent-color:var(--ton)}
-#arten{position:absolute;inset:auto 0 112px;display:flex;justify-content:center;gap:4px;padding:0 8px;pointer-events:none}
-#arten[hidden]{display:none}
-#arten button{pointer-events:auto;position:relative;width:46px;height:46px;min-height:0;padding:0;display:grid;place-content:center;flex:0 1 46px}
-#arten button[aria-pressed=true]{background:#2a241d;border:3px solid var(--reich)}
-#arten i{position:absolute;right:3px;bottom:-1px;font-style:normal;color:var(--knochen);text-shadow:1px 1px 0 var(--nacht),-1px -1px 0 var(--nacht)}
-#arten canvas,.knoten canvas,.thron canvas{display:block;width:24px;height:24px;image-rendering:pixelated;cursor:inherit}
-#baumknopf{position:relative}#baumknopf.neu{border-color:var(--ton);color:var(--ton)}#frei:not(:empty)::before{content:" "}
-#schuss{display:flex;gap:6px;align-items:flex-end}
-#pegel{display:none;position:relative;width:20px;height:168px;border:2px solid var(--matt);background:repeating-linear-gradient(var(--nacht) 0 39px,var(--matt) 39px 41px)}
-[data-physik] #pegel{display:block}#pegel i{position:absolute;inset:auto 0 0;height:var(--ladung,0%);background:var(--ton);box-shadow:0 -3px 0 var(--knochen)}
-#letzte{position:absolute;left:-9px;width:9px;height:3px;background:var(--knochen);translate:0 50%}#letzte[hidden]{display:none}
-[data-physik] #werte span:nth-child(2){display:none}#feuer{touch-action:none;-webkit-touch-callout:none}
-#feuer.abwehr{border-color:#dff4ff;color:#dff4ff}
-#karte{position:absolute;top:80px;left:12px;width:148px;height:auto;border:2px solid var(--matt);image-rendering:pixelated;cursor:pointer;touch-action:none}
-body:not([data-ort=titan]) :is(#karte,#baumknopf){display:none}
-[data-ort=titan] #meldung{top:178px}
-.level{display:grid;gap:12px;width:min(100%,21em)}
-.level button{display:grid;gap:2px;padding:10px 14px;text-align:left}.level b{font-weight:400;font-size:27px}
-.level .haupt{font-size:inherit}
-#baum{align-content:start;gap:8px;padding:12px;background:var(--nacht);z-index:2}
-#baum header{display:flex;justify-content:space-between;align-items:center;width:min(100%,440px)}
-#baum h2{font-size:44px}#punkte{color:var(--ton)}
-#netz{position:relative;width:min(100%,440px,58dvh);aspect-ratio:1}
-#netz svg{position:absolute;inset:0;width:100%;height:100%}#netz line{stroke-width:.7}
-.knoten{position:absolute;width:38px;height:38px;min-height:0;padding:0;translate:-50% -50%;display:grid;place-content:center;border:2px solid #4a443a;background:#0c0b0c}
-.haupt1{width:44px;height:44px}
-.knoten::after{content:"";position:absolute;inset:-5px}
-.knoten[data-stand=frei]{border-color:var(--reich)}
-.knoten[data-stand=da]{background:var(--reich);border-color:var(--reich)}
-.knoten.wahl{outline:3px solid var(--knochen);outline-offset:2px}
-.thron{position:absolute;left:50%;top:50%;translate:-50% -50%;padding:7px;background:var(--nacht);border:2px solid var(--knochen)}.thron canvas{width:32px;height:32px}
-#knoteninfo{width:min(100%,440px);min-height:128px;text-align:left;border-top:2px solid var(--matt);padding-top:8px}
-#knoteninfo h3{font-weight:400;font-size:27px;margin:0;display:inline}#knoteninfo small{font-size:inherit;color:var(--matt);margin-left:.6em}
-#knoteninfo p{max-width:none;margin-top:3px}
-#baum .reihe{width:min(100%,440px)}#lernen{flex:1}button:disabled{color:var(--matt);cursor:default}.haupt:disabled{background:var(--nacht);border-color:var(--matt)}
-@media (max-width:380px){#werte{font-size:19px}}
-@media (max-height:500px){#pegel{height:92px;background:repeating-linear-gradient(var(--nacht) 0 20px,var(--matt) 20px 22px)}[data-ort=titan] #meldung{inset:80px 8px auto 170px;font-size:21px}
-#baum{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr auto;justify-items:stretch;gap:6px 18px;padding:10px 14px}
-#netz{grid-area:1/1/4/2;width:max(330px,calc(100dvh - 20px))}#baum header{width:auto}#baum .reihe{width:auto}#knoteninfo{width:auto}}
-@media (max-height:700px){#baum h2{font-size:32px}#knoteninfo{min-height:0}}
+#spiel{position:relative;height:100dvh;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:absolute;inset:0 auto auto 0;image-rendering:pixelated}#bild{cursor:crosshair;touch-action:none;outline:0}[data-modus=karte] #bild{cursor:pointer}#spur{pointer-events:none}
+button{font:inherit;color:var(--knochen);background:var(--nacht);border:2px solid var(--matt);min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--knochen)}button:focus-visible{outline:3px solid var(--ton);outline-offset:2px}button:disabled{color:var(--matt);cursor:default;border-color:var(--matt)}
+button[aria-pressed=true]{background:var(--matt);color:var(--nacht)}.haupt{background:var(--ton);color:var(--nacht);border-color:var(--ton);font-size:25px;padding:0 22px}.haupt:disabled{background:var(--matt);color:var(--nacht)}
+#oben{position:absolute;inset:0 0 auto;display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;padding:max(8px,env(safe-area-inset-top)) 12px 8px;pointer-events:none;background:var(--nacht);border-bottom:2px solid var(--ton)}
+#balken{position:relative;flex:1 1 260px;height:22px;background:#241f1c;text-align:center;line-height:22px}#burg{position:absolute;inset:0 auto 0 0;background:var(--ton);transition:width .4s steps(8)}#burgzahl{position:relative;color:#fff;text-shadow:var(--rand)}
+#werte{display:flex;flex:0 1 auto;gap:22px;white-space:nowrap}#werte span{color:var(--matt)}#werte b{font-weight:400;color:var(--knochen)}
+@media (max-width:560px){#werte{flex:1 1 100%;justify-content:space-between}}
+#meldung{position:absolute;inset:84px 12px auto;text-align:center;text-wrap:balance;font-size:26px;pointer-events:none;opacity:0;transition:opacity .2s;text-shadow:var(--rand)}#meldung.da{opacity:1}
+[data-modus=karte] #meldung{inset:auto 90px 20px 130px;font-size:22px}@media (max-width:560px){[data-modus=karte] #meldung{inset:auto 12px 74px}}
+#unten{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:12px max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));pointer-events:none}#unten button{pointer-events:auto}
+#links{display:flex;flex-wrap:wrap;gap:6px;max-width:250px}#kartenknopf{border-color:var(--ton)}#schuss{display:flex;gap:6px;align-items:flex-end}
+#feuer{position:relative;width:96px;height:96px;padding:0;font-size:29px;border:3px solid var(--ton);touch-action:none;-webkit-touch-callout:none}#feuer:active{transform:translateY(3px)}#feuer:disabled{border-color:var(--matt)}
+#pegel{position:relative;width:22px;height:176px;border:2px solid var(--matt);background:repeating-linear-gradient(var(--nacht) 0 41px,var(--matt) 41px 43px)}#pegel i{position:absolute;inset:auto 0 0;height:var(--ladung,0%);background:var(--ton);box-shadow:0 -3px 0 var(--knochen)}#letzte{position:absolute;left:-10px;width:10px;height:3px;background:var(--knochen);translate:0 50%}
+.kartenleiste{display:flex;gap:6px}.kartenleiste button{width:52px;padding:0;font-size:28px}#platz{position:absolute;inset:auto 12px 72px auto;width:min(340px,calc(100% - 24px));padding:12px 14px 14px;background:var(--nacht);border:2px solid var(--ton);display:grid;gap:8px}#platz h2{font-size:34px}#platz p{margin:0}
+body:not([data-modus=karte]) :is(#kartenunten){display:none!important}body:not([data-modus=zielen],[data-modus=flug]) #unten,body:is([data-modus=start],[data-modus=ende]) #oben{display:none}
+#kartenunten{position:absolute;inset:auto 0 0;padding:12px max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:flex;justify-content:space-between;pointer-events:none}#kartenunten button{pointer-events:auto}
+h1,h2{font:400 clamp(56px,13vw,104px)/.9 "Jacquard 24","UnifrakturCook",serif;margin:0;color:var(--ton)}
+.tafel{position:absolute;inset:0;display:grid;align-content:safe end;justify-items:start;gap:14px;padding:max(24px,6vh) max(24px,6vw);overflow:auto;background:linear-gradient(transparent 20%,rgb(4 4 6/.86) 78%)}.tafel p{margin:0;max-width:27em;text-shadow:var(--rand)}.tafel kbd{font:inherit;color:var(--ton)}
+@media (max-height:500px){#meldung{top:52px;font-size:22px}#pegel{height:104px;background:repeating-linear-gradient(var(--nacht) 0 23px,var(--matt) 23px 25px)}#feuer{width:80px;height:80px}h1{font-size:54px}.tafel{gap:8px;padding-block:16px}#platz{bottom:12px;right:136px}#platz h2{font-size:28px}}
+@media (pointer:coarse){.tasten{display:none}}
 </style>
 </head>
-<body>
+<body data-modus="start">
 <main id="spiel">
-  <canvas id="bild" tabindex="0" aria-label="Blick hinter der Kanone auf die Burg. Ziehen oder Pfeiltasten zum Zielen, Leertaste zum Schießen."></canvas>
-  <div id="oben">
-    <div id="balken"><div id="burg"></div><div id="burgzahl"></div></div>
-    <div id="werte"><span>Schuss <b id="schuesse"></b></span><span>Wind <b id="wind"></b></span><span>Helden <b id="helden"></b></span><span>Herz <b id="herz"></b></span></div>
-  </div>
-  <canvas id="karte" aria-label="Karte der Burg. Antippen schwenkt die Kanone dorthin."></canvas>
+  <canvas id="bild" tabindex="0" aria-label="Schlachtfeld: ziehen zum Zielen, auf der Karte tippen zum Auswählen"></canvas><canvas id="spur" aria-hidden="true"></canvas>
+  <header id="oben"><div id="balken"><div id="burg"></div><span id="burgzahl"></span></div><div id="werte"><span>Pulver <b id="pulver"></b></span><span>Herzen <b id="herzen"></b></span><span>Nächte <b id="naechte"></b></span></div></header>
   <div id="meldung" role="status"></div>
-  <div id="arten" role="group" aria-label="Geschoss wählen" hidden></div>
-  <div id="unten">
-    <div id="links">
-      <button id="ton" aria-pressed="true">Ton</button>
-      <button id="statik" aria-pressed="false">Statik</button>
-      <button id="baumknopf">Baum<span id="frei"></span></button>
-    </div>
-    <div id="schuss"><div id="pegel" aria-hidden="true"><i></i><b id="letzte" hidden></b></div><button id="feuer"><span id="feuertext">Feuer</span></button></div>
-  </div>
-  <section class="tafel" id="start">
-    <h1>Schussprobe</h1>
-    <p>Ziehen zum Zielen. Das Kreuz zeigt nur, wohin das Rohr weist: Fall und Wind schätzt du selbst. Die Einschlagstelle bleibt markiert.</p>
-    <div class="level">
-      <button class="haupt" id="los2"><b>Titanenburg</b><span>Rund 90 Räume, Säle, Brücken und feindliche Geschütze. Drei Herzen, Skillbaum mit sechs neuen Geschossen</span></button>
-      <button id="los"><b>Grenzmark</b><span>Neue Physik: Pulver laden, Wind je Höhe, kippende Türme. Kleinere Burg, nur die Eisenkugel</span></button>
-    </div>
-  </section>
-  <section class="tafel" id="baum" hidden>
-    <header><h2>Skillbaum</h2><span id="punkte" role="status"></span></header>
-    <div id="netz"></div>
-    <div id="knoteninfo"><h3></h3><small></small><p></p></div>
-    <div class="reihe"><button class="haupt" id="lernen">Lernen</button><button id="zu">Zur Kanone</button><button id="umlernen">Umlernen</button></div>
-  </section>
-  <section class="tafel" id="ende" hidden>
-    <h2 id="titel"></h2>
-    <p id="bilanz"></p>
-    <div class="reihe"><button class="haupt" id="neu">Neue Burg</button><button id="nochmal">Gleiche Burg</button><button id="zurueck">Andere Burg wählen</button></div>
-    <details><summary>Werte verstellen</summary>
-      <label for="w-speed">Kugeltempo <output id="o-speed"></output><input id="w-speed" type="range" min="34" max="80" step="1"></label>
-      <label for="w-gravity">Fallkraft <output id="o-gravity"></output><input id="w-gravity" type="range" min="6" max="24" step="0.5"></label>
-      <label for="w-wind">Windstärke <output id="o-wind"></output><input id="w-wind" type="range" min="0" max="14" step="0.5"></label>
-      <label for="w-blast">Sprengradius <output id="o-blast"></output><input id="w-blast" type="range" min="1.6" max="4" step="0.1"></label>
-    </details>
-  </section>
+  <footer id="unten"><div id="links"><button id="kartenknopf">Karte</button><button id="ton" aria-pressed="true">Ton</button><button id="licht">Licht</button></div><div id="schuss"><div id="pegel" aria-hidden="true"><i></i><b id="letzte" hidden></b></div><button id="feuer"><span id="feuertext">Feuer</span></button></div></footer>
+  <section id="platz" hidden><h2 id="platzname"></h2><p id="platztext"></p><button id="hin" class="haupt">Hier aufstellen</button></section>
+  <footer id="kartenunten"><button id="zurueck">Zurück</button><div class="kartenleiste"><button id="links2" aria-label="Karte nach links drehen">‹</button><button id="rechts2" aria-label="Karte nach rechts drehen">›</button></div></footer>
+  <section id="start" class="tafel"><h1>Bergsporn</h1><p>Drei Herzen halten die Burg, in drei Türmen, auf drei Seiten. Such dir auf der Karte einen Platz und schieß sie heraus, oder lass die Türme stürzen.</p><p>Ziehen zielt. Feuer gedrückt halten lädt Pulver, loslassen schießt. Den Wind zeigen die Fahnen.<span class="tasten"> Tastatur: Pfeile zielen, <kbd>Umschalt</kbd> langsam, <kbd>Leertaste</kbd> lädt, <kbd>K</kbd> öffnet die Karte.</span></p><button id="los" class="haupt" disabled>Belagern</button></section>
+  <section id="ende" class="tafel" hidden><h1 id="titel"></h1><p id="bilanz"></p><button id="neu" class="haupt">Neue Belagerung</button></section>
 </main>
-<script type="module" src="./game.js"></script>
+<script type="module" src="spiel.js"></script>
 </body>
 </html>

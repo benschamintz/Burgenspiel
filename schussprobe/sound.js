@@ -1,0 +1,57 @@
+// Klänge ohne Dateien, direkt mit WebAudio erzeugt. Ein Kompressor hält die Schläge dicht und laut.
+let ac = null, out = null, noise = null;
+export let on = true;
+const VOL = 0.9;
+export function wake() {
+  if (ac) { ac.resume?.(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 7; comp.attack.value = 0.002; comp.release.value = 0.16;
+    out = ac.createGain(); out.gain.value = on ? VOL : 0; out.connect(comp).connect(ac.destination);
+    noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate);
+    const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // Dunkle Fläche wie aus einem alten Synthesizer, mit fernem Wind
+    const pad = ac.createBiquadFilter(); pad.type = 'lowpass'; pad.frequency.value = 380; pad.Q.value = 3;
+    const pg = ac.createGain(); pg.gain.value = 0.04; pad.connect(pg).connect(out);
+    for (const f of [55, 55.4, 82.4, 110.3, 130.8, 164.8, 196.4]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(pad); o.start(); }
+    const w = ac.createBufferSource(), wf = ac.createBiquadFilter(), wg = ac.createGain(); w.buffer = noise; w.loop = true; wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = 4; wg.gain.value = 0.035; w.connect(wf).connect(wg).connect(out); w.start();
+    const l = ac.createOscillator(), a = ac.createGain(), b = ac.createGain(); l.frequency.value = 0.07; a.gain.value = 240; b.gain.value = 180; l.connect(a).connect(pad.frequency); l.connect(b).connect(wf.frequency); l.start();
+  } catch { ac = null; }
+}
+export function toggle() { on = !on; if (out) out.gain.value = on ? VOL : 0; return on; }
+function hiss(from, to, len, vol, delay = 0, type = 'lowpass') {
+  const t = ac.currentTime + delay, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noise; f.type = type; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + len);
+}
+function tone(a, b, len, vol, type = 'sine', delay = 0) {
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  o.connect(g).connect(out); o.start(t); o.stop(t + len);
+}
+const S = {
+  schuss() { hiss(9000, 2500, 0.05, 1); hiss(3200, 70, 0.75, 1.1); tone(170, 28, 0.6, 1.3); tone(75, 24, 0.9, 0.8); },
+  treffer() { hiss(6000, 1500, 0.04, 0.9); hiss(1700, 90, 0.5, 1); tone(140, 30, 0.35, 1.1); for (let i = 0; i < 4; i++) hiss(2600, 500, 0.06, 0.3, 0.12 + i * 0.07); },
+  glut() { S.treffer(); S.explosion(); },
+  eisen() { for (const f of [523, 811, 1307, 2011]) tone(f, f * 0.98, 0.9, 0.16, 'triangle'); hiss(5000, 900, 0.08, 0.6); tone(120, 50, 0.15, 0.6); },
+  bruch() { S.eisen(); for (const f of [220, 311]) tone(f, f * 0.45, 1, 0.25, 'sawtooth', 0.04); },
+  einsturz() { hiss(1100, 50, 2.1, 1.1); tone(70, 22, 1.8, 1.1); for (let i = 0; i < 11; i++) { hiss(1600, 140, 0.18, 0.7, 0.05 + i * 0.13); tone(90 - i * 4, 34, 0.2, 0.5, 'sine', 0.05 + i * 0.13); } },
+  explosion() { hiss(8000, 1500, 0.06, 1); hiss(4200, 40, 1.7, 1.3); tone(130, 19, 1.5, 1.4); },
+  held() { tone(330, 70, 0.7, 0.3, 'square'); tone(247, 52, 0.8, 0.25, 'sawtooth', 0.05); },
+  herz() { [262, 311, 392, 523, 622].forEach((f, i) => tone(f, f * 0.99, 1.8, 0.2, 'triangle', i * 0.07)); hiss(9000, 3000, 0.5, 0.25, 0, 'highpass'); },
+  geladen() { [196, 294, 392].forEach((f, i) => tone(f, f * 1.01, 0.5, 0.2, 'sawtooth', i * 0.08)); },
+  ende() { [110, 104, 92, 82].forEach((f, i) => tone(f, f * 0.97, 1.1, 0.3, 'sawtooth', i * 0.3)); },
+  sieg() { [[110, 0], [165, 0], [220, 0.18], [262, 0.36], [330, 0.54], [440, 0.8]].forEach(([f, d]) => tone(f, f, 1.6, 0.18, 'sawtooth', d)); },
+  lanze() { tone(1400, 180, 0.7, 0.3, 'sawtooth'); tone(2100, 260, 0.5, 0.2, 'triangle'); hiss(7000, 1200, 0.3, 0.5, 0, 'highpass'); tone(90, 30, 0.4, 0.8); },
+  schirm() { [880, 1320, 1760].forEach((f, i) => tone(f, f * 0.6, 0.6, 0.14, 'triangle', i * 0.03)); hiss(6000, 1200, 0.2, 0.4, 0, 'highpass'); },
+  feind() { hiss(1400, 60, 0.7, 0.7); tone(110, 30, 0.5, 0.7); tone(900, 240, 1.5, 0.09, 'triangle', 0.1); },
+  parade() { S.eisen(); hiss(7000, 300, 0.4, 0.9); tone(160, 40, 0.3, 0.9); },
+  knarren() { for (let i = 0; i < 7; i++) { tone(120 - i * 9, 70 - i * 5, 0.22, 0.28, 'sawtooth', i * 0.16); hiss(900, 200, 0.1, 0.4, i * 0.16 + 0.05); } tone(48, 26, 2, 0.8); },
+  knacks() { hiss(3000, 500, 0.05, 0.35); tone(210, 80, 0.06, 0.2, 'square'); },
+  laden() { hiss(5000, 2500, 0.5, 0.14, 0, 'highpass'); },
+  donner() { hiss(700, 40, 2.6, 0.5, 0.15); },
+  boden() { hiss(900, 100, 0.3, 0.7); tone(90, 36, 0.2, 0.6); },
+};
+export const play = n => { if (ac && on) S[n]?.(); };

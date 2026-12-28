@@ -1,54 +1,41 @@
-# Burgenspiel (Schussprobe und Titanenburg)
+# Burgenspiel
 
-Eigenes Projekt, unabhängig von Jursimania. Man zielt aus der Sicht hinter einer Kanone auf gotische Burgen und schießt
-sie Block für Block auseinander. Reines Canvas 2D mit ES-Modulen, ohne Build und ohne Bilddateien.
+Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln. Privates Projekt.
 
-- Starten: `npx vite` in diesem Ordner
-- Schalter: `?burg=7` feste Burg, `?stimmung=0…3` (Blutabend, Türkisnacht, Sternennebel, Gewitter), `?test` legt `window.probe` an
-- Prüfen: `node test.mjs` (Regeln, Flugbahn, Wirkung der Skills, Bots mit unterschiedlicher Treffsicherheit)
+- **`/` – Bergsporn:** 3D-Prototyp. Eine Burg aus rund 84 000 Blöcken auf einem Bergsporn, ringsum begehbares Gebirge.
+- **`/schussprobe` – Schussprobe:** der frühere 2D-Prototyp mit Skillbaum, Geschossarten und Titanenburg (eigene README).
 
-| Datei | Inhalt |
-|---|---|
-| `sim.js` | Regeln ohne Grafik: Schauplätze (`ORTE`), Burgpläne, Flugbahn, Statik, Geschosse |
-| `skills.js` | 30 Knoten in sechs Reichen, Voraussetzungen, Werte der Geschosse (`ARTEN`) |
-| `baum.js` | Ansicht des Skillbaums |
-| `art.js`, `stil.js` | Pixelgrafik per Code, Farbrampen, Filmkorn, 8×8-Zeichen |
-| `game.js`, `sound.js` | Ablauf, Eingabe, Effekte, Klänge per WebAudio |
+## Starten und testen
+
+`npm start` (beliebiger Webserver genügt, kein Build) und `npm test`. Schalter in der Adresse: `?burg=7` festes Gelände,
+`?stimmung=0…3`, `?test` legt `window.probe` für automatische Tests an.
 
 ## Regeln
-- Sieg: alle Burgherzen zerstört oder alle Helden ausgeschaltet.
-- **Räume** haben vier Wände: Vorder- und Rückwand sowie links und rechts eine Seitenwand, die sich Nachbarn teilen
-  (`g.seiten`). Alle vier tragen. Ein Raum fällt erst, wenn etwa die Hälfte der Mauerspalten durchbrochen ist, das sind
-  4 bis 6 Treffer mit der Eisenkugel. Kein einzelner Schuss reißt einen heilen Raum um (Test vorhanden).
-- **Module** (`PLAN` in `sim.js`): Turm, Mauer, Tor, Saal (2 × 2), Kapelle mit Rosette (3 × 2), Brücke zwischen zwei Türmen.
-  Verteidigung: Geschütz (feuert alle fünf Schüsse zurück), Runenschild (fängt zwei Treffer ab, lädt nach), Werkstatt
-  (flickt jeden zweiten Zug sechs Blöcke in der Nähe). Zerstörte Anlagen bringen einen Skillpunkt.
-- **Gegenfeuer:** „Abwehr“ drücken oder tippen, wenn der Ring passt. Sonst verbrennt eine Ladung Pulver.
-- **Herzen** sind geschützt, bis die Vorderwand offen ist. Aus einem angeschlagenen, noch stehenden Raum fliehen sie nach
-  nebenan (höchstens zweimal). Stürzt der Raum ein, ist das Herz verloren. Mit dem Herzen fällt sein Turm.
-- **Zielen:** Das Kreuz zeigt nur die Rohrrichtung mit Strichleiter, Fall und Wind schätzt man selbst. Zielhilfe gibt es
-  nur mit dem Skill „Sternenbahn“. Flugbahn: Wurfparabel ab Mündung, Wind beschleunigt gleichmäßig.
-- **Drohne:** lenkbar, gleitet durch Runenschilde und zündet durch eine Bresche mitten im Raum gegen alle Wände.
-- **Grenzmark:** 28 Räume, 18 Schüsse, je Sieg zwei weniger und eine Bewehrung mehr. Einstürze und Volltreffer sind gratis.
-  Hier wird die Physik erprobt (`physik: true` in `ORTE`), die Titanenburg nutzt sie noch nicht:
-  - **Pulver:** Feuer gedrückt halten, der Pegel steigt und fällt, Loslassen schießt. Die Ladung bestimmt Tempo (halb bis voll)
-    und Sprengradius. Wegziehen oder Escape bricht ab. Ein Strich am Pegel zeigt die letzte Ladung.
-  - **Höhenwind:** vier Luftschichten (`g.winde`), dazwischen fließend. Abzulesen an Bannern und treibender Asche, keine Zahl.
-  - **Kippende Türme:** Fehlen die Mauern auf einer Seite, kippt alles darüber dorthin (`neigung`, `sturz`, `tick`). Der Turm
-    dreht sich um seine Fußkante, stützt ein Nachbar, erst über dessen Dach. Was er trifft, bekommt Wucht nach Tempo und
-    Masse ab, auch Kettenreaktionen. Gleichmäßig geschwächte Räume sacken in sich zusammen. Schiefe Last trägt schlechter.
-    Vorher rieselt Staub, die Statik-Ansicht zeigt die Fallrichtung mit einem Pfeil.
-- **Titanenburg:** rund 90 Räume, 34 Schüsse, drei Herzen mit je vier Leben, je Schuss höchstens eine Wunde. Gratis sind
-  Treffer auf Herzen, Helden, Pulver und Anlagen. Skillpunkte: 3 zum Start, 1 je Held und Anlage, 2 je Herz, 1 je 10 Einstürze.
-  Skills und Stufe bleiben im Browser gespeichert (`localStorage`).
 
-## Technik
-- Geöffnete Räume zeichnet `innenraum()` in `art.js` je Bild neu, mit derselben Perspektive wie die Flugbahn.
-- Jede Burgebene ist ein fertiges Bild; nach einem Treffer werden nur veränderte Spalten neu gezeichnet.
-- Einstürzende Räume zählen sofort als zerstört, bleiben aber sichtbar, bis sie an der Reihe sind (`r.weg`).
-- Trümmer sind reine Optik mit fester Obergrenze (`MAX_BITS`).
+- **Ziel:** Drei Herzen in drei Türmen (Südturm, Kapellenturm, Bergfried). Drei Treffer löschen eins, danach fällt sein Turm.
+  Fällt der Turm vorher, zählt das genauso. 28 Schuss Pulver.
+- **Karte:** freie Platzwahl auf allem, was eben genug und zu Fuß erreichbar ist (gepunktet, orange = eine Nacht). Acht benannte
+  Aussichtspunkte. Vorab sieht man freie Sichtlinien, Entfernung, Höhe und Marschdauer.
+- **Marsch:** je weiter, desto mehr Steine mauert die Besatzung nach. Eingestürztes bleibt liegen.
+- **Schuss:** Feuer halten lädt Pulver (Pegel steigt und fällt), loslassen schießt. Kein Zielpunkt, nur die Rohrrichtung und der
+  letzte Einschlag. Wind in fünf Luftschichten mit Richtung und Stärke, abzulesen an Fahnen und Rauch.
+- **Statik:** Jedes Bauteil wird Schicht für Schicht geprüft: Restmauer und Lage des Schwerpunkts. Zu schwach heißt Bruch,
+  schief heißt Kippen in genau diese Richtung. Fallende Türme zerschlagen, was sie treffen. Was den Halt zum Fels verliert, fällt.
 
-## Stil
-Old-School Dark Fantasy nach Referenzen des Nutzers (Buchcover der 70er/80er): schlanke gotische Türme auf einer
-Felskrone über Nebel, hartes Seitenlicht von links, viel Schwarz, Filmkorn, je Stimmung nur zwei bis drei Farbtöne
-und Türme in Akzentfarbe. Nur die Machart übernehmen, keine Bilder nachbauen. Neue Farben nur in `stil.js`.
+## Dateien
+
+| Datei | Inhalt |
+| --- | --- |
+| `welt.js` | Gelände, Wege, Burg, Statik, fallende Körper, Wind, Flugbahn. Ohne Grafik, läuft in Node. |
+| `bild.js` | Three.js-Darstellung. Zwischenbild aus Helligkeit + Farbrampe, zum Schluss auf die Palette gerastert. |
+| `spiel.js` | Ablauf, Kamera, Karte, Eingabe. |
+| `stil.js`, `sound.js` | Farbstimmungen, Filmkorn, Klänge (alles im Code erzeugt). |
+| `lib/three.js` | Three.js r188, zusammengepackt (MIT, siehe `lib/three-LICENSE.txt`). |
+| `test.mjs` | Regeln über mehrere Gelände, danach Bots mit verschiedener Zielgenauigkeit. |
+
+Zu langsame Geräte bekommen automatisch gröbere Pixel.
+
+## Als Nächstes
+
+Gegenfeuer der Burg, Truppen (Bresche stürmen, Stellung halten, Mauer untergraben), Skillbaum aus der Schussprobe,
+weitere Leveltypen: umkämpftes Tal, Felsenburg.
