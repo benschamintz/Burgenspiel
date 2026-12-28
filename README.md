@@ -16,18 +16,26 @@ sie Block für Block auseinander. Reines Canvas 2D mit ES-Modulen, ohne Build un
 | `game.js`, `sound.js` | Ablauf, Eingabe, Effekte, Klänge per WebAudio |
 
 ## Regeln
-- Sieg: alle Burgherzen zerstört oder alle Helden ausgeschaltet. Der Gegner schießt noch nicht zurück.
-- Flugbahn: echte Wurfparabel ab Rohrmündung in Rohrrichtung, Wind als gleichmäßige Beschleunigung. Kanone und Kugel
-  nutzen dieselbe Projektion. Das Fadenkreuz rechnet den Fall ein, den Wind erst mit dem Skill „Sternenbahn“.
-- Zerstörte Blöcke laden eine Glutkugel. Bewehrungen halten einen Raum, bis Schloss oder Eisen bricht.
-  Panzerplatten fallen, wenn beide Bolzen ab sind.
-- **Grenzmark:** 10 Räume, 18 Schüsse, je Sieg zwei weniger und eine Bewehrung mehr. Einstürze und Volltreffer sind gratis.
-- **Titanenburg:** rund 100 Räume, 30 Schüsse, drei Bollwerke mit je einem Herz (vier Leben, je Schuss höchstens eine Wunde).
-  Stürzt der Raum eines Herzens ein, flieht es angeschlagen in einen anderen Raum. Zerspringt es, fällt das ganze Bollwerk.
-  Gratis sind nur Treffer auf Herzen, Helden und Pulver. Skillpunkte: 3 zum Start, 1 je Held, 2 je Herz, 1 je 10 Einstürze.
+- Sieg: alle Burgherzen zerstört oder alle Helden ausgeschaltet.
+- **Räume** haben vier Wände: Vorder- und Rückwand sowie links und rechts eine Seitenwand, die sich Nachbarn teilen
+  (`g.seiten`). Alle vier tragen. Ein Raum fällt erst, wenn etwa die Hälfte der Mauerspalten durchbrochen ist, das sind
+  4 bis 6 Treffer mit der Eisenkugel. Kein einzelner Schuss reißt einen heilen Raum um (Test vorhanden).
+- **Module** (`PLAN` in `sim.js`): Turm, Mauer, Tor, Saal (2 × 2), Kapelle mit Rosette (3 × 2), Brücke zwischen zwei Türmen.
+  Verteidigung: Geschütz (feuert alle fünf Schüsse zurück), Runenschild (fängt zwei Treffer ab, lädt nach), Werkstatt
+  (flickt jeden zweiten Zug sechs Blöcke in der Nähe). Zerstörte Anlagen bringen einen Skillpunkt.
+- **Gegenfeuer:** „Abwehr“ drücken oder tippen, wenn der Ring passt. Sonst verbrennt eine Ladung Pulver.
+- **Herzen** sind geschützt, bis die Vorderwand offen ist. Aus einem angeschlagenen, noch stehenden Raum fliehen sie nach
+  nebenan (höchstens zweimal). Stürzt der Raum ein, ist das Herz verloren. Mit dem Herzen fällt sein Turm.
+- **Zielen:** Das Kreuz zeigt nur die Rohrrichtung mit Strichleiter, Fall und Wind schätzt man selbst. Zielhilfe gibt es
+  auf der ersten Grenzmark und mit dem Skill „Sternenbahn“. Flugbahn: Wurfparabel ab Mündung, Wind beschleunigt gleichmäßig.
+- **Drohne:** lenkbar, gleitet durch Runenschilde und zündet durch eine Bresche mitten im Raum gegen alle Wände.
+- **Grenzmark:** 10 Räume, 21 Schüsse, je Sieg zwei weniger und eine Bewehrung mehr. Einstürze und Volltreffer sind gratis.
+- **Titanenburg:** rund 90 Räume, 34 Schüsse, drei Herzen mit je vier Leben, je Schuss höchstens eine Wunde. Gratis sind
+  Treffer auf Herzen, Helden, Pulver und Anlagen. Skillpunkte: 3 zum Start, 1 je Held und Anlage, 2 je Herz, 1 je 10 Einstürze.
   Skills und Stufe bleiben im Browser gespeichert (`localStorage`).
 
 ## Technik
+- Geöffnete Räume zeichnet `innenraum()` in `art.js` je Bild neu, mit derselben Perspektive wie die Flugbahn.
 - Jede Burgebene ist ein fertiges Bild; nach einem Treffer werden nur veränderte Spalten neu gezeichnet.
 - Einstürzende Räume zählen sofort als zerstört, bleiben aber sichtbar, bis sie an der Reihe sind (`r.weg`).
 - Trümmer sind reine Optik mit fester Obergrenze (`MAX_BITS`).

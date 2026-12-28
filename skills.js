@@ -13,16 +13,16 @@ export const ARTEN = {
   fels: { name: 'Felsbrocken', fall: 1, wind: 0.5, tempo: 1, cd: 3 },
   samen: { name: 'Samenkapsel', fall: 1, wind: 1, tempo: 1, cd: 4 },
   schaedel: { name: 'Springschädel', fall: 1, wind: 1, tempo: 1, cd: 4 },
-  drohne: { name: 'Drohne', fall: 0, wind: 0, tempo: 0.45, cd: 3 },
+  drohne: { name: 'Drohne', fall: 0, wind: 0, tempo: 0.45, cd: 2 },
 };
 
 // ring 1 = Geschoss, 2 = zwei Knoten dahinter, 3 = Spitze, 0 = Brücke zum nächsten Reich
 // icon: 8 × 8 Punkte, je Zeile ein Byte
 const N = (id, reich, ring, name, text, icon, art) => ({ id, reich, ring, name, text, icon, art });
 export const KNOTEN = [
-  N('bombe', 0, 1, 'Bombarde', 'Schweres Geschoss: reißt ein riesiges Loch, sprengt Panzerplatten und trifft auch, wer dahinter steht.', '0c123c7efeffff7e', 'bombe'),
+  N('bombe', 0, 1, 'Bombarde', 'Schweres Geschoss: reißt ein riesiges Loch, sprengt Panzerplatten und verwundet, wer hinter der Mauer steht.', '0c123c7efeffff7e', 'bombe'),
   N('p1', 0, 2, 'Grobes Pulver', 'Alle Explosionen sind 20 % größer.', '9952005a5a005299'),
-  N('p2', 0, 2, 'Nachglut', 'Die Eisenkugel schlägt bis in die nächste Ebene durch.', 'c0e0733f3f73e0c0'),
+  N('p2', 0, 2, 'Nachglut', 'Die Eisenkugel schlägt bis zur Rückwand durch.', 'c0e0733f3f73e0c0'),
   N('p3', 0, 3, 'Glutesse', 'Die Glutkugel lädt doppelt so schnell.', '10183c3c7e76663c'),
   N('pa', 0, 0, 'Runensprengsatz', 'Pulver + Arkan: Die Lichtlanze sprengt in jeder Ebene.', '8142241818244281'),
 
@@ -33,7 +33,7 @@ export const KNOTEN = [
   N('as', 1, 0, 'Kristallbruch', 'Arkan + Stein: Die Lichtlanze zerstört Panzerplatten und Bewehrungen.', '183c7effff7e3c18'),
 
   N('fels', 2, 1, 'Felsbrocken', 'Bricht vom Einschlag aus senkrecht nach unten durch, bis ins Fundament.', '3c7efffbf7ff7e3c', 'fels'),
-  N('s1', 2, 2, 'Schwerer Schutt', 'Einstürzende Räume zerschlagen ihre Nachbarn viel stärker.', '08001c5c007eff00'),
+  N('s1', 2, 2, 'Schwerer Schutt', 'Einstürzende Räume zerschlagen die Seitenwände ihrer Nachbarn.', '08001c5c007eff00'),
   N('s2', 2, 2, 'Morsche Fugen', 'Räume stürzen früher ein.', 'ff89ff91ff89ff91'),
   N('s3', 2, 3, 'Eisenbeißer', 'Bewehrungen und Panzerplatten nehmen doppelten Schaden.', '7e8199a5a599817e'),
   N('sw', 2, 0, 'Wurzelsprengung', 'Stein + Wildwuchs: Ranken brechen jede Bewehrung, die sie erreichen.', '1818db7e3c5a9981'),
@@ -50,7 +50,7 @@ export const KNOTEN = [
   N('g3', 4, 3, 'Herzfluch', 'Treffer auf Herzen und Helden zählen doppelt.', '66ffffff7e3c1808'),
   N('gu', 4, 0, 'Geisterflug', 'Gebein + Uhrwerk: Die Drohne fliegt durch die vorderste Ebene hindurch.', '3c7edbffffffdb91'),
 
-  N('drohne', 5, 1, 'Drohne', 'Lenkbar: Zieh im Flug, um über Mauern und um Türme zu steuern.', '81c36618183c2400', 'drohne'),
+  N('drohne', 5, 1, 'Drohne', 'Lenkbar: Zieh im Flug. Gleitet durch Runenschilde und zündet durch eine Bresche mitten im Raum, gegen alle vier Wände.', '81c36618183c2400', 'drohne'),
   N('u1', 5, 2, 'Zwillingsrohr', 'Jeder Eisenkugel folgt eine zweite, etwas tiefer gezielt.', '006666000066ff66'),
   N('u2', 5, 2, 'Windfahne', 'Der Wind lenkt nur noch halb so stark ab.', '787f787f10101038'),
   N('u3', 5, 3, 'Schnelllader', 'Alle Geschosse sind einen Schuss früher wieder bereit.', '3c5291919d81423c'),

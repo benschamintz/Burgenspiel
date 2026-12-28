@@ -189,19 +189,19 @@ const STEIN = 0, HOLZ = 1, EISEN = 2, LICHT = 3;
 const lit = u => 5.7 - 5.5 * clamp(u, 0, 1) ** 0.72;          // Seitenlicht von links, rechts fast schwarz
 
 // Jede Ebene ist ein fertiges Bild. Neu gezeichnet werden nur Spalten, in denen sich etwas geändert hat.
-const colSig = (g, li, c) => { let h = 7; for (const r of g.rooms) if (r.layer === li && r.col === c && shown(r)) { h = Math.imul(h ^ (r.row + 1), 16777619); for (const q of r.cells) h = Math.imul(h ^ (q.hp > 0 ? q.hp + 1 : 0), 16777619); const P = r.plate; h = Math.imul(h ^ ((r.brace ? 5 : 0) + (P ? 10 + P.hp + (P.bolts[0] ? 4 : 0) + (P.bolts[1] ? 8 : 0) : 0)), 16777619); } return h; };
+const colSig = (g, li, c) => { let h = 7; for (const r of g.rooms) if (r.layer === li && c >= r.col && c < r.col + r.w && shown(r)) { h = Math.imul(h ^ (r.row * 9 + r.w + 1), 16777619); for (const q of r.cells) h = Math.imul(h ^ (q.hp > 0 ? q.hp + 1 : 0), 16777619); const P = r.plate; h = Math.imul(h ^ ((r.brace ? 5 : 0) + (P ? 10 + P.hp + (P.bolts[0] ? 4 : 0) + (P.bolts[1] ? 8 : 0) : 0)), 16777619); } return h; };
 export function bake(g, li) {
   const s = S.LAYERS[li].px, w = (S.COLS * S.RW + PAD * 2) * s, h = (S.ROWS * S.RH + S.ORT.top) * s;
   const L = walls[li] ??= { p: new Plate(w, h), sig: [] }, p = L.p;
-  const rooms = g.rooms.filter(r => shown(r) && r.layer === li), top = r => !rooms.some(o => o.col === r.col && o.row === r.row + 1);
+  const rooms = g.rooms.filter(r => shown(r) && r.layer === li), top = (r, c) => !rooms.some(o => c >= o.col && c < o.col + o.w && o.row === r.row + r.h);
   const dirty = []; for (let c = 0; c < S.COLS; c++) { const q = colSig(g, li, c); if (q !== L.sig[c]) { L.sig[c] = q; dirty.push(c); } }
   for (let i = 0; i < dirty.length; i++) {
     const a = dirty[i]; while (dirty[i + 1] === dirty[i] + 1) i++;
     const b = dirty[i];
     p.wipe(a === 0 ? 0 : (PAD + a * S.RW) * s - 9, b === S.COLS - 1 ? w : (PAD + (b + 1) * S.RW) * s + 9);
-    for (const r of rooms) if (r.col >= a - 1 && r.col <= b + 1) {
+    for (const r of rooms) if (r.col + r.w > a - 1 && r.col <= b + 1) {
       const X0 = (PAD + r.col * S.RW) * s, Y0 = h - r.row * S.RH * s;
-      if (top(r)) crown(p, r, s, X0, Y0 - S.RH * s);
+      for (let c = 0; c < r.w; c++) if (top(r, r.col + c)) crown(p, r, s, X0 + c * S.RW * s, Y0 - r.H * s, c);
       room(p, r, s, X0, Y0);
     }
     p.bake([pal.stein[li], pal.holz[li], pal.eisen[li], pal.licht], baked[li]);
@@ -211,24 +211,38 @@ const arch = (dx, dy, hw, hh) => dy >= 0 && dy < hh && Math.abs(dx) < hw * (dy <
 
 function room(p, r, s, X0, Y0) {
   const dark = big() && hash(r.col * 5 + r.layer, r.row, 21) < 0.42;      // nicht hinter jedem Fenster brennt Licht
-  const wpx = S.RW * s, hpx = S.RH * s, gone = (x, y) => x >= 0 && x < S.RW && y >= 0 && y < S.RH && S.cell(r, x, y).hp <= 0;
+  const wpx = r.W * s, hpx = r.H * s, bruecke = r.wand === 'bruecke', saal = r.w > 1 && !bruecke, gone = (x, y) => { if (x < 0 || x >= r.W || y < 0 || y >= r.H) return false; const q = S.cell(r, x, y); return q.hp <= 0 && q.m !== 'leer'; };
+  const licht = u => (r.w > 1 ? lit(0.12 + 0.55 * u / wpx + 0.18 * ((u / s) % 4) / 4) : lit(u / wpx));   // breite Fronten mit Lisenen gegliedert
   for (let v = 0; v < hpx; v++) for (let u = Math.max(0, p.x0 - X0); u < Math.min(wpx, p.x1 - X0); u++) {        // v = Höhe über dem Raumboden
     const cx = Math.floor(u / s), cy = Math.floor(v / s), c = S.cell(r, cx, cy), px = X0 + u, py = Y0 - 1 - v, iu = u - cx * s, iv = v - cy * s;
+    if (bruecke) { const e = Math.hypot((u - wpx / 2 + 0.5) / (wpx / 2 - s * 0.5), v / (s * 3.1)); if (e < 1 || (c.m === 'leer' && S.cell(r, cx, 3).hp <= 0)) continue; if (c.m === 'leer' || c.hp > 0) { if (c.m !== 'leer' && gone(cx, cy)) continue; p.put(px, py, STEIN, licht(u) + (hash(Math.floor((u + (cy & 1) * s) / (2 * s)), cy, r.col) - 0.5) * 1.3 + (iv === 0 ? -1.2 : iv === s - 1 ? 0.5 : 0) + (e < 1.13 ? (Math.floor(Math.atan2(v, u - wpx / 2) * 9) & 1 ? 1.6 : 0.3) : e < 1.2 ? -1.8 : 0) + (cy === 4 && iv < 2 ? 1.4 : 0) + (c.m === 'stein' && c.hp < 2 && Math.abs(iu - iv) < 1 ? -4 : 0)); continue; } }
     if (c.hp <= 0) { if (r.brace && S.isBar(cx, cy)) bars(p, px, py, cx, cy, iu, iv, s); continue; }
     // Ausgefranste Bruchkanten
     const j = hash(px, py, 2) * 3.2;
     if ((gone(cx - 1, cy) && iu < j) || (gone(cx + 1, cy) && s - 1 - iu < j) || (gone(cx, cy - 1) && iv < j) || (gone(cx, cy + 1) && s - 1 - iv < j)) continue;
-    let ramp = STEIN, t = lit(u / wpx), dx = u - wpx / 2 + 0.5;
+    let ramp = STEIN, t = licht(u), dx = u - wpx / 2 + 0.5;
     const off = (cy & 1) * s, bu = (u + off) % (2 * s), stone = Math.floor((u + off) / (2 * s));
     t += (hash(stone, cy + r.row * 6, r.col + r.layer * 7) - 0.5) * 1.3;
     if (iv === 0) t -= 1.3; else if (iv === s - 1) t += 0.5;
     if (bu === 0) t -= 1;
-    if (cx === 0) t += u === 0 ? 0.6 : 0.3; if (cx === 7) t -= 0.5; if (u === s || u === wpx - s) t -= 1.4;    // Strebepfeiler
-    if (v < 3) t = lit(u / wpx) + (v === 2 ? 1.2 : 0.4); else if (v < 5) t -= 1.5;                             // Gesims
+    if (cx === 0) t += u === 0 ? 0.6 : 0.3; if (cx === r.W - 1) t -= 0.5; if (u === s || u === wpx - s) t -= 1.4;    // Strebepfeiler
+    if (v < 3) t = licht(u) + (v === 2 ? 1.2 : 0.4); else if (v < 5) t -= 1.5;                             // Gesims
     if (r.wand === 'tor') {
       const d = arch(dx, v, 3 * s, 5.4 * s);
       if (d) { ramp = HOLZ; t = lit(u / wpx) * 0.75 + 0.9 - ((u % 6) === 0 ? 1.8 : 0) + (hash(Math.floor(u / 6), 0, 3) - 0.5); if (v % 17 > 12 && v < 4.6 * s) { ramp = EISEN; t = lit(u / wpx) * 0.7 + (v % 17 === 16 ? 1.5 : 0.4) + (u % 12 === 3 ? 1.8 : 0); } if (Math.abs(dx) < 1) t -= 2; }
       else if (arch(dx, v, 3.35 * s, 5.8 * s)) t += 1.6;
+    } else if (saal) {                      // hohe Maßwerkfenster, beim Dom mit großer Rosette
+      const mx = Math.round(u / s / 4) * 4, ex = u - mx * s + 0.5, wy = v - 2 * s, hh = (r.H - 4) * s, dom = r.wand === 'dom', dy = v - hpx / 2 + 0.5, d = Math.hypot(dx, dy) / s;
+      if (dom && Math.abs(dx) < 4.6 * s && d < 4.3) {
+        const a = Math.atan2(dy, dx) / Math.PI * 8, k = Math.abs(a - Math.round(a)) * d;
+        if (d < 3.6) { ramp = LICHT; t = d < 0.8 ? 2.3 : 1.9 - d * 0.2; if (Math.abs(d - 0.9) < 0.12 || Math.abs(d - 2.3) < 0.1 || (d > 0.9 && k < 0.13) || (d > 2.4 && Math.abs(Math.hypot((Math.abs(a - Math.round(a)) - 0.5) * d * 0.4, d - 2.95) - 0.42) < 0.09)) { ramp = STEIN; t = 0.4; } }
+        else t += d < 3.8 ? -1.6 : dx - dy < 0 ? 1.7 : -1;
+      } else if (mx > 0 && mx < r.W && !(dom && Math.abs(mx - r.W / 2) < 5)) {
+        if (arch(ex, wy, s, hh)) { ramp = LICHT; t = 2 - wy / hh * 0.9; if (Math.abs(ex) < 1 || (wy > hh * 0.55 && Math.abs(Math.hypot(ex, wy - hh * 0.7) - s * 0.45) < 0.8) || Math.round(wy) % (2 * s) === 0) { ramp = STEIN; t = 0.3; } }
+        else if (arch(ex, wy + 2, s + 2, hh + 5)) t += ex < 0 ? -1.6 : 1.5;
+      }
+      if ((u % (4 * s)) >= 1.8 * s && (u % (4 * s)) < 2.2 * s) t += (u % (4 * s)) < 1.95 * s ? 1.3 : 0.2; else if ((u % (4 * s)) >= 2.2 * s && (u % (4 * s)) < 2.5 * s && ramp === STEIN) t -= 1.2;     // Lisenen
+      if (v > hpx - s && v % 5 < 2 && (u % s) < s * 0.55) t -= 1.4;                                      // Bogenfries
     } else if (r.wand === 'rose') {        // Rosette
       const dy = v - 3 * s + 0.5, d = Math.hypot(dx, dy) / s, a = Math.atan2(dy, dx) / Math.PI * 6;
       if (d < 2) { ramp = LICHT; t = d < 0.5 ? 2.2 : 1.7 - d * 0.3; if (Math.abs(d - 0.62) < 0.13 || Math.abs(d - 1.4) < 0.1 || (d > 0.6 && Math.abs(a - Math.round(a)) < 0.16 / d)) { ramp = STEIN; t = 0.4; } }
@@ -274,15 +288,16 @@ function pinnacle(p, cx, y, hw, h, light) {   // schlanke Spitze mit Kreuzblume
     for (let x = Math.round(-r); x <= Math.round(r); x++) p.put(Math.round(cx) + x, y - i, STEIN, light + 1 - (x + r) / (2 * r + 1) * 2.6 + (i === Math.floor(h * 0.3) ? 1.4 : 0));
   }
 }
-function crown(p, r, s, X0, Y) {
-  const wpx = S.RW * s, ok = x => S.cell(r, clamp(x, 0, 7), S.RH - 1).hp > 0;
-  for (let u = -3; u < wpx + 3; u++) {        // Wehrgang mit Zinnen
+function crown(p, r, s, X0, Y, c) {
+  const wpx = S.RW * s, ok = x => S.cell(r, c * S.RW + clamp(x, 0, 7), r.H - 1).hp > 0, frei = r.wand === 'bruecke';
+  for (let u = c ? 0 : -3; u < wpx + (c < r.w - 1 ? 0 : 3); u++) {        // Wehrgang mit Zinnen
     if (!ok(Math.floor(u / s))) continue;
     const t = lit(u / wpx), z = (u + 3) % Math.round(s * 1.5) < s * 0.9;
     for (let v = -3; v < s * 1.3; v++) { if (v > s * 0.55 && !z) continue; p.put(X0 + u, Y - 1 - v, STEIN, t + (v < 0 ? -1.4 + ((u & 3) < 2 ? 0.8 : -1) : v === 0 ? 1.2 : v > s * 1.3 - 2 ? 1.3 : 0)); }
   }
-  if (ok(0)) pinnacle(p, X0 + 1, Y - s * 0.6 | 0, s * 0.5, s * 4.2, 4.6);
-  if (ok(7)) pinnacle(p, X0 + wpx - 2, Y - s * 0.6 | 0, s * 0.5, s * 4.2, 2);
+  if (frei) return;
+  if (ok(0) && (!c || r.w > 1)) pinnacle(p, X0 + 1, Y - s * 0.6 | 0, s * 0.5, s * 4.2, 4.6);
+  if (ok(7) && c === r.w - 1) pinnacle(p, X0 + wpx - 2, Y - s * 0.6 | 0, s * 0.5, s * 4.2, 2);
   const H = spireOf(r) * s; if (!H || (!ok(3) && !ok(4))) return;
   const cx = X0 + wpx / 2, drum = Math.round(H * 0.24), hw = s * r.spire[1], base = Y - Math.round(s * 0.5);
   for (let v = 0; v < drum; v++) for (let x = Math.round(-hw + 2); x < hw - 2; x++) {   // offene Laterne
@@ -297,25 +312,56 @@ function crown(p, r, s, X0, Y) {
   }
 }
 
-export function paintLayer(ctx, g, li, t, calm) {
-  const s = S.LAYERS[li].px, o = layerOrigin(li);
-  const off = X => X > W + 30 || X + S.RW * s < -30;
-  for (const r of g.rooms) {
-    const X = o.x + r.col * S.RW * s; if (r.layer !== li || !shown(r) || off(X)) continue;
-    const Y = o.y - (r.row + 1) * S.RH * s, w = S.RW * s, h = S.RH * s;
-    ctx.globalAlpha = 0.78; ctx.fillStyle = FEST.nacht; ctx.fillRect(X + 2, Y, w - 4, h); ctx.globalAlpha = 1;
-    ctx.fillStyle = pal.stein[li][2]; ctx.fillRect(X + 2, Y + h - 3, w - 4, 3);
-    if (r.content) inside(ctx, r, X, Y, s, t);
+// Blick durch die Bresche: Rückwand, Seitenwände, Boden und Decke stehen perspektivisch richtig im Raum
+function innenraum(ctx, g, r) {
+  const L = S.LAYERS[r.layer], st = pal.stein[r.layer], x0 = S.roomX(r), y0 = S.roomY(r), V = (x, y, d) => project(x, y, L.z + d);
+  const a = V(x0, y0, 0), b = V(x0 + r.W, y0 + r.H, 0), A = V(x0, y0, S.D), B = V(x0 + r.W, y0 + r.H, S.D), fl = Math.round;
+  ctx.save(); ctx.beginPath(); ctx.rect(fl(a.x), fl(b.y), fl(b.x) - fl(a.x), fl(a.y) - fl(b.y)); ctx.clip();
+  for (let y = 0; y < r.H; y++) for (let x = 0; x < r.W; x++) {        // Rückwand
+    const h = r.back[y * r.W + x]; if (h <= 0) continue;
+    const X = fl(A.x + x * A.s), Y = fl(A.y - (y + 1) * A.s), w = fl(A.x + (x + 1) * A.s) - X, H = fl(A.y - y * A.s) - Y, k = hash(x + (y & 1) >> 1, y + r.row * 6, r.col + 50);
+    ctx.fillStyle = st[k > 0.66 ? 2 : 1]; ctx.fillRect(X, Y, w, H); ctx.fillStyle = st[0]; ctx.fillRect(X, Y + H - 1, w, 1); if (x + y & 1) ctx.fillRect(X, Y, 1, H); if (h < 2) { ctx.fillRect(X + 1, Y + 1, 2, H - 2); ctx.fillRect(X + 2, Y + (H >> 1), w - 3, 1); }
   }
+  for (const links of [true, false]) {     // geteilte Seitenwände
+    const f = links ? a.x : b.x, e = links ? A.x : B.x; if (links ? e <= f : e >= f) continue;
+    for (let d = S.D - 1; d >= 0; d--) for (let y = 0; y < r.H; y++) {
+      const w = g.seiten[r.layer + '|' + (links ? r.col : r.col + r.w) + '|' + (r.row + Math.floor(y / S.RH))], h = w ? w[(y % S.RH) * S.D + d] : 0; if (h <= 0) continue;
+      const p = V(links ? x0 : x0 + r.W, y0 + y, d), q = V(links ? x0 : x0 + r.W, y0 + y, d + 1), X = fl(Math.min(p.x, q.x)), n = Math.max(1, fl(Math.max(p.x, q.x)) - X), Y = fl((p.y + q.y) / 2 - p.s), H = fl((p.y + q.y) / 2) - Y;
+      ctx.fillStyle = st[links ? (h < 2 ? 0 : 1) : h < 2 ? 2 : 3]; ctx.fillRect(X, Y, n, H); ctx.fillStyle = st[0]; ctx.fillRect(X, Y + H - 1, n, 1); if ((d + y) & 1) ctx.fillRect(X, Y, 1, H);
+    }
+  }
+  const quer = (p, q, y, c) => { const o = fl(Math.min(p, q)), u = fl(Math.max(p, q)); for (let Y = o; Y < u; Y++) { const k = p === q ? 0 : Math.abs((Y - p) / (q - p)); ctx.fillStyle = c[(Y - o) % 3 ? 0 : 1]; ctx.fillRect(fl(a.x + (A.x - a.x) * k), Y, fl(b.x + (B.x - b.x) * k) - fl(a.x + (A.x - a.x) * k), 1); } };
+  if (A.y < a.y) quer(a.y, A.y, 0, [pal.holz[r.layer][3], pal.holz[r.layer][2]]);
+  if (B.y > b.y) quer(b.y, B.y, 0, [pal.holz[r.layer][1], pal.holz[r.layer][2]]);
+  if (r.content) { const p = V(x0 + r.W / 2, y0, S.TIEF); inside(ctx, r, fl(p.x), fl(p.y) - 1, p.s, view.t); }
+  ctx.restore();
+}
+// Verteidigungsanlagen sind von außen zu erkennen
+function anlage(ctx, r, X, Y, s, t, calm) {
+  const cx = X + r.W * s / 2 | 0, my = Y + r.H * s - Math.round(2.9 * s), E = pal.eisen[r.layer], c = r.content, heil = S.cell(r, 3, 2).hp > 0 && S.cell(r, 4, 2).hp > 0;
+  if (c.kind === 'geschuetz' && heil) { const nah = c.t <= 1, q = nah && (calm || sin(t * 9) > 0); disc(ctx, cx, my, 11, FEST.nacht); disc(ctx, cx, my, 10, E[2]); disc(ctx, cx - 1, my - 1, 8, E[4]); disc(ctx, cx, my, 6, E[1]); disc(ctx, cx, my, 4, nah ? pal.licht[q ? 2 : 1] : FEST.nacht); for (let i = 0; i < 6; i++) { ctx.fillStyle = E[6]; ctx.fillRect(cx + Math.round(Math.cos(i * 1.05) * 9) - 1, my + Math.round(sin(i * 1.05) * 9) - 1, 2, 2); } }
+  if (c.kind === 'werkstatt' && heil) { const a = calm ? 0 : t * 0.9, B = FEST.bronze; for (let i = 0; i < 8; i++) { ctx.fillStyle = B[4]; ctx.fillRect(cx + Math.round(Math.cos(a + i * 0.785) * 10) - 2, my + Math.round(sin(a + i * 0.785) * 10) - 2, 4, 4); } disc(ctx, cx, my, 9, B[2]); disc(ctx, cx - 1, my - 1, 7, B[4]); disc(ctx, cx, my, 3, FEST.nacht); }
+  if (c.kind === 'schild' && heil) { const q = 5 + (calm ? 0 : Math.round(sin(t * 2) * 1)); for (let i = -q; i <= q; i++) { const w = q - Math.abs(i); ctx.fillStyle = FEST.nacht; ctx.fillRect(cx - w - 1, my + i, w * 2 + 3, 1); ctx.fillStyle = c.kraft ? (i < 0 ? '#dff4ff' : FEST.reich[1]) : E[3]; ctx.fillRect(cx - w, my + i, w * 2 + 1, 1); } }
+}
+function kuppel(ctx, r, o, s, t, calm) {   // Runenschild als gepunktete Kuppel
+  const cx = o.x + (r.col + r.w / 2) * S.RW * s, cy = o.y - (r.row + r.h / 2) * S.RH * s, R = S.SCHILD_R * s, n = Math.round(R * 2.4), dreh = calm ? 0 : t * 0.25, k = r.content.kraft;
+  for (let i = 0; i < n; i++) { if (i % 4 >= k + 1) continue; const a = i / n * 6.283 + dreh; ctx.fillStyle = i % 8 ? FEST.reich[1] : '#dff4ff'; ctx.fillRect(Math.round(cx + Math.cos(a) * R), Math.round(cy + sin(a) * R), 2, 2); }
+  ctx.fillStyle = FEST.reich[1]; for (let y = -R; y < R; y += 6) { const w = Math.sqrt(R * R - y * y); for (let x = -w + ((y / 6) & 1) * 5; x < w; x += 10) if (hash(x | 0, y | 0, (t * (calm ? 0 : 3)) | 0) > 0.93 - k * 0.05) ctx.fillRect(cx + x | 0, cy + y | 0, 2, 1); }
+}
+export function paintLayer(ctx, g, li, t, calm) {
+  const s = S.LAYERS[li].px, o = layerOrigin(li); view.t = t;
+  const off = (X, r) => X > W + 30 || X + r.W * s < -30, offen = r => r.wand !== 'bruecke' && r.cells.some(c => c.hp <= 0);
+  for (const r of g.rooms) if (r.layer === li && shown(r) && !off(o.x + r.col * S.RW * s, r) && offen(r)) innenraum(ctx, g, r);
   ctx.drawImage(baked[li], o.x - PAD * s, o.y - baked[li].height);
   for (const r of g.rooms) {
-    const X = o.x + r.col * S.RW * s; if (r.layer !== li || !shown(r) || off(X)) continue;
-    const Y = o.y - (r.row + 1) * S.RH * s, H = spireOf(r) * s;
+    const X = o.x + r.col * S.RW * s; if (r.layer !== li || !shown(r) || off(X, r)) continue;
+    const Y = o.y - (r.row + r.h) * S.RH * s, H = spireOf(r) * s;
     if (H && (S.cell(r, 3, 5).hp > 0 || S.cell(r, 4, 5).hp > 0)) {      // Banner zeigt den Wind
       const fx = X + S.RW * s / 2, fy = Y - H, d = g.wind < 0 ? -1 : 1, len = 7 + Math.round(Math.abs(g.wind) * 13);
       ctx.fillStyle = pal.stein[li][1]; ctx.fillRect(Math.round(fx), fy - 7, 1, 10);
       for (let i = 0; i < len; i++) { const y = Math.round(sin(i * 0.5 - (calm ? 0 : t * 7)) * i * 0.13); ctx.fillStyle = pal.robe[i % 5 < 3 ? 5 : 3]; ctx.fillRect(Math.round(fx) + d * (i + 1), fy - 7 + y, 1, Math.max(1, 5 - Math.floor(i / len * 4))); }
     }
+    if (r.up && S.MODULE.includes(r.content?.kind)) anlage(ctx, r, X, Y, s, t, calm);
     if (r.content?.kind === 'herz') {      // das Herz schlägt hinter dem Fenster
       const k = 0.5 + 0.5 * sin(t * 3.4);
       for (let v = 0; v < 3 * s; v++) for (let u = -s; u < s; u++) if (arch(u + 0.5, v, s, 3 * s) && S.cell(r, u < 0 ? 3 : 4, 2 + Math.floor(v / s)).hp > 0 && grain(u + 40, v) + 0.5 < 0.45 + k * 0.5) { ctx.fillStyle = pal.herz[v < s * (1 + k) ? 2 : 1]; ctx.fillRect(X + 4 * s + u, Y + 4 * s - 1 - v, 1, 1); }
@@ -325,7 +371,9 @@ export function paintLayer(ctx, g, li, t, calm) {
       f(FEST.nacht, -7, -7, 14, 14); f(e[3], -6, -6, 12, 12); f(e[5], -6, -6, 12, 1); f(e[5], -6, -6, 1, 12); f(e[1], -6, 5, 12, 1);
       const c = pal.licht[sin(t * 7) > 0 ? 2 : 1]; f(c, -2, -4, 4, 4); f(c, -1, 0, 2, 4);
     }
-  }  for (const v of g.ranken) if (v.layer === li) {      // Ranken über den Mauern
+  }
+  for (const r of g.rooms) if (r.layer === li && r.up && r.content?.kind === 'schild' && r.content.kraft > 0) kuppel(ctx, r, o, s, t, calm);
+  for (const v of g.ranken) if (v.layer === li) {      // Ranken über den Mauern
     v.weg.forEach(([gx, gy], i) => {
       if (!S.roomAt(g, li, gx, gy)) return;
       const x = o.x + gx * s, y = o.y - (gy + 1) * s; if (x < -s || x > W) return;
@@ -338,21 +386,21 @@ export function paintLayer(ctx, g, li, t, calm) {
   }
 }
 // Zweites Gesicht: Zeichen scheinen durch alle Ebenen
-const ZEICHEN = { herz: '66ffffff7e3c1808', held: '183c7e5a7e3c7eff', pulver: '0c123c7efeffff7e' };
+const ZEICHEN = { herz: '66ffffff7e3c1808', held: '183c7e5a7e3c7eff', pulver: '0c123c7efeffff7e', geschuetz: '3c42819999814 23c'.replace(' ', ''), schild: '183c7effff7e3c18', werkstatt: '5a3ce7a5a5e73c5a' };
 export function paintSight(ctx, g, t) {
   for (const r of g.rooms) if (r.up && (r.content || r.brace)) {
-    const p = project(S.roomX(r) + 4, S.roomY(r) + 3, S.LAYERS[r.layer].z), x = Math.round(p.x), y = Math.round(p.y); if (x < -9 || x > W + 9) continue;
+    const p = project(S.mid(r).x, S.mid(r).y, S.LAYERS[r.layer].z), x = Math.round(p.x), y = Math.round(p.y); if (x < -9 || x > W + 9) continue;
     const k = r.content?.kind;
     if (r.brace) { const w = Math.round(S.RW * p.s / 2) - 3, h = Math.round(S.RH * p.s / 2) - 3; for (let i = 0; i < 4; i++) { const sx = i & 1 ? 1 : -1, sy = i & 2 ? 1 : -1; ctx.fillStyle = FEST.nacht; ctx.fillRect(x + sx * w - 2, y + sy * h - 2, 5, 5); ctx.fillStyle = FEST.eisen[6]; ctx.fillRect(x + sx * w - 1, y + sy * h - 1, 3, 3); } }
     if (!k) continue;
-    const c = k === 'herz' ? pal.herz[sin(t * 3.4) > 0 ? 2 : 1] : k === 'held' ? FEST.robe[6] : pal.licht[1];
+    const c = k === 'herz' ? pal.herz[sin(t * 3.4) > 0 ? 2 : 1] : k === 'held' ? FEST.robe[6] : k === 'schild' ? FEST.reich[1] : pal.licht[1];
     for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) glyph(ctx, ZEICHEN[k], x - 4 + i, y - 4 + j, 1, FEST.nacht);
     glyph(ctx, ZEICHEN[k], x - 4, y - 4, 1, c);
   }
 }
 
 function inside(ctx, r, X, Y, s, t) {
-  const cx = Math.round(X + 4 * s), fl = Y + S.RH * s - 3, R = pal.robe, H = pal.herz, E = pal.eisen[r.layer], Z = pal.holz[r.layer];
+  const cx = X, fl = Y, R = pal.robe, H = pal.herz, E = pal.eisen[r.layer], Z = pal.holz[r.layer];
   const f = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(cx + x, fl + y, w, h); };
   const k = r.content.kind;
   if (k === 'herz') {                       // Kristallherz in Ketten
@@ -364,6 +412,14 @@ function inside(ctx, r, X, Y, s, t) {
   } else if (k === 'pulver') {
     for (const [x, y] of [[-15, 0], [2, 0], [-6, -14]]) { f(Z[0], x, y - 14, 14, 14); f(Z[3], x + 1, y - 14, 12, 14); f(Z[5], x + 2, y - 14, 3, 14); f(Z[1], x + 10, y - 14, 3, 14); f(E[3], x, y - 11, 14, 2); f(E[3], x, y - 4, 14, 2); }
     const g = pal.licht[sin(t * 9) > 0 ? 2 : 1]; f(g, -1, -23, 3, 4); f(FEST.knochen, -1, -20, 3, 1);
+  } else if (k === 'geschuetz') {            // Mörser auf Lafette
+    f(Z[1], -16, -8, 32, 8); f(Z[4], -16, -8, 32, 2); for (const x of [-15, 7]) { f(E[1], x, -9, 9, 9); f(E[4], x + 1, -8, 6, 6); f(E[1], x + 3, -6, 3, 3); }
+    for (let j = 0; j < 17; j++) { const w = 9 - Math.abs(j - 8) * 0.35 | 0; f(E[3], -w, -25 + j, w * 2, 1); f(E[5], -w, -25 + j, 4, 1); } f(FEST.nacht, -5, -22, 10, 9); f(r.content.t <= 1 ? pal.licht[2] : E[1], -3, -20, 6, 5);
+  } else if (k === 'schild') {               // schwebender Runenkristall
+    const q = Math.round(sin(t * 2) * 2); f(Z[2], -9, -4, 18, 4); f(E[4], -7, -6, 14, 2);
+    for (let j = 0; j < 22; j++) { const w = Math.round((j < 7 ? j : (22 - j) * 0.5) * 0.9) + 1; f(FEST.reich[1], -w, q - 31 + j, w * 2, 1); f('#dff4ff', -w, q - 31 + j, Math.max(1, w >> 1), 1); }
+  } else if (k === 'werkstatt') {            // Amboss und Zahnrad
+    f(Z[2], -7, -7, 14, 7); f(E[3], -11, -13, 22, 6); f(E[5], -11, -13, 22, 1); f(E[3], -15, -12, 5, 3); const B = FEST.bronze; for (let i = 0; i < 8; i++) f(B[4], Math.round(Math.cos(t + i * 0.785) * 8) - 1, -26 + Math.round(sin(t + i * 0.785) * 8) - 1, 3, 3); f(B[3], -6, -32, 12, 12); f(FEST.nacht, -2, -28, 4, 4);
   } else {                                   // Held: Kultist in roter Robe
     const y = sin(t * 1.7 + r.col * 2 + r.row) > 0 ? 0 : 1;
     for (let j = 0; j < 20; j++) { const w = 4 + Math.floor(j * 0.28); f(R[3], -w, y - 20 + j, w * 2, 1); f(R[5], -w, y - 20 + j, 2, 1); f(R[1], w - 3, y - 20 + j, 3, 1); if (j > 8 && j % 2) f(R[2], -1, y - 20 + j, 1, 1); }

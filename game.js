@@ -17,6 +17,7 @@ const query = new URLSearchParams(location.search);
 let g, balls = [], art = 'kugel', bits = [], puffs = [], rings = [], rubble = [], mark = null, focus = null;
 let mode = 'start', t = 0, shake = 0, kick = 0, recoil = 0, flash = 0, wait = 0, stop = 0, slow = 0, zoom = 1, xray = false, tip = { x: 135, y: 400 }, msgT = 0, turned = false, fahrt = 0, budget = 1, grollen = 0;
 const blick = { yaw: 0, pitch: 0.24 };
+let feind = [], schlag = null, geuebt = false;   // feindliche Kugeln in der Warteschlange und die gerade anfliegende
 let storm = { next: 4, k: 0, x: 0, on: 0 };
 const aim = { yaw: 0, pitch: 0.24 };
 
@@ -33,11 +34,12 @@ function reset(seed, moodNo, level, ort, saved) {
   fit(); A.setMood(g.mood);
   document.documentElement.style.setProperty('--ton', pal.ui);
   document.body.dataset.ort = g.ort;
-  balls = []; mark = focus = null; bits = []; puffs = []; rings = []; rubble = []; zoom = 1; wait = stop = slow = fahrt = 0; art = 'kugel';
+  balls = []; feind = []; schlag = null; mark = focus = null; bits = []; puffs = []; rings = []; rubble = []; zoom = 1; wait = stop = slow = fahrt = 0; art = 'kugel';
   aim.yaw = 0; aim.pitch = blick.pitch = 0.24; blick.yaw = 0;
-  for (const r of g.rooms) if (!r.up && r.row === 0) rubble.push({ layer: r.layer, col: r.col });
+  for (const r of g.rooms) if (!r.up && r.row === 0) schutt(r);
   regler.forEach(f => f()); netz.zeige(); bakeAll(); hud();
 }
+const schutt = r => { for (let c = 0; c < r.w; c++) rubble.push({ layer: r.layer, col: r.col + c }); };
 const bakeAll = () => S.LAYERS.forEach((_, i) => A.bake(g, i));
 const fresh = () => Math.floor(Math.random() * 1e9);
 
@@ -47,9 +49,9 @@ function hud() {
   $('wind').textContent = n ? (wd < 0 ? '←'.repeat(n) + ' ' : '') + Math.abs(wd).toLocaleString('de') + (wd > 0 ? ' ' + '→'.repeat(n) : '') : 'still';
   $('burg').style.width = pc + '%'; $('burgzahl').textContent = `Burg ${pc} %`;
   $('helden').textContent = `${S.heroesLeft(g)}/${g.helden}`; $('herz').textContent = g.ort === 'titan' ? `${g.rooms.filter(r => r.up && r.content?.kind === 'herz').length}/3` : `${S.heartLeft(g)}/${g.herzen}`;
-  $('feuer').disabled = mode !== 'zielen';
+  $('feuer').disabled = mode !== 'zielen' && mode !== 'abwehr'; $('feuer').classList.toggle('abwehr', mode === 'abwehr');
   $('feuer').style.setProperty('--glut', Math.round(g.glut * 100) + '%');
-  $('feuer').classList.toggle('heiss', g.glut >= 1); $('feuertext').textContent = g.glut >= 1 ? 'Glut!' : 'Feuer';
+  $('feuer').classList.toggle('heiss', g.glut >= 1); $('feuertext').textContent = mode === 'abwehr' ? 'Abwehr' : g.glut >= 1 ? 'Glut!' : 'Feuer';
   $('baumknopf').classList.toggle('neu', profil.punkte > 0); $('frei').textContent = profil.punkte || '';
   leiste();
 }
@@ -79,23 +81,24 @@ function zeichneKarte() {
   if (g.ort !== 'titan') return;
   const w = S.COLS * KW, h = (S.ROWS + 1) * KH; if (karte.width !== w) { karte.width = w; karte.height = h; }
   kx.fillStyle = FEST.nacht; kx.fillRect(0, 0, w, h);
-  for (let li = 2; li >= 0; li--) for (const r of g.rooms) if (r.layer === li && A.shown(r)) { const x = r.col * KW, y = h - (r.row + 1) * KH; kx.fillStyle = pal.stein[li][li === 2 ? 3 : 4 - li]; kx.fillRect(x, y, KW, KH); kx.fillStyle = pal.stein[li][li === 2 ? 2 : 3 - li]; kx.fillRect(x, y + KH - 1, KW, 1); kx.fillRect(x + KW - 1, y, 1, KH); }
-  for (const r of g.rooms) if (r.up && r.content && (r.content.kind === 'herz' || S.has(g, 'a2'))) { const k = r.content.kind; kx.fillStyle = k === 'herz' ? pal.herz[Math.sin(t * 3.4) > 0 ? 2 : 1] : k === 'held' ? FEST.robe[5] : pal.licht[1]; kx.fillRect(r.col * KW + 3, h - (r.row + 1) * KH + 1, 3, 3); }
-  const p = S.aimPoint(g, aim.yaw, aim.pitch, art), x = Math.round((p.x - S.LEFT) / S.RW * KW), y = Math.round(h - p.y / S.RH * KH); kx.fillStyle = pal.knochen; kx.fillRect(x - 3, y, 7, 1); kx.fillRect(x, y - 3, 1, 7);
+  for (let li = 2; li >= 0; li--) for (const r of g.rooms) if (r.layer === li && A.shown(r)) { const x = r.col * KW, y = h - (r.row + r.h) * KH, w = r.w * KW, H = r.wand === 'bruecke' ? 3 : r.h * KH; kx.fillStyle = pal.stein[li][li === 2 ? 3 : 4 - li]; kx.fillRect(x, y, w, H); kx.fillStyle = pal.stein[li][li === 2 ? 2 : 3 - li]; kx.fillRect(x, y + H - 1, w, 1); kx.fillRect(x + w - 1, y, 1, H); if (r.up && S.bresche(r) > 4) { kx.fillStyle = FEST.nacht; kx.fillRect(x + (w >> 1) - 1, y + (H >> 1) - 1, 3, 2); } }
+  for (const r of g.rooms) if (r.up && r.content && (r.content.kind === 'herz' || S.has(g, 'a2'))) { const k = r.content.kind; kx.fillStyle = k === 'herz' ? pal.herz[Math.sin(t * 3.4) > 0 ? 2 : 1] : k === 'held' ? FEST.robe[5] : pal.licht[1]; kx.fillRect(r.col * KW + (r.w * KW >> 1) - 1, h - (r.row + r.h) * KH + (r.h * KH >> 1) - 2, 3, 3); }
+  const p = hilfe() ? S.aimPoint(g, aim.yaw, aim.pitch, art) : S.lineOfSight(aim.yaw, aim.pitch), x = Math.round((p.x - S.LEFT) / S.RW * KW), y = Math.round(h - p.y / S.RH * KH); kx.fillStyle = pal.knochen; kx.fillRect(x - 3, y, 7, 1); kx.fillRect(x, y - 3, 1, 7);
 }
 karte.onpointerdown = e => {
   if (mode === 'start' || mode === 'ende') return; fahrt = 0; const b = karte.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * S.COLS * S.RW + S.LEFT, y = Math.max(1, (1 - (e.clientY - b.top) / b.height) * (S.ROWS + 1) * S.RH);
-  const a = S.solve({ ...g, wind: 0 }, 1, x, y, art); aim.yaw = aim.pitch = 0; turn(a.yaw, a.pitch);
+  const dz = S.LAYERS[1].z - S.PIVOT.z; aim.yaw = aim.pitch = 0; turn(Math.atan2(x, dz), Math.atan2(y - S.PIVOT.y, Math.hypot(x, dz)));
 };
+const hilfe = () => g.hilfe || S.has(g, 'a1');      // rechnet das Fadenkreuz den Fall ein?
 function say(text) { $('meldung').textContent = text; $('meldung').className = 'da'; msgT = 2; }
 
 // ---- Effekte ------------------------------------------------------------
 const R = (a, b) => a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-function bit(layer, x, y, m, delay = 0, force = 0.3, from = null) {
+function bit(layer, x, y, m, delay = 0, force = 0.3, from = null, tief = 0) {
   if (bits.length >= MAX_BITS) bits.shift();
   const dx = from ? (x - from.x) * 5 : R(-6, 6), dy = from ? (y - from.y) * 4 + 5 : R(0, 9);
-  bits.push({ layer, x, y, z: S.LAYERS[layer].z - 0.4, vx: (dx + R(-3, 3)) * force, vy: (dy + R(0, 6)) * force, vz: -R(4, 17) * force, m, delay, life: R(2, 4), size: R(0.45, 1.05), k: Math.floor(R(0, 9)), rest: false });
+  bits.push({ layer, x, y, z: S.LAYERS[layer].z - 0.4 + tief, vx: (dx + R(-3, 3)) * force, vy: (dy + R(0, 6)) * force, vz: -R(4, 17) * force, m, delay, life: R(2, 4), size: R(0.45, 1.05), k: Math.floor(R(0, 9)), rest: false });
 }
 function puff(x, y, z, n, size, col, spread = 2, rise = 2) {
   if (puffs.length > 260) puffs.splice(0, n);
@@ -110,12 +113,12 @@ function react(ev) {
   const fall = ev.filter(e => e.t === 'einsturz'), viel = fall.length > 6, kern = ev.find(e => e.t === 'bollwerk')?.r; budget = Math.min(1, 9 / Math.max(1, fall.length)); let folge = 0;
   for (const e of ev) {
     const first = !seen.has(e.t); seen.add(e.t);
-    const li = e.layer ?? e.r?.layer, z = li != null ? S.LAYERS[li].z : e.z;
-    const rx = e.r ? S.roomX(e.r) + 4 : e.x, ry = e.r ? S.roomY(e.r) + 3 : e.y;
-    if (!['vorbei', 'boden', 'ende', 'geschenkt', 'punkt', 'wuchs'].includes(e.t)) baked = true;
-    if (['treffer', 'abprall', 'bolzen', 'eisen', 'schwachstelle', 'innen', 'boden'].includes(e.t)) mark = { x: e.x, y: e.y, z };
+    const li = e.layer ?? e.r?.layer, z = li != null ? S.LAYERS[li].z + (e.tief || 0) : e.z;
+    const rx = e.r ? S.mid(e.r).x : e.x, ry = e.r ? S.mid(e.r).y : e.y;
+    if (!['vorbei', 'boden', 'ende', 'geschenkt', 'punkt', 'beschuss', 'falle', 'schirm', 'schildneu'].includes(e.t)) baked = true;
+    if (['treffer', 'abprall', 'bolzen', 'eisen', 'schwachstelle', 'innen', 'boden', 'schirm'].includes(e.t)) mark = { x: e.x, y: e.y, z };
     switch (e.t) {
-      case 'block': bit(li, e.x, e.y, e.m, 0, 1, hit); break;
+      case 'block': bit(li, e.x, e.y, e.m, 0, e.tief ? 0.55 : 1, hit, e.tief); break;
       case 'treffer': {
         const H = e.glut || e.heavy; if (e.art === 'lanze' || e.art === 'schaedel') { ember(e.x, e.y, z, 16); puff(e.x, e.y, z, 6, 9, e.art === 'lanze' ? pal.herz.slice(1) : [FEST.knochen, pal.nebel[2]], 1.4); }
         puff(e.x, e.y, z, H ? 20 : 9, H ? 16 : 10, smoke(), H ? 3 : 1.6); ember(e.x, e.y, z, H ? 46 : 18);
@@ -126,7 +129,13 @@ function react(ev) {
       }
       case 'schacht': for (let y = e.y; y > 0; y -= 3) puff(e.x, y, z, 3, 9, smoke(), 1.6, 1); Ton.play('boden'); shake = 14; break;
       case 'keim': puff(e.x, e.y, z, 10, 6, FEST.ranke.slice(3), 1.5, 3); text ||= 'Die Saat ist gelegt.'; break;
-      case 'flucht': puff(e.x, e.y, S.LAYERS[e.von.layer].z, 14, 10, pal.herz.slice(1), 2, 6); shake = 12; Ton.play('herz'); text = 'Das Herz flieht in einen anderen Raum!'; break;
+      case 'flucht': for (let i = 0; i <= 10; i++) puff(e.x + (e.nach.x - e.x) * i / 10, e.y + (e.nach.y - e.y) * i / 10, z, 2, 8, pal.herz.slice(1), 0.7, 2); shake = 9; Ton.play('herz'); text = 'Das Herz flieht nach nebenan!'; break;
+      case 'falle': puff(rx, ry, z, 8, 8, pal.herz.slice(1), 1.5, 3); text = 'Das Herz sitzt in der Falle!'; break;
+      case 'schirm': rings.push({ x: e.x, y: e.y, z, r: 3, v: 120, life: 1 }); puff(e.x, e.y, z, 9, 7, [FEST.reich[1], '#dff4ff'], 1.6, 2); shake = 6; stop = 0.05; Ton.play('schirm'); text = e.weg ? 'Der Runenschild erlischt!' : 'Der Runenschild fängt die Kugel ab.'; break;
+      case 'schildneu': if (e.r.content.kraft > 1 || !text) text ||= 'Der Runenschild lädt sich wieder auf.'; break;
+      case 'flick': puff(rx, ry, z, 6, 6, [FEST.bronze[4], FEST.bronze[5]], 2.5, 2); text ||= 'Die Werkstatt flickt eine Mauer.'; break;
+      case 'anlage': puff(e.x, e.y, z, 14, 12, pal.licht.slice(1), 2, 5); ember(e.x, e.y, z, 30); shake = 12; Ton.play('explosion'); text = { geschuetz: 'Ein Geschütz ist zerstört!', schild: 'Der Runenschild ist zerstört!', werkstatt: 'Die Werkstatt ist zerstört!' }[e.kind]; break;
+      case 'beschuss': feind.push({ x: e.x, y: e.y, z }); break;
       case 'bollwerk': slow = 0.9; shake = 22; Ton.play('explosion'); break;
       case 'punkt': profil.punkte += e.n; merke(); netz.zeige(); break;
       case 'boden': puff(e.x, e.y + 0.3, z, 9, 9, [pal.fels[2], pal.fels[3], pal.nebel[1]], 1); shake = 4; Ton.play('boden'); text ||= 'In den Fels'; break;
@@ -140,7 +149,7 @@ function react(ev) {
       case 'bewehrung': text ||= 'Unter der Mauer steckt eine Bewehrung.'; break;
       case 'haelt': text = 'Die Bewehrung hält den Raum noch.'; break;
       case 'einsturz': {                  // der Raum bleibt stehen, bis er an der Reihe ist; dann bricht() ihn
-        const d = kern && e.r.teil === kern.teil ? Math.hypot(e.r.col - kern.col, e.r.row - kern.row, e.r.layer - kern.layer) * 0.13 + R(0, 0.12) : folge++ * 0.07;
+        const d = kern && e.r.teil === kern.teil ? Math.hypot(e.r.col - kern.col, e.r.row - kern.row, e.r.layer - kern.layer) * 0.16 + R(0, 0.12) : folge++ * 0.07;
         e.r.weg = 0.01 + d; if (text !== 'Das Pulverlager geht hoch!' && !text.endsWith('fällt!') && !text.startsWith('Das Herz')) text = viel ? `${fall.length} Räume stürzen ein!` : 'Einsturz!'; break;
       }
       case 'pulver': puff(e.x, e.y, z, 22, 21, pal.licht.slice(1), 4, 5); puff(e.x, e.y, z, 16, 22, smoke(), 5, 4); ember(e.x, e.y, z, 60); rings.push({ x: e.x, y: e.y, z, r: 4, v: 300, life: 1 });
@@ -152,18 +161,18 @@ function react(ev) {
     }
   }
   if (baked) bakeAll();
-  if (kern) text = `${['Das Westwerk', 'Die Hochburg', 'Das Ostwerk'][kern.teil]} fällt!`;
+  if (kern) text = `Der Herzturm ${['im Westwerk', 'der Hochburg', 'im Ostwerk'][kern.teil]} fällt!`;
   if (g.glut >= 1 && !g.told) { g.told = true; Ton.play('geladen'); text ||= 'Glutkugel geladen!'; }
   if (g.glut < 1) g.told = false;
   if (text) say(seen.has('geschenkt') ? text + ' Schuss geschenkt.' : text);
   hud();
 }
 function bricht(r) {
-  const li = r.layer, z = S.LAYERS[li].z, x = S.roomX(r) + 4, y0 = S.roomY(r), dicht = 0.35 + budget * 0.65;
-  r.cells.forEach((c, i) => { const y = Math.floor(i / S.RW); if (c.hp > 0 && Math.random() < dicht * budget + 0.12) bit(li, S.roomX(r) + i % S.RW + 0.5, y0 + y + 0.5, c.m, y * 0.045, 0.34); });
-  const h = A.spireOf(r); if (h && !g.rooms.some(o => A.shown(o) && o !== r && o.layer === li && o.col === r.col && o.row > r.row)) for (let y = 0; y < h; y++) for (let i = 0; i < 3; i++) bit(li, x + R(-1, 1) * 2.4 * (1 - y / h), y0 + S.RH + y, 'stein', y * 0.02, 0.4);
-  puff(x, y0 + 1, z, Math.ceil(20 * dicht), 17, smoke(), 4.5, 3); if (r.row < 2) puff(x, 0, z, Math.ceil(10 * dicht), 20, smoke(), 6, 1);
-  if (r.row === 0) rubble.push({ layer: li, col: r.col });
+  const li = r.layer, z = S.LAYERS[li].z, x = S.mid(r).x, y0 = S.roomY(r), dicht = (0.35 + budget * 0.65) / Math.sqrt(r.w * r.h);
+  r.cells.forEach((c, i) => { const y = Math.floor(i / r.W), X = S.roomX(r) + i % r.W + 0.5; if (c.hp > 0 && Math.random() < dicht * budget + 0.12) bit(li, X, y0 + y + 0.5, c.m, y * 0.045, 0.34); if (r.back[i] > 0 && Math.random() < dicht * budget * 0.35) bit(li, X, y0 + y + 0.5, 'stein', y * 0.045, 0.25, null, S.D); });
+  const h = A.spireOf(r); if (h) for (let y = 0; y < h; y++) for (let i = 0; i < 3; i++) bit(li, x + R(-1, 1) * 2.4 * (1 - y / h), y0 + r.H + y, 'stein', y * 0.02, 0.4);
+  puff(x, y0 + 1, z, Math.ceil(20 * dicht), 17, smoke(), 4.5 * r.w, 3); if (r.row < 2) puff(x, 0, z, Math.ceil(10 * dicht), 20, smoke(), 6, 1);
+  if (r.row === 0) schutt(r);
   shake = Math.max(shake, 17); kick = Math.max(kick, 0.12); if (t - grollen > 0.35) { grollen = t; Ton.play('einsturz'); buzz([40, 30, 90]); }
 }
 function spark(e, z) { ember(e.x, e.y, z, 26); puff(e.x, e.y, z, 3, 5, pal.eisen[0][5], 0.6); shake = 7; stop = 0.05; Ton.play('eisen'); buzz(20); }
@@ -171,11 +180,38 @@ function buzz(p) { try { if (!calm) navigator.vibrate?.(p); } catch { /* nicht e
 
 // ---- Schuss -------------------------------------------------------------
 function shoot() {
+  if (mode === 'abwehr') return abwehr();
   if (mode !== 'zielen') return;
   if (!S.ready(g, art)) art = 'kugel';
   fahrt = 0; Ton.wake(); Ton.play(art === 'lanze' ? 'lanze' : 'schuss'); buzz(18);
   balls = S.fire(g, aim.yaw, aim.pitch, art); for (const b of balls) b.path = []; focus = null; mode = 'flug'; turned = false; recoil = 1; shake = 7; flash = 0.4; hud();
   for (let i = 0; i < 9; i++) puffs.push({ sx: tip.x + R(-9, 9), sy: tip.y + R(-9, 6), vx: R(-22, 22), vy: -R(8, 40), r: R(6, 13), life: R(0.35, 0.9), max: 0.9, col: any([...smoke(), pal.licht[1]]), screen: true });
+}
+// Gegenfeuer: Der Ring schließt sich um die Mündung. Wer im richtigen Moment feuert, holt die Kugel vom Himmel.
+const ANFLUG = 1.7, AUF = [1.08, 1.6];
+function abwehr() {
+  if (!schlag || schlag.zu) return;
+  schlag.zu = true; if (schlag.t < AUF[0] || schlag.t > AUF[1]) { say('Zu früh!'); return; }
+  const p = feindOrt(); schlag.ab = true; recoil = 0.6; shake = 8; flash = 0.6; Ton.play('parade'); buzz(30); geuebt = true;
+  for (let i = 0; i < 26; i++) puffs.push({ sx: p.x + R(-7, 7), sy: p.y + R(-7, 7), vx: R(-70, 70), vy: R(-70, 50), r: R(3, 10), life: R(0.3, 0.8), max: 0.8, col: any([...smoke(), pal.licht[1], pal.licht[2]]), screen: true });
+  say('Abgewehrt!'); schluss();
+}
+function schluss() { schlag = null; mode = 'nachhall'; wait = 0.55; focus = null; hud(); }
+function anflug(dt) {
+  if ((schlag.t += dt) < ANFLUG) return;
+  flash = 0.8; shake = 20; kick = 0.16; Ton.play('explosion'); buzz([60, 30, 90]); react(S.strafe(g)); say('Getroffen! Eine Ladung Pulver verbrennt.');
+  for (let i = 0; i < 22; i++) puffs.push({ sx: tip.x + R(-40, 40), sy: tip.y + R(0, 60), vx: R(-40, 40), vy: -R(5, 60), r: R(6, 17), life: R(0.4, 1.1), max: 1.1, col: any([...smoke(), pal.licht[1]]), screen: true });
+  schluss();
+}
+function feindOrt() {                      // Wurf vom Geschütz zur eigenen Kanone
+  const k = Math.min(1, schlag.t / ANFLUG), a = A.project(schlag.x, schlag.y, schlag.z), e = k * k * (3 - 2 * k) * 0.4 + k * k * 0.6;
+  return { x: a.x + (tip.x - a.x) * e, y: a.y + (tip.y + 14 - a.y) * e - Math.sin(k * 3.1416) * 74, r: 2 + e * 15 };
+}
+function zeichneAnflug() {
+  if (!schlag) return; const p = feindOrt(), x = tip.x, y = tip.y + 8, rest = (AUF[0] + AUF[1]) / 2 - schlag.t, gut = schlag.t >= AUF[0] && schlag.t <= AUF[1], kreis = (r, c, w) => { ctx.fillStyle = c; const n = Math.ceil(r * 5); for (let i = 0; i < n; i++) ctx.fillRect(Math.round(x + Math.cos(i / n * 6.283) * r) - (w >> 1), Math.round(y + Math.sin(i / n * 6.283) * r) - (w >> 1), w, w); };
+  for (let i = 1; i < 6; i++) cloud(p.x + (A.W / 2 - p.x) * -i * 0.02, p.y - i * p.r * 0.35, Math.max(1, p.r * (1 - i * 0.12)), i < 3 ? pal.licht[1] : pal.nebel[2], 0.6 - i * 0.08);
+  A.disc(ctx, p.x, p.y, Math.round(p.r) + 2, pal.licht[1]); A.disc(ctx, p.x, p.y, Math.round(p.r), pal.nacht); A.disc(ctx, p.x - p.r * 0.25, p.y - p.r * 0.25, Math.max(1, Math.round(p.r * 0.45)), pal.robe[4]);
+  if (schlag.zu) return; kreis(27, pal.nacht, 5); kreis(27, gut ? pal.licht[2] : pal.knochen, 3); kreis(27 + Math.max(-9, rest * 72), gut ? pal.licht[2] : pal.robe[5], 2);
 }
 const ballScreen = b => { const p = A.project(b.x, b.y, b.z); return { x: p.x, y: p.y, r: S.BALL_R * p.s }; };   // nur Perspektive
 const flying = b => !b.done && !(b.wait > 0);
@@ -185,6 +221,7 @@ function finish() {
     turned = true; const ev = S.turn(g);
     if (ev.length) { react(ev); wait = 0.25 + dauer() + (g.over ? 1.6 : 0); return; }
   }
+  if (feind.length && !g.over) { schlag = { ...feind.shift(), t: 0 }; mode = 'abwehr'; Ton.play('feind'); if (!geuebt) say('Gegenfeuer! Drück „Abwehr“, wenn der Ring passt.'); hud(); return; }
   if (!S.ready(g, art)) art = 'kugel';
   if (g.over) {
     const how = g.over, rooms = g.rooms.filter(r => !r.up).length, won = how !== 'verloren', titan = g.ort === 'titan';
@@ -225,7 +262,8 @@ function update(real) {
       if (ev.some(e => ['pulver', 'flucht'].includes(e.t))) ruhe = 0.8;
     }
     if (balls.every(b => b.done)) { mode = 'nachhall'; const d = dauer(); wait = g.over ? 2 + d : d ? Math.max(ruhe, d + 0.5) : ruhe; }
-  } else if (mode === 'nachhall' && (wait -= dt) < 0) finish();
+  } else if (mode === 'abwehr') anflug(dt);
+  else if (mode === 'nachhall' && (wait -= dt) < 0) finish();
   const near = mode === 'nachhall' && (g.over || wait > 0.3);   // im Flug steht die Kamera still
   zoom += ((near && !calm ? (viele() ? 1.08 : 1.3) : 1) - zoom) * Math.min(1, dt * (near ? 5 : 7));
   for (const b of bits) {
@@ -272,11 +310,12 @@ function draw() {
   A.paintFar(ctx, t, calm);
   for (let li = 2; li >= 0; li--) {
     const L = S.LAYERS[li], s = L.px, o = A.layerOrigin(li);
-    for (const b of balls) if (flying(b) && b.z >= L.z && (li === 2 || b.z < S.LAYERS[li + 1].z)) drawBall(b);
+    for (const b of balls) if (flying(b) && b.z >= L.z + S.D && (li === 2 || b.z < S.LAYERS[li + 1].z)) drawBall(b);
     A.paintLayer(ctx, g, li, t, calm);
+    for (const b of balls) if (flying(b) && b.z >= L.z && b.z < L.z + S.D) drawBall(b);     // im Raum, durch die Bresche zu sehen
     for (const h of rubble) if (h.layer === li && o.x + h.col * 8 * s < A.W + 9 && o.x + (h.col + 1) * 8 * s > -9) for (let i = 0; i < 22; i++) { const q = Math.round(s * (0.6 + (i * 7 % 5) * 0.12)), x = (i * 37) % 62, hill = (1 - Math.abs(x - 31) / 31) * 1.6; A.chunk(ctx, Math.round(o.x + (h.col * 8 + x / 8) * s), Math.round(o.y - q + 2 - ((i * 5) % 4) / 3 * hill * s), q, i % 7 ? 'stein' : 'holz', li, i); }
     for (const b of bits) if (b.layer === li && b.z > 6 && !(b.rest && b.life < 0.6 && (t * 12 | 0) % 2)) { const p = A.project(b.x, b.y, b.z), q = Math.max(2, Math.round(p.s * b.size)); if (p.y < view.H && p.x > -9 && p.x < A.W + 9) A.chunk(ctx, Math.round(p.x - q / 2), Math.round(p.y - q / 2), q, b.m, li, b.k); }
-    for (const u of puffs) if (!u.screen && (Math.abs(u.z + 0.4 - L.z) < 3 || (li === 0 && u.z < L.z - 3) || (li === 2 && u.z > L.z + 3))) { const p = A.project(u.x, u.y, u.z), k = u.life / u.max; cloud(p.x, p.y, u.r * (1.35 - k * 0.6), u.col, Math.min(1, k * 1.5)); }
+    for (const u of puffs) if (!u.screen && (li === 0 || u.z >= L.z - 1) && (li === 2 || u.z < S.LAYERS[li + 1].z - 1)) { const p = A.project(u.x, u.y, u.z), k = u.life / u.max; cloud(p.x, p.y, u.r * (1.35 - k * 0.6), u.col, Math.min(1, k * 1.5)); }
   }
   for (const r of rings) { const p = A.project(r.x, r.y, r.z), n = Math.round(r.r * 3); ctx.fillStyle = pal.licht[2]; for (let i = 0; i < n; i++) if (grain(i, r.r | 0) + 0.5 < r.life) { const a = i / n * 6.283; ctx.fillRect(Math.round(p.x + Math.cos(a) * r.r), Math.round(p.y + Math.sin(a) * r.r), 2, 2); } }
   if (S.has(g, 'a2')) A.paintSight(ctx, g, t);
@@ -290,6 +329,7 @@ function draw() {
   for (const b of balls) if (flying(b) && b.z < S.LAYERS[0].z) drawBall(b);
   for (const u of puffs) if (u.screen) cloud(u.sx, u.sy, u.r * (1.6 - u.life / u.max), u.col, u.life / u.max * 1.3);
   if (recoil > 0.72) { const r = Math.round(26 * recoil); A.disc(ctx, tip.x, tip.y, r, pal.licht[1]); A.disc(ctx, tip.x, tip.y - 3, Math.round(r * 0.65), pal.licht[2]); }
+  zeichneAnflug();
   drift();
   if (flash > 0 && !calm) { ctx.globalAlpha = flash * 0.3; ctx.fillStyle = pal.licht[2]; ctx.fillRect(0, 0, A.W, view.H); ctx.globalAlpha = 1; }
 
@@ -320,12 +360,13 @@ function drawBall(b) {
   A.disc(ctx, p.x, p.y, r + 1, hot ? pal.licht[1] : pal.nacht); A.disc(ctx, p.x, p.y, r, hot ? pal.licht[2] : pal.eisen[0][1]); A.disc(ctx, p.x - r * 0.25, p.y - r * 0.25, Math.max(1, Math.round(r * 0.55)), hot ? '#ffffff' : pal.eisen[0][3]);
   if (!hot) { ctx.fillStyle = pal.eisen[0][6]; ctx.fillRect(Math.round(p.x - r * 0.55), Math.round(p.y - r * 0.55), 2, 2); }
 }
-function cross() {                        // zeigt den Einschlag bei Windstille; den Wind musst du selbst vorhalten
-  const a = S.aimPoint(g, aim.yaw, aim.pitch, art);
+function cross() {                        // mit Hilfe: Einschlag bei Windstille. Ohne: Rohrrichtung mit Strichleiter, Fall und Wind schätzt du selbst
+  const h = hilfe(), a = h ? S.aimPoint(g, aim.yaw, aim.pitch, art) : S.lineOfSight(aim.yaw, aim.pitch);
   if (S.has(g, 'a1')) for (let i = 2; i < 22; i++) { const q = S.place(g, aim.yaw, aim.pitch, art, a.t * i / 22, 1), e = A.project(q.x, q.y, q.z); ctx.fillStyle = pal.nacht; ctx.fillRect(Math.round(e.x) - 1, Math.round(e.y) - 1, 4, 4); ctx.fillStyle = FEST.reich[1]; ctx.fillRect(Math.round(e.x), Math.round(e.y), 2, 2); }
   const p = A.project(a.x, a.y, a.z), x = Math.round(p.x), y = Math.round(p.y), c = mode === 'zielen' ? pal.knochen : pal.nebel[2];
   const line = (i, j, w, h) => { ctx.fillStyle = pal.nacht; ctx.fillRect(x + i - 1, y + j - 1, w + 2, h + 2); ctx.fillStyle = c; ctx.fillRect(x + i, y + j, w, h); };
-  line(-1, -1, 2, 2); line(-17, -1, 9, 2); line(8, -1, 9, 2); line(-1, -17, 2, 9); line(-1, 8, 2, 9);
+  line(-1, -1, 2, 2); line(-17, -1, 9, 2); line(8, -1, 9, 2); line(-1, -17, 2, 9); if (h) return line(-1, 8, 2, 9);
+  for (let i = 1; i < 9; i++) line(i % 2 ? -3 : -6, i * 12, i % 2 ? 6 : 12, 1);
 }
 function drift() {                        // Asche und Flocken im Wind
   if (calm) return;
@@ -334,9 +375,9 @@ function drift() {                        // Asche und Flocken im Wind
 }
 function statik() {                       // Balken je Raum: Tragkraft, Strich = Einsturzgrenze
   for (const r of g.rooms) {
-    if (!r.up || g.rooms.some(o => o.up && o.layer < r.layer && o.col === r.col && o.row === r.row)) continue;
-    const s = S.LAYERS[r.layer].px, o = A.layerOrigin(r.layer), x = o.x + r.col * S.RW * s + 6; if (x < -60 || x > A.W) continue; const y = o.y - r.row * S.RH * s - 12, w = S.RW * s - 12;
-    const v = clamp(S.strength(r), 0, 1), n = S.needed(g, r);
+    if (!r.up || g.rooms.some(o => o.up && o.layer < r.layer && o.col <= r.col && o.col + o.w >= r.col + r.w && o.row <= r.row && o.row + o.h >= r.row + r.h)) continue;
+    const s = S.LAYERS[r.layer].px, o = A.layerOrigin(r.layer), x = o.x + r.col * S.RW * s + 6; if (x < -60 || x > A.W) continue; const y = o.y - r.row * S.RH * s - 12, w = r.W * s - 12;
+    const v = clamp(S.strength(g, r), 0, 1), n = S.needed(g, r);
     ctx.fillStyle = pal.nacht; ctx.fillRect(x - 2, y - 2, w + 4, 9);
     ctx.fillStyle = v - n > 0.25 ? pal.knochen : v > n ? pal.licht[1] : pal.robe[5]; ctx.fillRect(x, y, Math.round(w * v), 5);
     ctx.fillStyle = pal.robe[5]; ctx.fillRect(x + Math.round(w * n), y - 2, 2, 9);
@@ -346,7 +387,7 @@ function statik() {                       // Balken je Raum: Tragkraft, Strich =
 
 // ---- Eingabe ------------------------------------------------------------
 let drag = null;
-cv.addEventListener('pointerdown', e => { if (mode === 'start' || mode === 'ende') return; fahrt = 0; Ton.wake(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointerdown', e => { if (mode === 'start' || mode === 'ende') return; if (mode === 'abwehr') { abwehr(); return; } fahrt = 0; Ton.wake(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
   const k = A.W / cv.clientWidth, dx = (e.clientX - drag.x) * k, dy = -(e.clientY - drag.y) * k; fahrt = 0;
@@ -369,7 +410,7 @@ $('statik').onclick = () => { xray = !xray; $('statik').setAttribute('aria-press
 $('ton').onclick = () => { Ton.wake(); $('ton').setAttribute('aria-pressed', Ton.toggle()); };
 const begin = () => { $('start').hidden = $('ende').hidden = true; mode = 'zielen'; hud(); cv.focus({ preventScroll: true }); };
 const auf = () => { netz.zeige(); $('baum').hidden = false; $('zu').focus({ preventScroll: true }); };
-function zu() { $('baum').hidden = true; hud(); cv.focus({ preventScroll: true }); if (g.neu) { g.neu = false; if (!calm) fahrt = 4.2; say('Drei Bollwerke, drei Herzen. Bring sie zum Einsturz!'); } }
+function zu() { $('baum').hidden = true; hud(); cv.focus({ preventScroll: true }); if (g.neu) { g.neu = false; if (!calm) fahrt = 4.2; say('Brich Breschen in die Mauern und zerschlag die drei Herzen dahinter!'); } }
 $('baumknopf').onclick = auf; $('zu').onclick = zu;
 const titan = (seed, mood, level) => { reset(seed, mood, level, 'titan'); begin(); g.neu = true; if (profil.punkte > 0) auf(); else zu(); };
 $('los').onclick = () => { Ton.wake(); reset(+query.get('burg') || fresh(), g.mood, 0, 'mark'); begin(); };
@@ -399,7 +440,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function boot(d) {
-  const keep = d?.g && !d.g.over && d.g.ort ? d.g : null, seed = query.get('burg');
+  const keep = d?.g && !d.g.over && d.g.v === 2 ? d.g : null, seed = query.get('burg');
   if (keep) { for (const r of keep.rooms) delete r.weg; keep.fliegt = 0; }
   reset(seed ? +seed : fresh(), +(query.get('stimmung') ?? 0), 0, keep?.ort || 'mark', keep);
   if (keep && d.playing) begin();
@@ -408,4 +449,4 @@ function boot(d) {
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ g, playing: mode !== 'start' && mode !== 'ende' }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
-if (query.has('test')) window.probe = { get g() { return g; }, get mode() { return mode; }, aim, shoot, S, A, bakeAll, profil, netz, waehle, get balls() { return balls; }, stop() { fahrt = 0; } };
+if (query.has('test')) window.probe = { get g() { return g; }, get mode() { return mode; }, aim, shoot, S, A, bakeAll, profil, netz, waehle, get balls() { return balls; }, get schlag() { return schlag; }, feuern(e) { feind.push(e); }, stop() { fahrt = 0; } };
