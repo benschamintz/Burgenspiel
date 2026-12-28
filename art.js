@@ -4,7 +4,7 @@ import { MOODS, FEST, Plate, noise, grain, hash, mix, pack, glyph } from './stil
 
 export let W = 270;
 export const size = (w, h) => { W = w; view.H = h; view.hor = Math.round(h * S.ORT.hor); skyAt = fogAt = -9; };
-const big = () => S.COLS > 9;
+const big = () => S.COLS > 4;
 export const CAM_Y = 6;
 export let mood = MOODS[0];
 export const pal = {};                    // Farben der laufenden Stimmung für game.js
@@ -182,7 +182,8 @@ function frontPlate() {
 // ---- Burg ---------------------------------------------------------------
 const PAD = 3;                  // Platz für Türme oben und Kanten seitlich, in Blöcken
 export const spireOf = r => r.spire?.[0] || 0;
-export const shown = r => r.up || r.weg > 0;     // einstürzende Räume bleiben stehen, bis sie an der Reihe sind
+let zeigK = false;
+export const shown = r => r.up || r.weg > 0 || (zeigK && r.k);     // einstürzende Räume bleiben stehen, bis sie an der Reihe sind
 const baked = [0, 1, 2].map(() => document.createElement('canvas'));
 let walls = [];
 const STEIN = 0, HOLZ = 1, EISEN = 2, LICHT = 3;
@@ -190,6 +191,23 @@ const lit = u => 5.7 - 5.5 * clamp(u, 0, 1) ** 0.72;          // Seitenlicht von
 
 // Jede Ebene ist ein fertiges Bild. Neu gezeichnet werden nur Spalten, in denen sich etwas geändert hat.
 const colSig = (g, li, c) => { let h = 7; for (const r of g.rooms) if (r.layer === li && c >= r.col && c < r.col + r.w && shown(r)) { h = Math.imul(h ^ (r.row * 9 + r.w + 1), 16777619); for (const q of r.cells) h = Math.imul(h ^ (q.hp > 0 ? q.hp + 1 : 0), 16777619); const P = r.plate; h = Math.imul(h ^ ((r.brace ? 5 : 0) + (P ? 10 + P.hp + (P.bolts[0] ? 4 : 0) + (P.bolts[1] ? 8 : 0) : 0)), 16777619); } return h; };
+// Ein kippender Turm wird einmal abgezeichnet und dann als Ganzes gedreht
+export const stuerze = new Map();
+export function schnapp(g, k) {
+  const li = k.layer, s = S.LAYERS[li].px; zeigK = true; bake(g, li); zeigK = false;
+  const rand = 5, x = Math.round((k.x0 - S.LEFT + PAD) * s) - rand, w = Math.round((k.x1 - k.x0) * s) + rand * 2, unten = baked[li].height - k.py * s, h = Math.min(unten, Math.round((k.H + 9) * s)), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const q = c.getContext('2d'); q.fillStyle = pal.stein[li][0];
+  for (const r of g.rooms) if (r.k === k) q.fillRect(rand + (S.roomX(r) - k.x0) * s + 1, h - (S.roomY(r) + r.H - k.py) * s, r.W * s - 2, r.H * s);
+  q.drawImage(baked[li], x, unten - h, w, h, 0, 0, w, h);
+  stuerze.set(k.px + '|' + k.py + '|' + li, { c, fx: k.s > 0 ? w - rand : rand });
+}
+function kippend(ctx, g, li) {
+  for (const k of g.koerper) if (k.layer === li) {
+    const b = stuerze.get(k.px + '|' + k.py + '|' + li), p = project(k.px, k.py, S.LAYERS[li].z); if (!b) continue;
+    const beben = k.th < 0.3 ? Math.round(sin(k.t * 60)) : 0;
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(p.x) + beben, Math.round(p.y)); ctx.rotate(k.s * Math.round(k.th * 60) / 60); ctx.drawImage(b.c, -b.fx, -b.c.height); ctx.restore();
+  }
+}
 export function bake(g, li) {
   const s = S.LAYERS[li].px, w = (S.COLS * S.RW + PAD * 2) * s, h = (S.ROWS * S.RH + S.ORT.top) * s;
   const L = walls[li] ??= { p: new Plate(w, h), sig: [] }, p = L.p;
@@ -357,7 +375,7 @@ export function paintLayer(ctx, g, li, t, calm) {
     const X = o.x + r.col * S.RW * s; if (r.layer !== li || !shown(r) || off(X, r)) continue;
     const Y = o.y - (r.row + r.h) * S.RH * s, H = spireOf(r) * s;
     if (H && (S.cell(r, 3, 5).hp > 0 || S.cell(r, 4, 5).hp > 0)) {      // Banner zeigt den Wind
-      const fx = X + S.RW * s / 2, fy = Y - H, d = g.wind < 0 ? -1 : 1, len = 7 + Math.round(Math.abs(g.wind) * 13);
+      const fx = X + S.RW * s / 2, fy = Y - H, wi = S.windBei(g, S.roomY(r) + r.H + spireOf(r)), d = wi < 0 ? -1 : 1, len = g.winde ? 4 + Math.round(Math.abs(wi) * 22) : 7 + Math.round(Math.abs(wi) * 13);
       ctx.fillStyle = pal.stein[li][1]; ctx.fillRect(Math.round(fx), fy - 7, 1, 10);
       for (let i = 0; i < len; i++) { const y = Math.round(sin(i * 0.5 - (calm ? 0 : t * 7)) * i * 0.13); ctx.fillStyle = pal.robe[i % 5 < 3 ? 5 : 3]; ctx.fillRect(Math.round(fx) + d * (i + 1), fy - 7 + y, 1, Math.max(1, 5 - Math.floor(i / len * 4))); }
     }
@@ -373,6 +391,7 @@ export function paintLayer(ctx, g, li, t, calm) {
     }
   }
   for (const r of g.rooms) if (r.layer === li && r.up && r.content?.kind === 'schild' && r.content.kraft > 0) kuppel(ctx, r, o, s, t, calm);
+  kippend(ctx, g, li);
   for (const v of g.ranken) if (v.layer === li) {      // Ranken über den Mauern
     v.weg.forEach(([gx, gy], i) => {
       if (!S.roomAt(g, li, gx, gy)) return;

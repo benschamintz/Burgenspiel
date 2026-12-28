@@ -47,6 +47,11 @@ label{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin-bottom:10px}l
 #arten i{position:absolute;right:3px;bottom:-1px;font-style:normal;color:var(--knochen);text-shadow:1px 1px 0 var(--nacht),-1px -1px 0 var(--nacht)}
 #arten canvas,.knoten canvas,.thron canvas{display:block;width:24px;height:24px;image-rendering:pixelated;cursor:inherit}
 #baumknopf{position:relative}#baumknopf.neu{border-color:var(--ton);color:var(--ton)}#frei:not(:empty)::before{content:" "}
+#schuss{display:flex;gap:6px;align-items:flex-end}
+#pegel{display:none;position:relative;width:20px;height:168px;border:2px solid var(--matt);background:repeating-linear-gradient(var(--nacht) 0 39px,var(--matt) 39px 41px)}
+[data-physik] #pegel{display:block}#pegel i{position:absolute;inset:auto 0 0;height:var(--ladung,0%);background:var(--ton);box-shadow:0 -3px 0 var(--knochen)}
+#letzte{position:absolute;left:-9px;width:9px;height:3px;background:var(--knochen);translate:0 50%}#letzte[hidden]{display:none}
+[data-physik] #werte span:nth-child(2){display:none}#feuer{touch-action:none;-webkit-touch-callout:none}
 #feuer.abwehr{border-color:#dff4ff;color:#dff4ff}
 #karte{position:absolute;top:80px;left:12px;width:148px;height:auto;border:2px solid var(--matt);image-rendering:pixelated;cursor:pointer;touch-action:none}
 body:not([data-ort=titan]) :is(#karte,#baumknopf){display:none}
@@ -93,14 +98,14 @@ body:not([data-ort=titan]) :is(#karte,#baumknopf){display:none}
       <button id="statik" aria-pressed="false">Statik</button>
       <button id="baumknopf">Baum<span id="frei"></span></button>
     </div>
-    <button id="feuer"><span id="feuertext">Feuer</span></button>
+    <div id="schuss"><div id="pegel" aria-hidden="true"><i></i><b id="letzte" hidden></b></div><button id="feuer"><span id="feuertext">Feuer</span></button></div>
   </div>
   <section class="tafel" id="start">
     <h1>Schussprobe</h1>
-    <p>Ziehen zum Zielen. Das Kreuz zeigt nur, wohin das Rohr weist: Fall und Wind schätzt du selbst. Dein letzter Schuss bleibt als Punktspur stehen.</p>
+    <p>Ziehen zum Zielen. Das Kreuz zeigt nur, wohin das Rohr weist: Fall und Wind schätzt du selbst. Die Einschlagstelle bleibt markiert.</p>
     <div class="level">
       <button class="haupt" id="los2"><b>Titanenburg</b><span>Rund 90 Räume, Säle, Brücken und feindliche Geschütze. Drei Herzen, Skillbaum mit sechs neuen Geschossen</span></button>
-      <button id="los"><b>Grenzmark</b><span>Die kleine Burg: zehn Räume, nur die Eisenkugel. Zum Einschießen mit Zielhilfe</span></button>
+      <button id="los"><b>Grenzmark</b><span>Neue Physik: Pulver laden, Wind je Höhe, kippende Türme. Kleinere Burg, nur die Eisenkugel</span></button>
     </div>
   </section>
   <section class="tafel" id="baum" hidden>
@@ -114,7 +119,7 @@ body:not([data-ort=titan]) :is(#karte,#baumknopf){display:none}
     <p id="bilanz"></p>
     <div class="reihe"><button class="haupt" id="neu">Neue Burg</button><button id="nochmal">Gleiche Burg</button><button id="zurueck">Andere Burg wählen</button></div>
     <details><summary>Werte verstellen</summary>
-      <label for="w-speed">Kugeltempo <output id="o-speed"></output><input id="w-speed" type="range" min="34" max="75" step="1"></label>
+      <label for="w-speed">Kugeltempo <output id="o-speed"></output><input id="w-speed" type="range" min="34" max="80" step="1"></label>
       <label for="w-gravity">Fallkraft <output id="o-gravity"></output><input id="w-gravity" type="range" min="6" max="24" step="0.5"></label>
       <label for="w-wind">Windstärke <output id="o-wind"></output><input id="w-wind" type="range" min="0" max="14" step="0.5"></label>
       <label for="w-blast">Sprengradius <output id="o-blast"></output><input id="w-blast" type="range" min="1.6" max="4" step="0.1"></label>

@@ -27,9 +27,17 @@ sie Block für Block auseinander. Reines Canvas 2D mit ES-Modulen, ohne Build un
 - **Herzen** sind geschützt, bis die Vorderwand offen ist. Aus einem angeschlagenen, noch stehenden Raum fliehen sie nach
   nebenan (höchstens zweimal). Stürzt der Raum ein, ist das Herz verloren. Mit dem Herzen fällt sein Turm.
 - **Zielen:** Das Kreuz zeigt nur die Rohrrichtung mit Strichleiter, Fall und Wind schätzt man selbst. Zielhilfe gibt es
-  auf der ersten Grenzmark und mit dem Skill „Sternenbahn“. Flugbahn: Wurfparabel ab Mündung, Wind beschleunigt gleichmäßig.
+  nur mit dem Skill „Sternenbahn“. Flugbahn: Wurfparabel ab Mündung, Wind beschleunigt gleichmäßig.
 - **Drohne:** lenkbar, gleitet durch Runenschilde und zündet durch eine Bresche mitten im Raum gegen alle Wände.
-- **Grenzmark:** 10 Räume, 21 Schüsse, je Sieg zwei weniger und eine Bewehrung mehr. Einstürze und Volltreffer sind gratis.
+- **Grenzmark:** 28 Räume, 18 Schüsse, je Sieg zwei weniger und eine Bewehrung mehr. Einstürze und Volltreffer sind gratis.
+  Hier wird die Physik erprobt (`physik: true` in `ORTE`), die Titanenburg nutzt sie noch nicht:
+  - **Pulver:** Feuer gedrückt halten, der Pegel steigt und fällt, Loslassen schießt. Die Ladung bestimmt Tempo (halb bis voll)
+    und Sprengradius. Wegziehen oder Escape bricht ab. Ein Strich am Pegel zeigt die letzte Ladung.
+  - **Höhenwind:** vier Luftschichten (`g.winde`), dazwischen fließend. Abzulesen an Bannern und treibender Asche, keine Zahl.
+  - **Kippende Türme:** Fehlen die Mauern auf einer Seite, kippt alles darüber dorthin (`neigung`, `sturz`, `tick`). Der Turm
+    dreht sich um seine Fußkante, stützt ein Nachbar, erst über dessen Dach. Was er trifft, bekommt Wucht nach Tempo und
+    Masse ab, auch Kettenreaktionen. Gleichmäßig geschwächte Räume sacken in sich zusammen. Schiefe Last trägt schlechter.
+    Vorher rieselt Staub, die Statik-Ansicht zeigt die Fallrichtung mit einem Pfeil.
 - **Titanenburg:** rund 90 Räume, 34 Schüsse, drei Herzen mit je vier Leben, je Schuss höchstens eine Wunde. Gratis sind
   Treffer auf Herzen, Helden, Pulver und Anlagen. Skillpunkte: 3 zum Start, 1 je Held und Anlage, 2 je Herz, 1 je 10 Einstürze.
   Skills und Stufe bleiben im Browser gespeichert (`localStorage`).

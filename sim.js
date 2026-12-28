@@ -9,9 +9,10 @@ export const GLUT_BLOCKS = 45;          // so viele Blöcke laden eine Glutkugel
 // ---- Schauplätze --------------------------------------------------------
 // px = Blockgröße je Ebene auf dem Bildschirm (ganzzahlig), z folgt daraus. crag = Felskrone unter der Burg.
 export const ORTE = {
-  mark: { name: 'Grenzmark', cols: 3, rows: 3, px: [8, 7, 6], shots: 21, least: 15, pan: 0.6, tilt: 60, hor: 0.475, top: 17,
-    limit: { yaw: 0.36, pitchMin: -0.04, pitchMax: 0.52 }, crag: { z: 38, half: 16, depth: 16, back: 58 },
-    tune: { speed: 38, gravity: 20, wind: 7, blast: 2.9 } },
+  // physik: Pulver wird geladen, Wind weht je Höhe anders, Türme kippen. Erprobung, bevor die Titanenburg folgt.
+  mark: { name: 'Grenzmark', physik: true, cols: 5, rows: 5, px: [7, 6, 5], shots: 18, least: 12, pan: 0.75, tilt: 90, hor: 0.52, top: 20,
+    limit: { yaw: 0.6, pitchMin: -0.06, pitchMax: 0.98 }, crag: { z: 43, half: 24, depth: 18, back: 70 },
+    tune: { speed: 62, gravity: 20, wind: 11, blast: 2.9 } },
   titan: { name: 'Titanenburg', cols: 11, rows: 10, px: [7, 6, 5], shots: 34, least: 28, pan: 0.85, tilt: 120, hor: 0.55, top: 27,
     limit: { yaw: 0.92, pitchMin: -0.06, pitchMax: 0.98 }, crag: { z: 43, half: 48, depth: 18, back: 70 },
     tune: { speed: 58, gravity: 20, wind: 11, blast: 2.9 } },
@@ -72,8 +73,7 @@ function makeRoom(layer, col, row, wand = 'fenster', spire = null, w = 1, h = 1)
 export function newGame(seed, level = 0, ort = 'mark', skills = {}) {   // level = bisherige Siege in Folge
   use(ort);
   const rand = rng(seed), pick = list => list[Math.floor(rand() * list.length)];
-  const g = { v: 2, seed, level, ort, skills, max: Math.max(ORT.least, ORT.shots - level * 2), rooms: ort === 'mark' ? mark(pick, level) : titan(rand, pick, level), seiten: {},
-    hilfe: ort === 'mark' && !level,       // nur auf der ersten Burg rechnet das Fadenkreuz den Fall ein
+  const g = { v: 3, seed, level, ort, skills, max: Math.max(ORT.least, ORT.shots - level * 2), koerper: [], rooms: ort === 'mark' ? mark(rand, pick, level) : titan(rand, pick, level), seiten: {},
     shots: 0, wind: 0, glut: 0, over: null, fliegt: 0, frei: false, cd: {}, ranken: [], gefallen: 0, roll: Math.floor(rand() * 1e9) };
   for (const r of g.rooms) if (r.wand !== 'bruecke') for (const k of kanten(r)) g.seiten[k] ??= Array(D * RH).fill(2);
   for (const r of g.rooms) r.voll = carrying(g, r);
@@ -87,19 +87,23 @@ const kante = (layer, col, row) => `${layer}|${col}|${row}`;
 const kanten = r => Array.from({ length: r.h * 2 }, (_, i) => kante(r.layer, r.col + (i % 2) * r.w, r.row + (i >> 1)));
 const brace = () => ({ hp: 3, seen: false }), plate = () => ({ hp: 3, bolts: [true, true] });
 
-function mark(pick, level) {
-  const spires = { 212: [14, 2.7], 111: [7, 2.3], '021': [9, 2.7] };
-  const rooms = [[0, 0, 0], [0, 1, 0], [0, 2, 0], [0, 2, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 0], [2, 1, 1], [2, 1, 2]]
-    .map(([l, c, r]) => makeRoom(l, c, r, l === 0 && c === 1 ? 'tor' : 'fenster', spires[`${l}${c}${r}`]));
-  const at = id => rooms.find(r => r.id === id), heart = at(pick(['100', '110', '211']));
-  heart.content = { kind: 'herz', hp: 2 };
-  for (const id of ['000', '021', '111']) at(id).content = { kind: 'held', hp: 1 };
-  at('020').content = { kind: 'pulver', hp: 1 };
-  // Verstärkungen sind begrenzt: anfangs zwei Bewehrungen, je Sieg eine mehr (höchstens fünf), eine Panzerplatte
-  heart.brace = brace();
-  const spots = ['020', '111', '000', '010', '021', '210'];
-  for (let i = 0; i < 1 + Math.min(level, 3); i++) { const id = pick(spots); spots.splice(spots.indexOf(id), 1); at(id).brace ??= brace(); }
-  at('020').plate = plate();
+// Grenzmark: Türme neben Mauern und einem Saal, damit etwas zum Umwerfen und zum Draufwerfen da ist
+const MARK = [
+  ['T...T', 'T...T', 'TMOMT'],
+  ['.T...', '.TBBT', '.THHT', 'MTHHT'],
+  ['..T..', '..T..', '..T..', '.MTT.', '.MTT.'],
+];
+function mark(rand, pick, level) {
+  const rooms = bauplan(MARK, rand, () => 0);
+  for (const r of rooms) if (r.spire) r.spire = r.layer === 2 && r.col === 2 ? [16, 3] : r.layer === 0 ? [9, 2.7] : [11, 2.8];
+  const at = id => rooms.find(r => r.id === id), put = (id, kind, hp) => { at(id).content = { kind, hp }; };
+  const heart = pick(['222', '223', '112']); put(heart, 'herz', 3); at(heart).cells = makeRoom(0, 0, 0).cells; at(heart).wand = 'fenster';
+  put(pick(['001', '041']), 'held', 1); put(pick(['120', '142']), 'held', 1); put(pick(['210', '230'].filter(id => at(id))), 'held', 1);
+  put('030', 'pulver', 1); at('030').plate = plate();
+  // Bewehrungen im Fuß der Türme: anfangs zwei, je Sieg eine mehr (höchstens fünf)
+  const spots = ['000', '040', '110', '140', '220', '221'];
+  for (let i = 0; i < Math.min(5, 1 + level); i++) { const id = pick(spots); spots.splice(spots.indexOf(id), 1); at(id).brace = brace(); }
+  at(heart).brace ??= brace();
   return rooms;
 }
 
@@ -112,9 +116,9 @@ const PLAN = [
   ['.t.......t.', '.TBBT.TBBT.', '.T..T.T..T.', '.TMMKKKMMT.', 'MTMMKKKMMTM', 'MTMMMMMMMTM'],
   ['.....T.....', '.....T.....', '...t.T.t...', '...TBTBT...', '...T.T.T...', '..mT.T.Tm..', '.MMTPPPTMM.', '.MMTPPPTMM.', '.MMTMMMTMM.', '.MMTMMMTMM.'],
 ];
-function titan(rand, pick, level) {
+function bauplan(plaene, rand, teil) {
   const rooms = [];
-  PLAN.forEach((plan, l) => {
+  plaene.forEach((plan, l) => {
     const n = plan.length, seen = new Set(), at = (c, r) => plan[n - 1 - r]?.[c] ?? '.';
     for (let c = 0; c < COLS; c++) for (let r = 0; r < n; r++) {
       const q = at(c, r); if (q === '.' || seen.has(c + ',' + r)) continue;
@@ -123,10 +127,14 @@ function titan(rand, pick, level) {
       if ('HJKPB'.includes(q)) { while (at(c + w, r) === q) w++; while (at(c, r + h) === q) h++; }
       for (let i = 0; i < w * h; i++) seen.add((c + i % w) + ',' + (r + Math.floor(i / w)));
       const wand = q === 'O' ? 'tor' : q === 'B' ? 'bruecke' : q === 'K' ? 'dom' : w > 1 ? 'saal' : ['fenster', 'schlitz', 'blind', 'fenster', 'schlitz'][Math.floor(rand() * 5)];
-      const room = makeRoom(l, c, r, wand, null, w, h); room.turm = q === 'T' || q === 't'; room.teil = teilOf(room); rooms.push(room);
+      const room = makeRoom(l, c, r, wand, null, w, h); room.turm = q === 'T' || q === 't'; room.teil = teil(room); rooms.push(room);
     }
   });
   for (const r of rooms) if (r.turm && !rooms.some(o => o.layer === r.layer && o.col === r.col && o.row === r.row + 1)) r.spire = l3(r);
+  return rooms;
+}
+function titan(rand, pick, level) {
+  const rooms = bauplan(PLAN, rand, teilOf);
   const seen = (r, luft = 0) => !rooms.some(o => o.layer < r.layer && o.col < r.col + r.w && o.col + o.w > r.col && o.row < r.row + r.h && o.row + o.h + luft > r.row);   // von vorn zu sehen
   const klar = list => { const k = list.filter(r => seen(r, 1)); return k.length ? k : list; };       // am liebsten ganz frei über den Zinnen davor
   const free = f => rooms.filter(r => !r.content && !['tor', 'bruecke'].includes(r.wand) && f(r));
@@ -155,8 +163,17 @@ export const has = (g, id) => !!g.skills?.[id];
 export function nextWind(g) {
   const w = g.wind * 0.4 + (chance(g) * 2 - 1) * 0.9;
   g.wind = Math.max(-1, Math.min(1, w));
+  if (ORT.physik) {                        // vier Luftschichten, oben meist kräftiger; die untere treibt Rauch und Asche
+    const alt = g.winde || [0, 0, 0, 0]; g.winde = alt.map((v, i) => Math.max(-1, Math.min(1, v * 0.35 + (i ? g.wind * 0.35 : 0) + (chance(g) * 2 - 1) * (0.55 + i * 0.15)))); g.wind = g.winde[0];
+  }
 }
-export const windOf = g => g.wind * TUNE.wind * (has(g, 'u2') ? 0.5 : 1);
+export const SCHICHT = 10;                 // Höhe einer Luftschicht in Blöcken
+export const windBei = (g, y) => {         // −1…1, zwischen den Schichten fließend
+  if (!g.winde) return g.wind;
+  const k = Math.max(0, Math.min(g.winde.length - 1, y / SCHICHT)), i = Math.min(g.winde.length - 2, Math.floor(k));
+  return g.winde[i] + (g.winde[i + 1] - g.winde[i]) * (k - i);
+};
+export const windOf = (g, y = 0) => windBei(g, y) * TUNE.wind * (has(g, 'u2') ? 0.5 : 1);
 
 export const deckt = (r, c, w) => r.up && c >= r.col && c < r.col + r.w && w >= r.row && w < r.row + r.h;
 export const roomAt = (g, layer, gx, gy) => {
@@ -167,7 +184,12 @@ export const cell = (r, x, y) => r.cells[y * r.W + x];
 export const roomX = r => LEFT + r.col * RW;
 export const roomY = r => r.row * RH;
 export const mid = r => ({ x: roomX(r) + r.W / 2, y: roomY(r) + r.H / 2 });
-export const contentPos = r => ({ x: roomX(r) + r.W / 2, y: roomY(r) + (r.content?.kind === 'herz' ? 2.8 : 1.6), r: 1.5 });
+export const contentPos = r => ({ ...gekippt(r.k, roomX(r) + r.W / 2, roomY(r) + (r.content?.kind === 'herz' ? 2.8 : 1.6)), r: 1.5 });
+export function gekippt(k, x, y) {        // wo ein Punkt eines kippenden Turms gerade ist
+  if (!k) return { x, y };
+  const a = k.s * k.th, c = Math.cos(a), n = Math.sin(a), X = x - k.px, Y = y - k.py;
+  return { x: k.px + X * c + Y * n, y: k.py - X * n + Y * c };
+}
 export const TIEF = D / 2;                // so weit hinter der Vorderwand steht der Inhalt
 
 // ---- Statik -------------------------------------------------------------
@@ -184,8 +206,8 @@ export function carrying(g, r) {
   return n;
 }
 const above = (g, r) => g.rooms.filter(o => o.up && o.layer === r.layer && o.col < r.col + r.w && o.col + o.w > r.col && o.row > r.row).length;
-export const strength = (g, r) => carrying(g, r) / r.voll;
-export const needed = (g, r) => (r.wand === 'bruecke' ? 0.8 : Math.min(0.62, (g.ort === 'titan' ? 0.45 : 0.5) + 0.03 * above(g, r)) + (r.w > 1 ? 0.04 : 0)) + (has(g, 's2') ? 0.08 : 0);
+export const strength = (g, r) => carrying(g, r) / r.voll * (ORT.physik ? 1 - 0.7 * Math.abs(neigung(g, r)) : 1);   // schiefe Last trägt schlechter
+export const needed = (g, r) => (r.wand === 'bruecke' ? 0.8 : Math.min(0.62, (g.ort === 'titan' ? 0.45 : 0.5) + 0.03 * above(g, r)) + (r.w > 1 ? 0.04 : 0) - (ORT.physik && r.row === 0 ? 0.08 : 0)) + (has(g, 's2') ? 0.08 : 0);
 
 const neben = (g, r, west) => g.rooms.find(o => o.layer === r.layer && deckt(o, west ? r.col - 1 : r.col + r.w, r.row));
 const unten = (g, r) => { let n = 0; for (let c = r.col; c < r.col + r.w; c++) if (r.row === 0 || g.rooms.some(o => o.layer === r.layer && deckt(o, c, r.row - 1))) n++; return n; };
@@ -206,9 +228,82 @@ function settle(g, ev) {
         if (!r.brace.holds) { r.brace.holds = true; ev.push({ t: 'haelt', r }); }
         continue;
       }
-      if (weak || floating) { collapse(g, r, ev); again = true; }
+      if (weak || floating) { ORT.physik ? stuerze(g, r, ev) : collapse(g, r, ev); again = true; }
     }
   }
+}
+
+// ---- Kippende Türme -----------------------------------------------------
+// Wohin sich ein Raum neigt: −1 links … 1 rechts. Er fällt zu der Seite, auf der die Mauern fehlen.
+export function neigung(g, r) {
+  if (r.wand === 'bruecke') return 0;
+  let sum = 0, n = 0; const da = (x, ok) => { if (ok) { sum += x; n++; } };
+  const steht = (h, fest) => { let gap = 0; for (let y = 0; y < h; y++) if ((gap = fest(y) ? 0 : gap + 1) > 1) return false; return true; };
+  for (let x = 0; x < r.W; x++) { const X = (x + 0.5) / r.W * 2 - 1; da(X, steht(r.H, y => cell(r, x, y).hp > 0 && cell(r, x, y).m !== 'glas')); da(X, steht(r.H, y => r.back[y * r.W + x] > 0)); }
+  for (const [c, X] of [[r.col, -1], [r.col + r.w, 1]]) for (let d = 0; d < D; d++) da(X, steht(r.H, y => g.seiten[kante(r.layer, c, r.row + Math.floor(y / RH))][(y % RH) * D + d] > 0));
+  return n ? -sum / n : 0;
+}
+// Alles, was ohne r keinen Halt mehr hat
+function last(g, r) {
+  const teile = [r]; r.up = false;
+  for (let again = true; again;) { again = false; for (const o of g.rooms) if (o.up && o.layer === r.layer && o.row > r.row && o.wand !== 'bruecke' && haltlos(g, o)) { o.up = false; teile.push(o); again = true; } }
+  for (const o of teile) o.up = true;
+  return teile;
+}
+export const KIPP = 0.1;                   // ab dieser Neigung kippt der Turm, sonst sackt er in sich zusammen
+export function sturz(g, r) {              // Vorhersage: was kippt wohin, was bricht nur ein?
+  const teile = last(g, r), n = neigung(g, r), s = n > 0 ? 1 : -1, x0 = Math.min(...teile.map(roomX)), x1 = Math.max(...teile.map(o => roomX(o) + o.W));
+  if (Math.abs(n) < KIPP) return { oben: [], teile };
+  // Auf der Fallseite stützt ein Nachbar: Gekippt wird erst über seinem Dach
+  let b = r.row; const c = s > 0 ? Math.round((x1 - LEFT) / RW) : Math.round((x0 - LEFT) / RW) - 1;
+  for (let o; (o = g.rooms.find(q => q.layer === r.layer && q.wand !== 'bruecke' && !teile.includes(q) && deckt(q, c, b)));) b = o.row + o.h;
+  const oben = teile.filter(o => o.row >= b); if (!oben.length) return { oben, teile };
+  const top = Math.max(...oben.map(o => roomY(o) + o.H)), H = top - b * RH + Math.max(0, ...oben.map(o => (roomY(o) + o.H === top && o.spire?.[0]) || 0));
+  if (H < (x1 - x0) * 1.3) return { oben: [], teile };
+  return { oben, teile, s, n, k: { layer: r.layer, ids: oben.map(o => o.id), s, px: s > 0 ? x1 : x0, py: b * RH, x0, x1, H, m: oben.reduce((q, o) => q + o.w * o.h, 0), th: 0, om: 0.12 + Math.abs(n) * 0.5, n: 0, t: 0 } };
+}
+function stuerze(g, r, ev) {
+  const { oben, teile, k } = sturz(g, r);
+  for (const o of teile) if (!oben.includes(o)) collapse(g, o, ev);
+  if (!oben.length) return;
+  for (const o of oben) { o.up = false; o.k = k; o.brace = o.plate = null; }
+  g.koerper.push(k); g.gekippt = (g.gekippt || 0) + 1; ev.push({ t: 'kippt', k, layer: k.layer });
+}
+// Ein Turm dreht sich um seine Fußkante wie ein gefällter Baum. Was er trifft, bekommt seine Wucht ab.
+export function tick(g, dt) {
+  const ev = []; if (!g.koerper.length) return ev;
+  const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+  for (let i = 0; i < n; i++) for (const k of [...g.koerper]) {
+    k.t += h; k.om += 1.5 * TUNE.gravity / k.H * Math.sin(k.th + 0.05) * h; k.th += k.om * h;
+    const hit = new Map(); let boden = false;
+    for (let d = 2; d <= k.H; d += 0.5) {
+      const x = k.px + k.s * (d * Math.sin(k.th) + 0.05), y = k.py + d * Math.cos(k.th), r = roomAt(g, k.layer, x - LEFT, y);
+      if (r) hit.set(r, [...(hit.get(r) || []), { x, y, d }]); else if (y < 0.2 && Math.abs(x) < CRAG.half) boden = true;
+    }
+    let bricht = false;
+    for (const [r, p] of hit) {
+      const v = k.om * p.reduce((q, o) => q + o.d, 0) / p.length, R = Math.min(7, 1.6 + 0.16 * v * Math.sqrt(k.m));
+      for (const o of p.filter((_, j) => j % 8 === 0)) wucht(g, r, o.x, o.y, R, ev);
+      const m = p[p.length >> 1]; ev.push({ t: 'schlag', layer: k.layer, x: m.x, y: m.y, R, v });
+      if (r.wand === 'bruecke') r.faellt = true;
+      if (r.brace && R > 4) breakBrace(r, ev); if (r.plate && R > 3) breakPlate(r, ev);
+    }
+    if (hit.size) { settle(g, ev); k.n++; bricht = k.n > 6 || [...hit.keys()].some(r => r.up); k.om *= 0.6; }
+    if (bricht || boden || k.th > 2.3) zerschelle(g, k, ev, boden);
+  }
+  if (!g.koerper.length) judge(g, ev);
+  return ev;
+}
+function wucht(g, r, x, y, R, ev) {        // stumpfer Schlag durch die ganze Raumtiefe
+  for (let cy = 0; cy < r.H; cy++) for (let cx = 0; cx < r.W; cx++) { const d = Math.hypot(roomX(r) + cx + 0.5 - x, roomY(r) + cy + 0.5 - y); if (d < R) { hurt(g, r, cx, cy, d < R * 0.7 ? 3 : 1, ev); hurtBack(g, r, cx, cy, d < R * 0.7 ? 3 : 1, ev); } }
+  if (r.wand !== 'bruecke') for (const c of [r.col, r.col + r.w]) for (let w = r.row; w < r.row + r.h; w++) for (let cy = 0; cy < RH; cy++) if (Math.hypot(LEFT + c * RW - x, w * RH + cy + 0.5 - y) < R) for (let d = 0; d < D; d++) hurtSide(g, r.layer, c, w, d, cy, 3, ev);
+}
+function zerschelle(g, k, ev, boden) {
+  g.koerper.splice(g.koerper.indexOf(k), 1);
+  const rs = g.rooms.filter(r => r.k === k);
+  ev.push({ t: 'zerschellt', layer: k.layer, k: { ...k }, ids: k.ids, boden });
+  for (const r of rs) { g.gefallen++; if (r.content) kill(g, r, ev, 99); }
+  for (const r of rs) delete r.k;
 }
 
 function collapse(g, r, ev) {
@@ -379,14 +474,15 @@ export function strafe(g) {                // ein feindlicher Treffer verbrennt 
 export const known = (g, art) => art === 'kugel' || has(g, art);
 export const ready = (g, art) => known(g, art) && !(g.cd[art] > 0);
 
-export function fire(g, yaw, pitch, art = 'kugel') {   // gibt alle Geschosse dieses Schusses zurück
+export const tempo = (art, kraft) => TUNE.speed * ARTEN[art].tempo * (ORT.physik ? 0.5 + 0.5 * kraft : 1);   // kraft = Pulverladung 0…1
+export function fire(g, yaw, pitch, art = 'kugel', kraft = 1) {   // gibt alle Geschosse dieses Schusses zurück
   if (!ready(g, art)) art = 'kugel';
   g.shots++; g.frei = false; g.salve = (g.salve || 0) + 1;
   for (const k in g.cd) if (g.cd[k] > 0) g.cd[k]--;
   const A = ARTEN[art]; if (A.cd) g.cd[art] = A.cd - (has(g, 'u3') ? 1 : 0);
   const make = (dy = 0, dp = 0, wait = 0) => {
-    const s = TUNE.speed * A.tempo, d = direction(yaw + dy, pitch + dp);
-    return { ...muzzle(yaw, pitch), art, glut: g.glut >= 1 && !dy && !wait, vx: s * d.x, vy: s * d.y, vz: s * d.z, t: 0, wait, hops: 0, done: false };
+    const s = tempo(art, kraft), d = direction(yaw + dy, pitch + dp);
+    return { ...muzzle(yaw, pitch), art, kraft, glut: g.glut >= 1 && !dy && !wait, vx: s * d.x, vy: s * d.y, vz: s * d.z, t: 0, wait, hops: 0, done: false };
   };
   const b = [make()];
   if (art === 'kugel' && has(g, 'u1')) b.push(make(0, -0.05, 0.14));
@@ -408,11 +504,11 @@ export function step(g, b, dt) {
   if (b.done) return ev;
   if (b.wait > 0 && (b.wait -= dt) > 0) return ev;
   const A = ARTEN[b.art], n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n, end = LAYERS.at(-1).z + 22;
-  const ax = windOf(g) * A.wind, ay = -TUNE.gravity * A.fall;    // gleichmäßig beschleunigte Bewegung: Wurfparabel
+  const ay = -TUNE.gravity * A.fall;       // Wurfparabel, dazu der Wind der jeweiligen Höhe
   for (let i = 0; i < n && !b.done; i++) {
     b.t += h;
     if (b.hop) { hop(g, b, h, ev); continue; }
-    const o = { x: b.x, y: b.y, z: b.z };
+    const o = { x: b.x, y: b.y, z: b.z }, ax = windOf(g, b.y) * A.wind;
     b.x += b.vx * h + ax * h * h / 2; b.y += b.vy * h + ay * h * h / 2; b.z += b.vz * h;
     b.vx += ax * h; b.vy += ay * h;
     for (let li = 0; li < LAYERS.length && !b.done && !b.hop; li++) {
@@ -431,7 +527,7 @@ export function step(g, b, dt) {
     settle(g, ev);
     if (b.spent) g.glut = 0;               // Glutkugel lädt sich nicht selbst wieder auf
     // Ein wirkungsvoller Treffer kostet kein Pulver
-    if (!g.frei && ev.some(e => (g.ort === 'titan' ? ['held', 'herz', 'angeschlagen', 'pulver', 'anlage'] : ['einsturz', 'pulver', 'held', 'angeschlagen']).includes(e.t))) { g.frei = true; g.shots--; ev.push({ t: 'geschenkt' }); }
+    if (!g.frei && ev.some(e => (g.ort === 'titan' ? ['held', 'herz', 'angeschlagen', 'pulver', 'anlage'] : ['einsturz', 'kippt', 'pulver', 'held', 'angeschlagen']).includes(e.t))) { g.frei = true; g.shots--; ev.push({ t: 'geschenkt' }); }
     judge(g, ev);
   }
   return ev;
@@ -520,7 +616,7 @@ function drinnen(g, b, li, o, ev) {
 
 // Wirkung im Ziel, je nach Geschoss; tief = wie weit hinter der Vorderwand
 function impact(g, b, r, layer, ev, tief) {
-  const { x, y, art } = b, k = b.glut ? 1.7 : 1, R = TUNE.blast, w = wound(g, b);
+  const { x, y, art } = b, k = b.glut ? 1.7 : 1, R = TUNE.blast * (ORT.physik ? 0.75 + 0.4 * b.kraft : 1), w = wound(g, b);
   if (art === 'kugel') {
     blast(g, layer, x, y, R * k, ev, 3, tief);
     if (b.glut) wounds(g, layer, x, y, tief, 3, w, ev);
@@ -584,11 +680,11 @@ function hop(g, b, h, ev) {
   next(g, b, r);
 }
 
-export const heroesLeft = g => g.rooms.filter(r => r.up && r.content?.kind === 'held').length;
-export const heartLeft = g => g.rooms.reduce((n, r) => n + (r.up && r.content?.kind === 'herz' ? r.content.hp : 0), 0);
+export const heroesLeft = g => g.rooms.filter(r => (r.up || r.k) && r.content?.kind === 'held').length;
+export const heartLeft = g => g.rooms.reduce((n, r) => n + ((r.up || r.k) && r.content?.kind === 'herz' ? r.content.hp : 0), 0);
 
 function judge(g, ev) {
-  if (g.over) return;
+  if (g.over || g.koerper?.length) return;     // erst urteilen, wenn alles liegt
   if (!heartLeft(g)) g.over = 'herz';
   else if (!heroesLeft(g)) g.over = 'helden';
   else if (g.shots >= g.max && g.fliegt <= 0) g.over = 'verloren';
@@ -626,11 +722,17 @@ export function lineOfSight(yaw, pitch) {
   return { x: m.x + d.x * k, y: m.y + d.y * k, z: LAYERS[1].z };
 }
 
+// Bahn mit Höhenwind, Schritt für Schritt bis zur Tiefe z
+function flug(g, yaw, pitch, art, kraft, z) {
+  const A = ARTEN[art], d = direction(yaw, pitch), v = tempo(art, kraft), h = 1 / 180, b = { ...muzzle(yaw, pitch), vx: v * d.x, vy: v * d.y };
+  for (let t = (z - b.z) / (v * d.z); t > 0; t -= h) { const q = Math.min(h, t), ax = windOf(g, b.y) * A.wind, ay = -TUNE.gravity * A.fall; b.x += b.vx * q + ax * q * q / 2; b.y += b.vy * q + ay * q * q / 2; b.vx += ax * q; b.vy += ay * q; }
+  return b;
+}
 // Richtung, mit der das Geschoss (x, y) in der Tiefe tief auf Ebene layer trifft (für Tests)
-export function solve(g, layer, x, y, art = 'kugel', tief = 0) {
-  let yaw = 0, pitch = 0.1;
+export function solve(g, layer, x, y, art = 'kugel', tief = 0, kraft = 1) {
+  let yaw = 0, pitch = 0.1; const z = LAYERS[layer].z + tief;
   for (let i = 0; i < 60; i++) {
-    const t = (LAYERS[layer].z + tief - muzzle(yaw, pitch).z) / (TUNE.speed * ARTEN[art].tempo * direction(yaw, pitch).z), p = place(g, yaw, pitch, art, t, 1);
+    const p = ORT.physik ? flug(g, yaw, pitch, art, kraft, z) : place(g, yaw, pitch, art, (z - muzzle(yaw, pitch).z) / (tempo(art, 1) * direction(yaw, pitch).z), 1);
     yaw += (x - p.x) / 75; pitch += (y - p.y) / 75;
   }
   return { yaw, pitch };

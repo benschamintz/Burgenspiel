@@ -17,6 +17,7 @@ const query = new URLSearchParams(location.search);
 let g, balls = [], art = 'kugel', bits = [], puffs = [], rings = [], rubble = [], mark = null, focus = null;
 let mode = 'start', t = 0, shake = 0, kick = 0, recoil = 0, flash = 0, wait = 0, stop = 0, slow = 0, zoom = 1, xray = false, tip = { x: 135, y: 400 }, msgT = 0, turned = false, fahrt = 0, budget = 1, grollen = 0;
 const blick = { yaw: 0, pitch: 0.24 };
+let laden = null, ladung = 0, letzte = null, rieselT = 0;   // Pulver: laufendes Laden, Stand 0…1, Ladung des letzten Schusses
 let feind = [], schlag = null, geuebt = false;   // feindliche Kugeln in der Warteschlange und die gerade anfliegende
 let storm = { next: 4, k: 0, x: 0, on: 0 };
 const aim = { yaw: 0, pitch: 0.24 };
@@ -33,8 +34,8 @@ function reset(seed, moodNo, level, ort, saved) {
   g.mood ??= moodNo;
   fit(); A.setMood(g.mood);
   document.documentElement.style.setProperty('--ton', pal.ui);
-  document.body.dataset.ort = g.ort;
-  balls = []; feind = []; schlag = null; mark = focus = null; bits = []; puffs = []; rings = []; rubble = []; zoom = 1; wait = stop = slow = fahrt = 0; art = 'kugel';
+  document.body.dataset.ort = g.ort; document.body.toggleAttribute('data-physik', !!S.ORT.physik);
+  balls = []; feind = []; schlag = null; laden = null; ladung = 0; letzte = null; A.stuerze.clear(); mark = focus = null; bits = []; puffs = []; rings = []; rubble = []; zoom = 1; wait = stop = slow = fahrt = 0; art = 'kugel';
   aim.yaw = 0; aim.pitch = blick.pitch = 0.24; blick.yaw = 0;
   for (const r of g.rooms) if (!r.up && r.row === 0) schutt(r);
   regler.forEach(f => f()); netz.zeige(); bakeAll(); hud();
@@ -46,12 +47,13 @@ const fresh = () => Math.floor(Math.random() * 1e9);
 function hud() {
   const wd = Math.round(S.windOf(g) * 10) / 10, n = Math.abs(wd) < 0.4 ? 0 : Math.ceil(Math.abs(g.wind) * 2), pc = Math.round(S.intact(g) * 100);
   $('schuesse').textContent = g.max - g.shots;
-  $('wind').textContent = n ? (wd < 0 ? '←'.repeat(n) + ' ' : '') + Math.abs(wd).toLocaleString('de') + (wd > 0 ? ' ' + '→'.repeat(n) : '') : 'still';
+  $('wind').textContent = g.winde ? '' : n ? (wd < 0 ? '←'.repeat(n) + ' ' : '') + Math.abs(wd).toLocaleString('de') + (wd > 0 ? ' ' + '→'.repeat(n) : '') : 'still';
   $('burg').style.width = pc + '%'; $('burgzahl').textContent = `Burg ${pc} %`;
   $('helden').textContent = `${S.heroesLeft(g)}/${g.helden}`; $('herz').textContent = g.ort === 'titan' ? `${g.rooms.filter(r => r.up && r.content?.kind === 'herz').length}/3` : `${S.heartLeft(g)}/${g.herzen}`;
   $('feuer').disabled = mode !== 'zielen' && mode !== 'abwehr'; $('feuer').classList.toggle('abwehr', mode === 'abwehr');
   $('feuer').style.setProperty('--glut', Math.round(g.glut * 100) + '%');
-  $('feuer').classList.toggle('heiss', g.glut >= 1); $('feuertext').textContent = mode === 'abwehr' ? 'Abwehr' : g.glut >= 1 ? 'Glut!' : 'Feuer';
+  $('feuer').classList.toggle('heiss', g.glut >= 1); $('letzte').style.bottom = (letzte ?? 0) * 100 + '%'; $('letzte').hidden = letzte == null;
+  $('feuertext').textContent = mode === 'abwehr' ? 'Abwehr' : laden ? 'Laden' : g.glut >= 1 ? 'Glut!' : 'Feuer';
   $('baumknopf').classList.toggle('neu', profil.punkte > 0); $('frei').textContent = profil.punkte || '';
   leiste();
 }
@@ -89,7 +91,7 @@ karte.onpointerdown = e => {
   if (mode === 'start' || mode === 'ende') return; fahrt = 0; const b = karte.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * S.COLS * S.RW + S.LEFT, y = Math.max(1, (1 - (e.clientY - b.top) / b.height) * (S.ROWS + 1) * S.RH);
   const dz = S.LAYERS[1].z - S.PIVOT.z; aim.yaw = aim.pitch = 0; turn(Math.atan2(x, dz), Math.atan2(y - S.PIVOT.y, Math.hypot(x, dz)));
 };
-const hilfe = () => g.hilfe || S.has(g, 'a1');      // rechnet das Fadenkreuz den Fall ein?
+const hilfe = () => S.has(g, 'a1');      // rechnet das Fadenkreuz den Fall ein?
 function say(text) { $('meldung').textContent = text; $('meldung').className = 'da'; msgT = 2; }
 
 // ---- Effekte ------------------------------------------------------------
@@ -102,7 +104,7 @@ function bit(layer, x, y, m, delay = 0, force = 0.3, from = null, tief = 0) {
 }
 function puff(x, y, z, n, size, col, spread = 2, rise = 2) {
   if (puffs.length > 260) puffs.splice(0, n);
-  for (let i = 0; i < n; i++) { const max = R(0.5, 1.5); puffs.push({ x: x + R(-spread, spread), y: y + R(-spread, spread) * 0.6, z: z - 0.4, vx: R(-2.5, 2.5) + g.wind * 3, vy: R(0.3, rise), r: R(size * 0.5, size), life: max, max, col: typeof col === 'string' ? col : any(col) }); }
+  for (let i = 0; i < n; i++) { const max = R(0.5, 1.5); puffs.push({ x: x + R(-spread, spread), y: y + R(-spread, spread) * 0.6, z: z - 0.4, vx: R(-2.5, 2.5) + S.windBei(g, y) * (g.winde ? 6 : 3), vy: R(0.3, rise), r: R(size * 0.5, size), life: max, max, col: typeof col === 'string' ? col : any(col) }); }
 }
 const ember = (x, y, z, n) => { for (let i = 0; i < n; i++) puffs.push({ x, y, z: z - 0.5, vx: R(-13, 13), vy: R(-2, 16), r: 0, life: R(0.3, 1), max: 1, col: any(pal.licht.slice(1)), fall: 16 }); };
 const smoke = () => [pal.nebel[1], pal.nebel[2], pal.stein[1][2], pal.stein[1][3]];
@@ -115,7 +117,7 @@ function react(ev) {
     const first = !seen.has(e.t); seen.add(e.t);
     const li = e.layer ?? e.r?.layer, z = li != null ? S.LAYERS[li].z + (e.tief || 0) : e.z;
     const rx = e.r ? S.mid(e.r).x : e.x, ry = e.r ? S.mid(e.r).y : e.y;
-    if (!['vorbei', 'boden', 'ende', 'geschenkt', 'punkt', 'beschuss', 'falle', 'schirm', 'schildneu'].includes(e.t)) baked = true;
+    if (!['vorbei', 'boden', 'ende', 'geschenkt', 'punkt', 'beschuss', 'falle', 'schirm', 'schildneu', 'zerschellt'].includes(e.t)) baked = true;
     if (['treffer', 'abprall', 'bolzen', 'eisen', 'schwachstelle', 'innen', 'boden', 'schirm'].includes(e.t)) mark = { x: e.x, y: e.y, z };
     switch (e.t) {
       case 'block': bit(li, e.x, e.y, e.m, 0, e.tief ? 0.55 : 1, hit, e.tief); break;
@@ -150,8 +152,12 @@ function react(ev) {
       case 'haelt': text = 'Die Bewehrung hält den Raum noch.'; break;
       case 'einsturz': {                  // der Raum bleibt stehen, bis er an der Reihe ist; dann bricht() ihn
         const d = kern && e.r.teil === kern.teil ? Math.hypot(e.r.col - kern.col, e.r.row - kern.row, e.r.layer - kern.layer) * 0.16 + R(0, 0.12) : folge++ * 0.07;
-        e.r.weg = 0.01 + d; if (text !== 'Das Pulverlager geht hoch!' && !text.endsWith('fällt!') && !text.startsWith('Das Herz')) text = viel ? `${fall.length} Räume stürzen ein!` : 'Einsturz!'; break;
+        e.r.weg = 0.01 + d; if (text !== 'Das Pulverlager geht hoch!' && !text.endsWith('fällt!') && !text.startsWith('Das Herz') && !text.startsWith('Der Turm')) text = viel ? `${fall.length} Räume stürzen ein!` : 'Einsturz!'; break;
       }
+      case 'kippt': A.schnapp(g, e.k); Ton.play('knarren'); text = 'Der Turm kippt!'; shake = 9; slow = Math.max(slow, 0.25); buzz([20, 40, 20, 40, 60]);
+        for (let i = 0; i < 9; i++) puff((e.k.x0 + e.k.x1) / 2, e.k.py, z, 2, 12, smoke(), 3.5, 2); break;
+      case 'schlag': { const H = Math.min(1, e.R / 6); puff(e.x, e.y, z, 8 + H * 12, 10 + H * 9, smoke(), 2 + H * 2, 4); rings.push({ x: e.x, y: e.y, z, r: 3, v: 120 + H * 160, life: 1 }); shake = Math.max(shake, 8 + H * 13); kick = 0.1 + H * 0.14; if (H > 0.5) { stop = 0.07; Ton.play('einsturz'); } else Ton.play('boden'); buzz(30 + H * 60); break; }
+      case 'zerschellt': zerlege(e); break;
       case 'pulver': puff(e.x, e.y, z, 22, 21, pal.licht.slice(1), 4, 5); puff(e.x, e.y, z, 16, 22, smoke(), 5, 4); ember(e.x, e.y, z, 60); rings.push({ x: e.x, y: e.y, z, r: 4, v: 300, life: 1 });
         flash = 1; stop = 0.16; shake = 20; kick = 0.28; Ton.play('explosion'); buzz([80, 30, 120]); text = 'Das Pulverlager geht hoch!'; break;
       case 'held': puff(e.x, e.y, z, 9, 8, pal.robe.slice(3), 1.2, 4); Ton.play('held'); text = 'Ein Held ist ausgeschaltet!'; break;
@@ -167,6 +173,17 @@ function react(ev) {
   if (text) say(seen.has('geschenkt') ? text + ' Schuss geschenkt.' : text);
   hud();
 }
+function zerlege(e) {                      // der liegende Turm zerfällt in Steine, wo er gerade ist
+  const k = e.k, li = e.layer, z = S.LAYERS[li].z, alle = g.rooms.filter(r => e.ids.includes(r.id)), dicht = Math.min(0.5, 110 / alle.reduce((n, r) => n + r.cells.length, 0)); A.stuerze.delete(k.px + '|' + k.py + '|' + li);
+  for (const r of alle) r.cells.forEach((c, i) => { if (c.hp > 0 && Math.random() < dicht) { const p = S.gekippt(k, S.roomX(r) + i % r.W + 0.5, S.roomY(r) + Math.floor(i / r.W) + 0.5), d = p.y - k.py; bit(li, p.x, p.y, c.m, 0, 0.45); Object.assign(bits.at(-1), { vx: k.s * k.om * d * 0.5 + R(-4, 4), vy: -k.om * Math.abs(p.x - k.px) * 0.25 + R(0, 9) }); } });
+  for (let d = 2; d < k.H; d += 3) { const p = S.gekippt(k, k.px, k.py + d); if (p.y > -4) puff(p.x, p.y, z, 5, 17, smoke(), 3, 4); }
+  if (e.boden) for (let i = 1; i < k.H / 8; i++) rubble.push({ layer: li, col: Math.round((k.px - S.LEFT + k.s * i * 8) / 8 - 0.5) });
+  shake = 22; kick = 0.18; stop = 0.05; Ton.play('explosion'); Ton.play('einsturz'); buzz([80, 30, 140]);
+}
+// Kurz vor dem Einsturz rieselt Staub auf der Seite, zu der der Raum nachgibt
+function riesel() {
+  for (const r of g.rooms) if (r.up && !r.weg) { const v = S.strength(g, r) - S.needed(g, r); if (v > 0.16 || S.strength(g, r) > 0.97) continue; const s = S.neigung(g, r), x = S.mid(r).x + s * r.W * 0.9 + R(-1.5, 1.5); bit(r.layer, x, S.roomY(r) + r.H - 0.5, 'stein', 0, 0.06); bits.at(-1).size = 0.35; puff(x, S.roomY(r) + R(1, 5), S.LAYERS[r.layer].z, 1, 5, smoke(), 0.8, 0.6); if (v < 0.06 && Math.random() < 0.25) Ton.play('knacks'); }
+}
 function bricht(r) {
   const li = r.layer, z = S.LAYERS[li].z, x = S.mid(r).x, y0 = S.roomY(r), dicht = (0.35 + budget * 0.65) / Math.sqrt(r.w * r.h);
   r.cells.forEach((c, i) => { const y = Math.floor(i / r.W), X = S.roomX(r) + i % r.W + 0.5; if (c.hp > 0 && Math.random() < dicht * budget + 0.12) bit(li, X, y0 + y + 0.5, c.m, y * 0.045, 0.34); if (r.back[i] > 0 && Math.random() < dicht * budget * 0.35) bit(li, X, y0 + y + 0.5, 'stein', y * 0.045, 0.25, null, S.D); });
@@ -179,12 +196,26 @@ function spark(e, z) { ember(e.x, e.y, z, 26); puff(e.x, e.y, z, 3, 5, pal.eisen
 function buzz(p) { try { if (!calm) navigator.vibrate?.(p); } catch { /* nicht erlaubt */ } }
 
 // ---- Schuss -------------------------------------------------------------
-function shoot() {
+// Pulver laden: gedrückt halten, der Pegel steigt und fällt. Loslassen feuert, zur Seite ziehen oder Escape bricht ab.
+const HUB = 1.25;                          // Sekunden von leer bis voll
+function lade(quelle) {
+  if (mode === 'abwehr') return abwehr();
+  if (mode !== 'zielen' || laden) return;
+  if (!S.ORT.physik) return shoot();
+  Ton.wake(); fahrt = 0; laden = { quelle, t: 0 }; ladung = 0; Ton.play('laden'); hud();
+}
+function los(quelle) {
+  if (!laden || laden.quelle !== quelle) return;
+  const kurz = laden.t < 0.14; laden = null; if (kurz) { ladung = 0; say('Halt gedrückt, um Pulver zu laden.'); hud(); return; }
+  letzte = ladung; shoot();
+}
+function entlade() { if (!laden) return; laden = null; ladung = 0; say('Abgebrochen.'); hud(); }
+function shoot(kraft = ladung) {
   if (mode === 'abwehr') return abwehr();
   if (mode !== 'zielen') return;
   if (!S.ready(g, art)) art = 'kugel';
   fahrt = 0; Ton.wake(); Ton.play(art === 'lanze' ? 'lanze' : 'schuss'); buzz(18);
-  balls = S.fire(g, aim.yaw, aim.pitch, art); for (const b of balls) b.path = []; focus = null; mode = 'flug'; turned = false; recoil = 1; shake = 7; flash = 0.4; hud();
+  balls = S.fire(g, aim.yaw, aim.pitch, art, kraft); ladung = 0; pegel(); for (const b of balls) b.path = []; focus = null; mode = 'flug'; turned = false; recoil = S.ORT.physik ? 0.55 + kraft * 0.55 : 1; shake = 4 + kraft * 5; flash = 0.4; hud();
   for (let i = 0; i < 9; i++) puffs.push({ sx: tip.x + R(-9, 9), sy: tip.y + R(-9, 6), vx: R(-22, 22), vy: -R(8, 40), r: R(6, 13), life: R(0.35, 0.9), max: 0.9, col: any([...smoke(), pal.licht[1]]), screen: true });
 }
 // Gegenfeuer: Der Ring schließt sich um die Mündung. Wer im richtigen Moment feuert, holt die Kugel vom Himmel.
@@ -236,8 +267,10 @@ function finish() {
 
 // ---- Takt ---------------------------------------------------------------
 const held = new Set();
+const pegel = () => $('pegel').style.setProperty('--ladung', ladung * 100 + '%');
 function update(real) {
   t += real;
+  if (laden) { laden.t += real; const k = laden.t / HUB % 2; ladung = k < 1 ? k : 2 - k; pegel(); if (mode !== 'zielen') entlade(); }
   if ((msgT -= real) < 0) $('meldung').className = '';
   shake = Math.max(0, shake - real * 26); kick = Math.max(0, kick - real * 0.7); recoil = Math.max(0, recoil - real * 3.4); flash = Math.max(0, flash - real * 4);
   if (mode !== 'ende' && mode !== 'start') {
@@ -251,6 +284,8 @@ function update(real) {
   let neu = false;
   for (const r of g.rooms) if (r.weg > 0 && (r.weg -= dt) <= 0) { delete r.weg; bricht(r); neu = true; }
   if (neu) bakeAll();
+  if (g.koerper.length) { const ev = S.tick(g, dt), k = g.koerper[0]; if (k) focus = { ...S.gekippt(k, (k.x0 + k.x1) / 2, k.py + k.H * 0.4), z: S.LAYERS[k.layer].z }; if (ev.length) react(ev); if (!g.koerper.length) wait = Math.max(wait, dauer() + (g.over ? 2.2 : 1.1)); }
+  if (S.ORT.physik && (rieselT -= dt) < 0) { rieselT = 0.22; if (!calm) riesel(); }
   if (mode === 'flug') {
     let ruhe = 0.28;
     for (const b of balls) if (!b.done) {
@@ -263,9 +298,9 @@ function update(real) {
     }
     if (balls.every(b => b.done)) { mode = 'nachhall'; const d = dauer(); wait = g.over ? 2 + d : d ? Math.max(ruhe, d + 0.5) : ruhe; }
   } else if (mode === 'abwehr') anflug(dt);
-  else if (mode === 'nachhall' && (wait -= dt) < 0) finish();
+  else if (mode === 'nachhall' && !g.koerper.length && (wait -= dt) < 0) finish();
   const near = mode === 'nachhall' && (g.over || wait > 0.3);   // im Flug steht die Kamera still
-  zoom += ((near && !calm ? (viele() ? 1.08 : 1.3) : 1) - zoom) * Math.min(1, dt * (near ? 5 : 7));
+  zoom += ((near && !calm ? (viele() || g.koerper.length ? 1.08 : 1.3) : 1) - zoom) * Math.min(1, dt * (near ? 5 : 7));
   for (const b of bits) {
     if ((b.delay -= dt) > 0) continue;
     if (b.rest) { b.life -= dt; continue; }
@@ -346,7 +381,7 @@ function smokeTrail() {                   // Rauchspur liegt auf der echten Bahn
   for (const b of balls) b.path.forEach((q, i) => {
     const p = A.project(q.x, q.y, q.z), age = t - q.t;
     if (age < 0.7) cloud(p.x, p.y, Math.max(1, S.BALL_R * p.s * (0.45 + age * 0.9)), b.glut ? pal.licht[1] : SPUR[b.art] || pal.nebel[2], 0.6 - age * 0.85);
-    else if (mode === 'zielen' && i % 4 === 0 && q.z > 12) { ctx.fillStyle = pal.nacht; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3); ctx.fillStyle = pal.robe[5]; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
+    else if (!S.ORT.physik && mode === 'zielen' && i % 4 === 0 && q.z > 12) { ctx.fillStyle = pal.nacht; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3); ctx.fillStyle = pal.robe[5]; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
   });
 }
 function drawBall(b) {
@@ -369,9 +404,19 @@ function cross() {                        // mit Hilfe: Einschlag bei Windstille
   for (let i = 1; i < 9; i++) line(i % 2 ? -3 : -6, i * 12, i % 2 ? 6 : 12, 1);
 }
 function drift() {                        // Asche und Flocken im Wind
+  if (g.winde) return schwaden();
   if (calm) return;
   const v = g.wind * 75, W = A.W;
   for (let i = 0; i < 26; i++) { const x = ((i * 53 + t * v * (0.6 + i % 3 * 0.4) + Math.sin(t * 0.8 + i) * 6) % W + W) % W, y = (i * 71 + t * (6 + i % 5 * 3)) % (view.H - 90); ctx.fillStyle = i % 6 ? pal.nebel[3] : pal.licht[1]; ctx.fillRect(x | 0, y | 0, 1 + Math.round(Math.abs(g.wind) * 4), 1); }
+}
+// Höhenwind: jede Luftschicht treibt ihre eigene Asche. Länge und Tempo der Striche zeigen die Stärke.
+const asche = Array.from({ length: 64 }, (_, i) => ({ u: (i * 0.618) % 1, y: 1 + (i * 37 % 64) / 64 * 40, k: i })); let ascheT = 0;
+function schwaden() {
+  const dt = calm ? 0 : Math.min(0.05, t - ascheT); ascheT = t;
+  for (const a of asche) {
+    const w = S.windBei(g, a.y), p = A.project(0, a.y + Math.sin(t * 0.9 + a.k) * 0.5, S.LAYERS[a.k % 3].z - 2); a.u = (a.u + w * dt * 0.34 + 1) % 1;
+    const n = 1 + Math.round(Math.abs(w) * 13), x = a.u * (A.W + 30) - 15; ctx.fillStyle = a.k % 5 ? pal.nebel[3] : pal.licht[1]; for (let i = 0; i < n; i++) if (i < 3 || (i + a.k) % 3) ctx.fillRect(Math.round(x - Math.sign(w) * i), Math.round(p.y + Math.sin(i * 0.4 + a.k) * 0.7), 1, 1);
+  }
 }
 function statik() {                       // Balken je Raum: Tragkraft, Strich = Einsturzgrenze
   for (const r of g.rooms) {
@@ -381,6 +426,7 @@ function statik() {                       // Balken je Raum: Tragkraft, Strich =
     ctx.fillStyle = pal.nacht; ctx.fillRect(x - 2, y - 2, w + 4, 9);
     ctx.fillStyle = v - n > 0.25 ? pal.knochen : v > n ? pal.licht[1] : pal.robe[5]; ctx.fillRect(x, y, Math.round(w * v), 5);
     ctx.fillStyle = pal.robe[5]; ctx.fillRect(x + Math.round(w * n), y - 2, 2, 9);
+    if (S.ORT.physik && v < 0.97) { const e = S.neigung(g, r), c = x + (w >> 1); if (Math.abs(e) >= S.KIPP) for (let i = 0; i < 6; i++) { ctx.fillStyle = pal.nacht; ctx.fillRect(c + Math.sign(e) * (8 - i) - 1, y - 9 - i, 3, i * 2 + 2); ctx.fillStyle = pal.robe[5]; ctx.fillRect(c + Math.sign(e) * (8 - i), y - 8 - i, 1, i * 2); } }
     if (r.brace?.seen) { ctx.fillStyle = pal.nacht; ctx.fillRect(x - 2, y - 13, 11, 11); ctx.fillStyle = pal.eisen[0][5]; ctx.fillRect(x, y - 11, 2, 7); ctx.fillRect(x + 5, y - 11, 2, 7); ctx.fillRect(x, y - 8, 7, 2); }
   }
 }
@@ -399,21 +445,23 @@ addEventListener('keydown', e => {
   const play = mode !== 'start' && mode !== 'ende';
   if (e.key.startsWith('Arrow') && play) { held.add(e.key); e.preventDefault(); }
   if (play && /^[1-7]$/.test(e.key)) { const a = Object.keys(ARTEN).filter(a => S.known(g, a))[e.key - 1]; if (a) waehle(a); }
-  if (e.key === 'Escape' && !$('baum').hidden) zu();
+  if (e.key === 'Escape') { if (!$('baum').hidden) zu(); entlade(); }
   if (e.key === 'Shift') held.add('Shift');
-  if (e.code === 'Space' && play && $('baum').hidden && (document.activeElement === cv || document.activeElement === document.body || document.activeElement.id === 'feuer')) { e.preventDefault(); if (!e.repeat) shoot(); }
+  if (e.code === 'Space' && play && $('baum').hidden && (document.activeElement === cv || document.activeElement === document.body || document.activeElement.id === 'feuer')) { e.preventDefault(); if (!e.repeat) lade('taste'); }
 });
-addEventListener('keyup', e => held.delete(e.key));
-addEventListener('blur', () => held.clear());
-$('feuer').onclick = shoot;
-$('statik').onclick = () => { xray = !xray; $('statik').setAttribute('aria-pressed', xray); if (xray) say('Balken: Tragkraft. Roter Strich: hier stürzt der Raum ein.'); };
+addEventListener('keyup', e => { held.delete(e.key); if (e.code === 'Space') los('taste'); });
+addEventListener('blur', () => { held.clear(); entlade(); });
+$('feuer').addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); try { $('feuer').setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ } lade('zeiger'); });
+$('feuer').addEventListener('pointermove', e => { if (laden?.quelle !== 'zeiger') return; const b = $('feuer').getBoundingClientRect(); if (e.clientX < b.left - 60 || e.clientY < b.top - 90) entlade(); });
+$('feuer').addEventListener('pointerup', () => los('zeiger')); $('feuer').addEventListener('pointercancel', entlade); $('feuer').addEventListener('contextmenu', e => e.preventDefault());
+$('statik').onclick = () => { xray = !xray; $('statik').setAttribute('aria-pressed', xray); if (xray) say('Balken: Tragkraft. Roter Strich: hier stürzt der Raum ein.' + (S.ORT.physik ? ' Pfeil: dorthin kippt er.' : '')); };
 $('ton').onclick = () => { Ton.wake(); $('ton').setAttribute('aria-pressed', Ton.toggle()); };
 const begin = () => { $('start').hidden = $('ende').hidden = true; mode = 'zielen'; hud(); cv.focus({ preventScroll: true }); };
 const auf = () => { netz.zeige(); $('baum').hidden = false; $('zu').focus({ preventScroll: true }); };
 function zu() { $('baum').hidden = true; hud(); cv.focus({ preventScroll: true }); if (g.neu) { g.neu = false; if (!calm) fahrt = 4.2; say('Brich Breschen in die Mauern und zerschlag die drei Herzen dahinter!'); } }
 $('baumknopf').onclick = auf; $('zu').onclick = zu;
 const titan = (seed, mood, level) => { reset(seed, mood, level, 'titan'); begin(); g.neu = true; if (profil.punkte > 0) auf(); else zu(); };
-$('los').onclick = () => { Ton.wake(); reset(+query.get('burg') || fresh(), g.mood, 0, 'mark'); begin(); };
+$('los').onclick = () => { Ton.wake(); reset(+query.get('burg') || fresh(), g.mood, 0, 'mark'); begin(); say('Halt „Feuer“ gedrückt: Pulver laden. Loslassen schießt.'); msgT = 4; };
 $('los2').onclick = () => { Ton.wake(); titan(+query.get('burg') || fresh(), +(query.get('stimmung') ?? profil.stufe + 2), profil.stufe); };
 $('zurueck').onclick = () => { $('ende').hidden = true; $('start').hidden = false; mode = 'start'; hud(); $('los2').focus({ preventScroll: true }); };
 $('neu').onclick = () => { const lv = g.over === 'verloren' ? g.level : g.level + 1; if (g.ort === 'titan') titan(fresh(), g.mood + 1, lv); else { reset(fresh(), g.mood + 1, lv, 'mark'); begin(); } };
@@ -425,7 +473,7 @@ for (const k of ['speed', 'gravity', 'wind', 'blast']) {
 }
 
 function fit() {                         // die große Burg darf im Querformat breiter werden
-  const h = innerHeight, max = S.COLS > 9 ? 1.12 : 0.62, w = Math.min(innerWidth, h * max);
+  const h = innerHeight, max = S.COLS > 9 ? 1.12 : 0.9, w = Math.min(innerWidth, h * max);
   const H = Math.round(w / h > 0.62 ? 435 : clamp(270 * h / w, 435, 620)), W = Math.max(270, Math.round(H * w / h));
   stage.style.width = w + 'px';
   if (cv.width !== W || cv.height !== H) { low.width = cv.width = W; low.height = cv.height = H; }
@@ -440,8 +488,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function boot(d) {
-  const keep = d?.g && !d.g.over && d.g.v === 2 ? d.g : null, seed = query.get('burg');
-  if (keep) { for (const r of keep.rooms) delete r.weg; keep.fliegt = 0; }
+  const keep = d?.g && !d.g.over && d.g.v === 3 ? d.g : null, seed = query.get('burg');
+  if (keep) { for (const r of keep.rooms) { delete r.weg; delete r.k; } keep.koerper = []; keep.fliegt = 0; }
   reset(seed ? +seed : fresh(), +(query.get('stimmung') ?? 0), 0, keep?.ort || 'mark', keep);
   if (keep && d.playing) begin();
   requestAnimationFrame(frame);
@@ -449,4 +497,4 @@ function boot(d) {
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ g, playing: mode !== 'start' && mode !== 'ende' }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
-if (query.has('test')) window.probe = { get g() { return g; }, get mode() { return mode; }, aim, shoot, S, A, bakeAll, profil, netz, waehle, get balls() { return balls; }, get schlag() { return schlag; }, feuern(e) { feind.push(e); }, stop() { fahrt = 0; } };
+if (query.has('test')) window.probe = { get g() { return g; }, get mode() { return mode; }, aim, shoot, S, A, bakeAll, profil, netz, waehle, get balls() { return balls; }, get schlag() { return schlag; }, feuern(e) { feind.push(e); }, get ladung() { return ladung; }, react, stop() { fahrt = 0; } };

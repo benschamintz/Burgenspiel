@@ -48,6 +48,9 @@ const S = {
   schirm() { [880, 1320, 1760].forEach((f, i) => tone(f, f * 0.6, 0.6, 0.14, 'triangle', i * 0.03)); hiss(6000, 1200, 0.2, 0.4, 0, 'highpass'); },
   feind() { hiss(1400, 60, 0.7, 0.7); tone(110, 30, 0.5, 0.7); tone(900, 240, 1.5, 0.09, 'triangle', 0.1); },
   parade() { S.eisen(); hiss(7000, 300, 0.4, 0.9); tone(160, 40, 0.3, 0.9); },
+  knarren() { for (let i = 0; i < 7; i++) { tone(120 - i * 9, 70 - i * 5, 0.22, 0.28, 'sawtooth', i * 0.16); hiss(900, 200, 0.1, 0.4, i * 0.16 + 0.05); } tone(48, 26, 2, 0.8); },
+  knacks() { hiss(3000, 500, 0.05, 0.35); tone(210, 80, 0.06, 0.2, 'square'); },
+  laden() { hiss(5000, 2500, 0.5, 0.14, 0, 'highpass'); },
   donner() { hiss(700, 40, 2.6, 0.5, 0.15); },
   boden() { hiss(900, 100, 0.3, 0.7); tone(90, 36, 0.2, 0.6); },
 };
