@@ -5,9 +5,9 @@ import * as W from './welt.js';
 import { MOODS, FEST, hex, grain, noise } from './stil.js';
 
 const { M, CH, NX, NY, NZ, X0, Y0, Z0, NF, FELD, RAND } = W, { sin, cos, max, min, floor, abs, hypot, PI } = Math;
-const RAMPEN = ['sky', 'stein', 'akzent', 'fels', 'nebel', 'licht', 'herz', 'eisen', 'holz', 'robe', 'bronze', 'ranke'];
+const RAMPEN = ['sky', 'stein', 'akzent', 'fels', 'nebel', 'licht', 'herz', 'eisen', 'holz', 'robe', 'bronze', 'ranke', 'arkan'];
 export const R = Object.fromEntries(RAMPEN.map((n, i) => [n, i]));
-const RAMPE = { [M.stein]: 1, [M.hell]: 1, [M.dunkel]: 1, [M.schutt]: 1, [M.dach]: 2, [M.licht]: 5, [M.herz]: 6, [M.holz]: 8, [M.eisen]: 7 };
+const RAMPE = { [M.stein]: 1, [M.hell]: 1, [M.dunkel]: 1, [M.schutt]: 1, [M.dach]: 2, [M.licht]: 5, [M.herz]: 6, [M.holz]: 8, [M.eisen]: 7, [M.quader]: 1, [M.pulver]: 8, [M.schluss]: 10, [M.platte]: 7, [M.schwebe]: 12, [M.glocke]: 10, [M.ranke]: 11, [M.fels]: 3, [M.prunk]: 2 };
 
 export let BW = 1, BH = 1, PX = 1;
 const gl = document.getElementById('bild'); let ren, ziel, schirm, schattenZiel, welt = null, stimmung = 0;
@@ -29,16 +29,16 @@ float hell(vec3 p, vec3 n){ float d = max(dot(n, licht), 0.), s = d > 0. ? imLic
 const mat = (vs, fs, uni = {}, o = {}) => new T.ShaderMaterial({ uniforms: { ...U, ...uni }, vertexShader: vs, fragmentShader: LICHT + fs, blending: T.NoBlending, ...o });
 
 const steinMat = mat(`
-attribute vec4 d; varying vec3 lok, nor, wo; varying float ao; flat varying float art;
+attribute vec4 d; varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
 void main(){
   int f = int(d.x); vec3 n = f == 0 ? vec3(1,0,0) : f == 1 ? vec3(-1,0,0) : f == 2 ? vec3(0,1,0) : f == 3 ? vec3(0,-1,0) : f == 4 ? vec3(0,0,1) : vec3(0,0,-1);
-  lok = position - n * .01; nor = mat3(modelMatrix) * n; vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; ao = d.y / 3.; art = d.z; gl_Position = projectionMatrix * viewMatrix * w;
+  eig = n; off = vec3(mod(d.w, 4.), mod(floor(d.w / 4.), 4.), floor(d.w / 16.)); lok = position - n * .01; nor = mat3(modelMatrix) * n; vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; ao = d.y / 3.; art = d.z; gl_Position = projectionMatrix * viewMatrix * w;
 }`, `
-varying vec3 lok, nor, wo; varying float ao; flat varying float art;
+varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
 void main(){
   vec3 b = floor(lok), n = normalize(nor); float r = h1(b), t = hell(wo, n) * (.5 + .5 * ao), ramp = 1., glut = 0.;
   float nah = 1. - smoothstep(.12, .5, max(length(dFdx(lok)), length(dFdy(lok))));
-  vec3 a = abs(n); vec2 uv = a.y > .6 ? lok.xz : a.x > a.z ? lok.zy : lok.xy;
+  vec3 a = abs(eig); vec2 uv = a.y > .6 ? lok.xz : a.x > a.z ? lok.zy : lok.xy;
   int k = int(art + .5);
   if (k == ${M.licht} || k == ${M.herz}) {
     ramp = k == ${M.licht} ? 5. : 6.; glut = 1.; vec2 q = fract(uv); float z = floor(uv.y / 8.);
@@ -47,9 +47,20 @@ void main(){
   } else if (k == ${M.dunkel}) t = .02 + .1 * t;
   else if (k == ${M.dach}) { ramp = 2.; t = t * .92 + (r - .5) * .09 - .09 * step(.6, fract(lok.y)) * (1. - a.y) ; }
   else if (k == ${M.eisen}) { ramp = 7.; t = t * 1.1; }
+  else if (k == ${M.quader} || k == ${M.pulver} || k == ${M.schluss} || k == ${M.platte} || k == ${M.schwebe}) {      // Sonderbausteine: Muster über den ganzen großen Stein
+    float S = k == ${M.platte} || k == ${M.schwebe} ? 3. : 2.; vec3 g = (lok - b + off) / S; vec2 q = a.y > .6 ? g.xz : a.x > a.z ? g.zy : g.xy, m = abs(q - .5); float rand = max(m.x, m.y), licht1 = step(.4, q.y - .5) - step(.4, .5 - q.y);
+    if (k == ${M.quader}) t += .07 + licht1 * .06 - step(.46, rand) * .16 + (h1(b - off) - .5) * .1;
+    else if (k == ${M.pulver}) { ramp = 8.; t += .06 - step(.8, fract(q.x * 5.)) * .1; if (m.y > .27 && m.y < .39) { ramp = 7.; t = t * .8 + .12; } if (length(q - .5) < .2) { ramp = 9.; glut = 1.; t = .7 + .25 * sin(zeit * 6. + wo.x); } t -= step(.46, rand) * .15; }
+    else if (k == ${M.schluss}) { ramp = 10.; t += .1 + licht1 * .1 - step(.45, rand) * .2; if (m.x + m.y < .27) { ramp = 5.; glut = 1.; t = .75 + .2 * sin(zeit * 3.); } }
+    else if (k == ${M.platte}) { ramp = 7.; t = t * .85 + .12 + licht1 * .08 - step(.47, rand) * .2 - step(abs(m.x - m.y), .035) * .1; if (length(m - .38) < .06) t += .3; }
+    else { ramp = 12.; glut = 1.; t = .42 + .2 * sin(zeit * 2. + q.y * 7. + q.x * 3.) + step(.44, rand) * .3 + step(abs(m.x - m.y), .05) * .2; }
+  }
+  else if (k == ${M.glocke}) { ramp = 10.; t += .12 - step(.8, fract(lok.y * .5)) * .12; }
+  else if (k == ${M.ranke}) { ramp = 11.; t = t * .8 + (h1(floor(lok * 2.)) - .4) * .3; }
+  else if (k == ${M.fels}) { ramp = 3.; t += (h1(floor(lok / 2.)) - .5) * .14; }
   else if (k == ${M.holz}) { ramp = 8.; t += .06 - .12 * step(.75, fract(uv.x)); }
   else {
-    if (k == ${M.hell}) t += .13; if (k == ${M.schutt}) t = t * .85 + (r - .5) * .16;
+    if (k == ${M.prunk}) ramp = 2.; if (k == ${M.hell}) t += .13; if (k == ${M.schutt}) t = t * .85 + (r - .5) * .16;
     float reihe = floor(uv.y * 1.), fuge = max(step(.86, fract(uv.y)), step(.88, fract(uv.x * .5 + .5 * mod(reihe, 2.))));
     t += (r - .5) * .1 - fuge * nah * .13 + (h1(floor(lok / 4.)) - .5) * .06;
   }
@@ -107,7 +118,7 @@ const schattenMat = new T.ShaderMaterial({ vertexShader: `void main(){ vec4 w = 
 
 // ---- Letzter Durchgang -----------------------------------------------------------------
 const FINAL = `
-uniform sampler2D bild, tiefe, palette, korn, wolken; uniform vec2 gr; uniform float laenge[12]; uniform mat4 zurueck; uniform vec3 auge, licht, blick, mond; uniform float zeit, nah, fern, karte, dunst, blitz, schuss, hatSterne; varying vec2 bu;
+uniform sampler2D bild, tiefe, palette, korn, wolken; uniform vec2 gr; uniform float laenge[13]; uniform mat4 zurueck; uniform vec3 auge, licht, blick, mond; uniform float zeit, nah, fern, karte, dunst, blitz, schuss, hatSterne; varying vec2 bu;
 float lin(float d){ float z = d * 2. - 1.; return 2. * nah * fern / (fern + nah - z * (fern - nah)); }
 vec3 farbe(float ramp, float t, float k){ float n = laenge[int(ramp + .5)]; float i = clamp(floor(t * (n - .02) + k), 0., n - 1.); return texture2D(palette, vec2((i + .5) / 16., (ramp + .5) / 16.)).rgb; }
 float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -133,7 +144,7 @@ void main(){
   vec2 v = bu - .5; float vig = dot(v, v); if (vig * 1.25 + k * .16 > .52) c *= .6; c = mix(c, vec3(1., .96, .86), clamp(schuss, 0., 1.) * .6);
   gl_FragColor = vec4(c, 1.);
 }`;
-const schirmU = { bild: { value: null }, tiefe: { value: null }, palette: { value: null }, korn: { value: null }, wolken: { value: null }, gr: { value: new T.Vector2() }, laenge: { value: new Array(12).fill(7) }, zurueck: { value: new T.Matrix4() }, auge: { value: new T.Vector3() }, blick: { value: new T.Vector3() }, licht: U.licht, mond: { value: new T.Vector3() }, zeit: U.zeit, nah: { value: 1 }, fern: { value: 1400 }, karte: U.karte, dunst: { value: 0.0022 }, blitz: U.blitz, schuss: { value: 0 }, hatSterne: { value: 1 } };
+const schirmU = { bild: { value: null }, tiefe: { value: null }, palette: { value: null }, korn: { value: null }, wolken: { value: null }, gr: { value: new T.Vector2() }, laenge: { value: new Array(13).fill(7) }, zurueck: { value: new T.Matrix4() }, auge: { value: new T.Vector3() }, blick: { value: new T.Vector3() }, licht: U.licht, mond: { value: new T.Vector3() }, zeit: U.zeit, nah: { value: 1 }, fern: { value: 1400 }, karte: U.karte, dunst: { value: 0.0022 }, blitz: U.blitz, schuss: { value: 0 }, hatSterne: { value: 1 } };
 const schirmSz = new T.Scene(), schirmKam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 const tex = (data, w, h, f = T.RedFormat, art = T.UnsignedByteType, filter = T.NearestFilter, wrap = true) => { const t = new T.DataTexture(data, w, h, f, art); t.magFilter = t.minFilter = filter; if (wrap) t.wrapS = t.wrapT = T.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
@@ -164,13 +175,13 @@ export function setzeStimmung(i) {
 const ECK = [[[1, 0, 1], [1, 0, 0], [1, 1, 1], [1, 1, 0]], [[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1]], [[0, 1, 1], [1, 1, 1], [0, 1, 0], [1, 1, 0]], [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1]], [[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], [[1, 0, 0], [0, 0, 0], [1, 1, 0], [0, 1, 0]]];
 const NORM = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 let quadIdx = null; const quads = n => { if (!quadIdx || quadIdx.count < n * 6) { const m = max(n, 30000), a = new Uint32Array(m * 6); for (let i = 0; i < m; i++) a.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6); quadIdx = new T.BufferAttribute(a, 1); } return quadIdx; };
-function flaechen(P, D, x, y, z, k, da) {
+function flaechen(P, D, x, y, z, k, da, off = 0) {
   for (let f = 0; f < 6; f++) {
     const [a, b, c] = NORM[f]; if (da(x + a, y + b, z + c)) continue;
     for (const [u, v, w] of ECK[f]) {      // Ecken dunkler, wo Nachbarn stehen
       const ax = a || (u ? 1 : -1), ay = b || (v ? 1 : -1), az = c || (w ? 1 : -1);
       const s1 = a ? da(x + a, y + ay, z) : b ? da(x + ax, y + b, z) : da(x + ax, y, z + c), s2 = a ? da(x + a, y, z + az) : b ? da(x, y + b, z + az) : da(x, y + ay, z + c), e = da(x + ax, y + ay, z + az);
-      P.push(x + u, y + v, z + w); D.push(f, s1 && s2 ? 0 : 3 - s1 - s2 - e, k, 0);
+      P.push(x + u, y + v, z + w); D.push(f, s1 && s2 ? 0 : 3 - s1 - s2 - e, k, off);
     }
   }
 }
@@ -179,7 +190,7 @@ let grund = null; const stein = (x, y, z) => { const i = x - X0, j = y - Y0, k =
 const bloecke = new Map();
 function baueBlock(id) {
   const cy = id >> 12, cz = id >> 6 & 63, cx = id & 63, P = [], D = [], x0 = cx * CH + X0, y0 = cy * CH + Y0, z0 = cz * CH + Z0;
-  for (let y = y0; y < min(y0 + CH, Y0 + NY); y++) for (let z = z0; z < min(z0 + CH, Z0 + NZ); z++) for (let x = x0; x < min(x0 + CH, X0 + NX); x++) { const k = welt.m[((y - Y0) * NZ + z - Z0) * NX + x - X0]; if (k && y + 1 > grund[(z - Z0) * NX + x - X0]) flaechen(P, D, x, y, z, k, stein); }
+  for (let y = y0; y < min(y0 + CH, Y0 + NY); y++) for (let z = z0; z < min(z0 + CH, Z0 + NZ); z++) for (let x = x0; x < min(x0 + CH, X0 + NX); x++) { const k = welt.m[((y - Y0) * NZ + z - Z0) * NX + x - X0]; if (k && y + 1 > grund[(z - Z0) * NX + x - X0]) { const i = ((y - Y0) * NZ + z - Z0) * NX + x - X0; flaechen(P, D, x, y, z, k, stein, welt.s[i] ? W.versatz(welt, i) : 0); } }
   let m = bloecke.get(id); if (!P.length) { if (m) { m.geometry.dispose(); burg.remove(m); bloecke.delete(id); } return; }
   if (!m) { m = new T.Mesh(undefined, steinMat); m.matrixAutoUpdate = false; burg.add(m); bloecke.set(id, m); } else m.geometry.dispose(); m.geometry = netz(P, D);
 }
@@ -197,7 +208,7 @@ export function zeige(w) {
   // Wald auf Hängen und Wiesen, Wege und Aussichtspunkte bleiben frei
   const orte = []; for (let i = 0; i < 9000 && orte.length < 1500; i++) {
     const a = W.hash(i, 1, 3) * 2 * PI, d = 60 + W.hash(i, 2, 3) * 170, x = sin(a) * d, z = cos(a) * d, y = W.boden(w, x, z), s = max(abs(W.boden(w, x + 2, z) - y), abs(W.boden(w, x, z + 2) - y)); if (s > 2.4 || abs(x) > 232 || abs(z) > 232 || noise(x + 128, z + 128) < 0.47) continue;
-    const k = W.knotenBei(x, z); if (w.pfad[k] || w.pfad[k + 1] || w.pfad[k - 1] || w.pfad[k + NF] || w.pfad[k - NF] || W.PLAETZE.some(p => hypot(x - sin(p.a * PI / 180) * p.d, z + cos(p.a * PI / 180) * p.d) < 21) || W.fest(w, x, y + 1, z)) continue;
+    const k = W.knotenBei(x, z); if (w.pfad[k] || w.pfad[k + 1] || w.pfad[k - 1] || w.pfad[k + NF] || w.pfad[k - NF] || w.plaetze.some(p => hypot(x - sin(p.a * PI / 180) * p.d, z + cos(p.a * PI / 180) * p.d) < 21) || W.fest(w, x, y + 1, z)) continue;
     orte.push([x, y, z, 0.7 + W.hash(i, 4) * 0.9]);
   }
   const kegel = new T.ConeGeometry(2, 5, 6, 1), b = baeume = new T.InstancedMesh(kegel, ding(0, 0, 1), orte.length * 2), rm = new Float32Array(orte.length * 4), m4 = new T.Matrix4(), qu = new T.Quaternion();
@@ -244,7 +255,7 @@ export function setzeLager(s, yaw) {       // Zelt und Körbe hinter der Kanone,
 // ---- Fallende Türme, Trümmer, Rauch ---------------------------------------------------------------
 const koerper = new Map(), achse = new T.Vector3();
 export function neuerKoerper(k) {
-  const s = new Set(), key = (x, y, z) => (y + 200) * 1048576 + (z + 400) * 1024 + x + 400; for (const v of k.vox) s.add(key(v[0], v[1], v[2])); const da = (x, y, z) => (s.has(key(x, y, z)) ? 1 : 0), P = [], D = []; for (const v of k.vox) flaechen(P, D, v[0], v[1], v[2], v[3], da);
+  const s = new Set(), key = (x, y, z) => (y + 200) * 1048576 + (z + 400) * 1024 + x + 400; for (const v of k.vox) s.add(key(v[0], v[1], v[2])); const da = (x, y, z) => (s.has(key(x, y, z)) ? 1 : 0), P = [], D = []; for (const v of k.vox) flaechen(P, D, v[0], v[1], v[2], v[3], da, v[4]);
   const g = netz(P, D); g.translate(-k.px, -k.py, -k.pz); const m = new T.Mesh(g, steinMat); m.frustumCulled = false; stuecke.add(m); koerper.set(k.id, { m, k }); lageKoerper();
 }
 export function wegKoerper(k) { const q = koerper.get(k.id); if (q) { stuecke.remove(q.m); q.m.geometry.dispose(); koerper.delete(k.id); } }
@@ -262,8 +273,17 @@ export function teilchen(dt) {
   for (let i = ra.length - 1; i >= 0; i--) { const p = ra[i], w = W.windBei(welt, p.y); p.l -= dt; p.x += (p.vx + w.x * 9) * dt; p.y += p.vy * dt; p.z += (p.vz + w.z * 9) * dt; p.vx *= 1 - dt * 1.6; p.vz *= 1 - dt * 1.6; p.vy *= 1 - dt * 0.9; if (p.l < 0) ra.splice(i, 1); }
   const q = scheibe.attributes.q; ra.forEach((p, i) => { const t = 1 - p.l / p.L; _m.makeTranslation(p.x, p.y, p.z); rauch.setMatrixAt(i, _m); q.setXYZW(i, p.r * (0.5 + p.wachs * Math.sqrt(t)), min(1, (1 - t) * 1.6), p.ton * (1 - t * 0.35), p.ramp); }); rauch.count = ra.length; rauch.instanceMatrix.needsUpdate = q.needsUpdate = true;
 }
-export const kugel = new T.Mesh(undefined, undefined);
-export function kugelAn() { if (!kugel.parent) { kugel.geometry = new T.ConeGeometry(0.01, 0.01, 3); szene.add(kugel); const g = new T.LatheGeometry(Array.from({ length: 7 }, (_, i) => new T.Vector2(sin(i / 6 * PI) * 0.8, -cos(i / 6 * PI) * 0.8)), 10); kugel.geometry = g; kugel.material = ding(R.eisen, 0.12); kugel.visible = false; } }
+export const kugel = new T.Group(); const formen = {};
+export function kugelAn() {
+  if (kugel.parent) return; szene.add(kugel); kugel.visible = false; const rund = (r, n = 10) => new T.LatheGeometry(Array.from({ length: 7 }, (_, i) => new T.Vector2(sin(i / 6 * PI) * r, -cos(i / 6 * PI) * r)), n), form = (n, ...m) => { const g = formen[n] = new T.Group(); g.add(...m); g.visible = false; kugel.add(g); };
+  form('kugel', teil(rund(0.8), R.eisen, 0.12)); form('bombe', teil(rund(1.35), R.eisen, 0.04), teil(new T.CylinderGeometry(0.3, 0.3, 0.9, 6), R.licht, 0.8, 0, 1.4, 0)); form('ranke', teil(rund(0.9, 6), R.ranke, 0.1), teil(new T.TorusGeometry(0.95, 0.16, 5, 9), R.ranke, 0.3, 0, 0, 0, 0.5));
+  form('kette', teil(rund(0.75), R.eisen, 0.15, -2, 0, 0), teil(rund(0.75), R.eisen, 0.15, 2, 0, 0), teil(new T.BoxGeometry(4, 0.22, 0.22), R.bronze, 0.2)); form('bohrer', teil(new T.ConeGeometry(0.9, 3, 7), R.bronze, 0.15, 0, 0, -1, -PI / 2), teil(new T.CylinderGeometry(0.9, 0.9, 1.2, 7), R.eisen, 0.1, 0, 0, 1.1, PI / 2)); form('lanze', teil(new T.ConeGeometry(0.5, 16, 5), R.licht, 0.9, 0, 0, 0, -PI / 2));
+  const fl = s => { const g = new T.Group(); g.add(teil(new T.BoxGeometry(3, 0.16, 1.5), R.robe, 0.15, s * 1.6, 0, 0)); g.name = s < 0 ? 'l' : 'r'; return g; }; form('kraehe', teil(rund(0.8, 6), R.nebel, 0.5), teil(new T.ConeGeometry(0.4, 1.4, 5), R.bronze, 0.2, 0, 0, -1.2, -PI / 2), fl(-1), fl(1));
+}
+export function setzeKugel(b, zeit) {      // Form und Flugrichtung des Geschosses
+  for (const n in formen) formen[n].visible = n === b.art; kugel.position.set(b.x, b.y, b.z); kugel.rotation.set(0, 0, 0); kugel.rotation.order = 'YXZ'; kugel.rotation.y = Math.atan2(-b.vx, -b.vz); kugel.rotation.x = Math.atan2(b.vy, hypot(b.vx, b.vz)); if (b.art === 'kette') kugel.rotation.z = zeit * 9; if (b.art === 'bohrer') kugel.rotation.z = zeit * 25;
+  if (b.art === 'kraehe') for (const f of formen.kraehe.children) if (f.name) f.rotation.z = sin(zeit * 13) * 0.7 * (f.name === 'l' ? -1 : 1);
+}
 
 // ---- Zeichnen ----------------------------------------------------------------------------------------
 const _v = new T.Vector3(); let schattenT = 0;

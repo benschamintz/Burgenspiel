@@ -33,6 +33,7 @@ export const FEST = {                     // in jeder Stimmung gleich
   robe: ['#100405', '#260709', '#470c0f', '#761717', '#a82a20', '#d2503a', '#f0906a'],
   bronze: ['#0b0705', '#241409', '#4a2c12', '#7d4f1f', '#b07c35', '#dcb163', '#fbe6a8'],
   ranke: ['#050c07', '#0d2113', '#1c4220', '#34702e', '#62a544', '#a4d86a', '#e4f7a4'],
+  arkan: ['#06101a', '#0d2a3c', '#17566c', '#2f94a4', '#7bd6d2', '#e4fff4'],
   reich: ['#e8792f', '#5fb4e8', '#9fb0b4', '#7cc455', '#e6dcc0', '#dcb163'],   // Pulver, Arkan, Stein, Wildwuchs, Gebein, Uhrwerk
   nacht: '#040406', knochen: '#e6dcc0',
 };

@@ -51,6 +51,11 @@ const S = {
   knarren() { for (let i = 0; i < 7; i++) { tone(120 - i * 9, 70 - i * 5, 0.22, 0.28, 'sawtooth', i * 0.16); hiss(900, 200, 0.1, 0.4, i * 0.16 + 0.05); } tone(48, 26, 2, 0.8); },
   knacks() { hiss(3000, 500, 0.05, 0.35); tone(210, 80, 0.06, 0.2, 'square'); },
   laden() { hiss(5000, 2500, 0.5, 0.14, 0, 'highpass'); },
+  glocke() { for (const [f, l] of [[98, 5], [196, 4], [233, 3.4], [294, 3], [392, 2.2], [587, 1.4]]) tone(f, f * 0.995, l, 0.32, 'sine'); hiss(5000, 1500, 0.06, 0.6); },
+  klirren() { for (let i = 0; i < 9; i++) { tone(1800 + Math.random() * 2600, 1500, 0.14, 0.12, 'triangle', i * 0.05); hiss(9000, 4000, 0.07, 0.25, i * 0.05, 'highpass'); } },
+  bohrer() { tone(70, 160, 0.9, 0.5, 'sawtooth'); hiss(2600, 900, 0.9, 0.5); },
+  kraehe() { for (let i = 0; i < 3; i++) { tone(640, 380, 0.16, 0.25, 'sawtooth', i * 0.22); hiss(2200, 900, 0.14, 0.3, i * 0.22); } },
+  lernen() { [294, 440, 587, 880].forEach((f, i) => tone(f, f, 0.7, 0.16, 'triangle', i * 0.07)); },
   donner() { hiss(700, 40, 2.6, 0.5, 0.15); },
   boden() { hiss(900, 100, 0.3, 0.7); tone(90, 36, 0.2, 0.6); },
 };

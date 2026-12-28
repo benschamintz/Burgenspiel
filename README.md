@@ -2,31 +2,52 @@
 
 Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln. Privates Projekt.
 
-- **`/` – Bergsporn:** 3D-Prototyp. Eine Burg aus rund 84 000 Blöcken auf einem Bergsporn, ringsum begehbares Gebirge.
+- **`/` – Burgenspiel in 3D:** drei Burgen aus je 83 000 bis 106 000 Blöcken, ringsum begehbares Gebirge.
 - **`/schussprobe` – Schussprobe:** der frühere 2D-Prototyp mit Skillbaum, Geschossarten und Titanenburg (eigene README).
 
 ## Starten und testen
 
-`npm start` (beliebiger Webserver genügt, kein Build) und `npm test`. Schalter in der Adresse: `?burg=7` festes Gelände,
+`npm start` (beliebiger Webserver genügt, kein Build) und `npm test` (Teile: `node test.mjs regeln` oder `bots`). Schalter in der Adresse: `?burg=7` festes Gelände, `?ort=sporn|dom|nadeln`,
 `?stimmung=0…3`, `?test` legt `window.probe` für automatische Tests an.
 
 ## Regeln
 
-- **Ziel:** Drei Herzen in drei Türmen (Südturm, Kapellenturm, Bergfried). Drei Treffer löschen eins, danach fällt sein Turm.
-  Fällt der Turm vorher, zählt das genauso. 28 Schuss Pulver.
+- **Ziel:** Drei Herzen in drei Türmen je Burg. Drei Treffer löschen eins, danach fällt sein Turm.
+  Fällt der Turm vorher, zählt das genauso. Pulver: Bergsporn 28, die beiden anderen 38.
 - **Karte:** freie Platzwahl auf allem, was eben genug und zu Fuß erreichbar ist (gepunktet, orange = eine Nacht). Acht benannte
   Aussichtspunkte. Vorab sieht man freie Sichtlinien, Entfernung, Höhe und Marschdauer.
 - **Marsch:** je weiter, desto mehr Steine mauert die Besatzung nach. Eingestürztes bleibt liegen.
-- **Schuss:** Feuer halten lädt Pulver (Pegel steigt und fällt), loslassen schießt. Kein Zielpunkt, nur die Rohrrichtung und der
-  letzte Einschlag. Wind in fünf Luftschichten mit Richtung und Stärke, abzulesen an Fahnen und Rauch.
+- **Schuss:** Feuer halten lädt Pulver (Pegel steigt und fällt), loslassen schießt. Das Kreuz zeigt den
+  Einschlag bei voller Ladung, die drei Striche darunter ¾, ½ und ¼ (ohne Wind gerechnet), dazu der letzte Einschlag. Wind in fünf Luftschichten mit Richtung und Stärke, abzulesen an Fahnen und Rauch.
 - **Statik:** Jedes Bauteil wird Schicht für Schicht geprüft: Restmauer und Lage des Schwerpunkts. Zu schwach heißt Bruch,
   schief heißt Kippen in genau diese Richtung. Fallende Türme zerschlagen, was sie treffen. Was den Halt zum Fels verliert, fällt.
+
+## Burgen (`burgen.js`)
+
+- **Bergsporn:** Ritterburg mit Brücke und schwebenden Türmen.
+- **Dornendom:** gotische Kathedralenfestung, Doppelturmfront mit Rosette, Strebebögen, Nadelturm.
+- **Himmelsbrücken:** fünf Felsnadeln, verbunden durch hohe Viadukte und Stege, viele Seitentürme, Wehrgänge aus Holz.
+
+## Sonderbausteine
+
+Mehrere Felder groß, brechen immer am Stück (`SONDER` in `welt.js`): Großer Quader (2×2×2, zwei Treffer), Pulverfass
+(Explosion, Kettenreaktion, auch in fallenden Türmen), Schlussstein (Abschnitt stürzt ein), Eisenblock (3×3×3, Kugeln prallen ab),
+Schwebestein (trägt einen fliegenden Turm), Sturmglocke (Fenster ringsum zerspringen).
+
+## Arsenal (`arsenal.js`)
+
+Eisenkugel und sechs Reiche mit je einem Geschoss und zwei Ausbauten: Bombarde, Lichtlanze, Kettenkugel, Rankenanker, Knochenkrähe
+(lenkbar), Uhrwerkbohrer. In der Belagerung ein Punkt zu Beginn, dann je gefallenem Turm und erloschenem Herz; sie bleiben im Browser
+gespeichert. Starke Geschosse kosten 2 bis 3 Pulver. **Übungsplatz:** Pulver unendlich, alles frei und einzeln abschaltbar, Marsch
+kostenlos, „Neu bauen“, Wind abschaltbar.
 
 ## Dateien
 
 | Datei | Inhalt |
 | --- | --- |
-| `welt.js` | Gelände, Wege, Burg, Statik, fallende Körper, Wind, Flugbahn. Ohne Grafik, läuft in Node. |
+| `burgen.js` | Baumeister (Türme, Hallen, Viadukte …), die drei Burgen, ihr Gelände und ihre Aussichtspunkte. |
+| `arsenal.js` | Geschosse, Ausbauten und Bausteine als Daten. |
+| `welt.js` | Gelände, Wege, Statik, Geschosse, Sonderbausteine, fallende Körper, Wind, Flugbahn. Ohne Grafik, läuft in Node. |
 | `bild.js` | Three.js-Darstellung. Zwischenbild aus Helligkeit + Farbrampe, zum Schluss auf die Palette gerastert. |
 | `spiel.js` | Ablauf, Kamera, Karte, Eingabe. |
 | `stil.js`, `sound.js` | Farbstimmungen, Filmkorn, Klänge (alles im Code erzeugt). |
@@ -37,5 +58,6 @@ Zu langsame Geräte bekommen automatisch gröbere Pixel.
 
 ## Als Nächstes
 
-Gegenfeuer der Burg, Truppen (Bresche stürmen, Stellung halten, Mauer untergraben), Skillbaum aus der Schussprobe,
-weitere Leveltypen: umkämpftes Tal, Felsenburg.
+- **Gegenwehr (Idee des Nutzers):** Bestimmte Elemente in der Burg haben eine eigene Fähigkeit und laden über mehrere Züge auf. Wer sie
+  rechtzeitig zerstört, bleibt verschont, sonst schießen sie eine Stellung weg oder bringen einen anderen Nachteil.
+- Truppen (Bresche stürmen, Stellung halten, Mauer untergraben), weitere Burgen und Leveltypen: umkämpftes Tal, Felsenburg.
