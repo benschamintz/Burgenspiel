@@ -17,11 +17,11 @@ export const KNOTEN = [
   N('lanze', 1, 'Lichtlanze', 'Fliegt schnurgerade, ohne Fall und Wind, und durchbohrt alles, auch Eisen. Mehr Kraft reicht tiefer.', '070f1e3c78f06040', 'lanze'),
   N('prisma', 1, 'Gespaltenes Licht', 'Die Lichtlanze fächert sich in drei Strahlen auf.', '9992543810101010'),
   N('auge', 1, 'Sternenauge', 'Das Visier rechnet den Wind mit ein.', '003c5a99995a3c00'),
-  N('kette', 2, 'Kettenkugel', 'Zwei Kugeln an einer Kette sägen einen breiten, flachen Schlitz. Ideal, um Türme umzulegen.', '60f0f8100c1f0f06', 'kette'),
+  N('kette', 2, 'Kettenkugel', 'Zwei Kugeln an einer Kette reißen einen breiten, flachen Schlitz in die Außenmauer. Mehrmals auf dieselbe Höhe, und der Turm kippt.', '60f0f8100c1f0f06', 'kette'),
   N('lang', 2, 'Lange Kette', 'Der Schlitz wird breiter und tiefer.', 'c0e0733f3f73e0c0'),
   N('schwer', 2, 'Schwere Kugel', 'Die Eisenkugel schlägt größere Löcher und bricht große Quader sofort.', '3c7efffbf7ff7e3c'),
-  N('ranke', 3, 'Rankenanker', 'Wurzelt in der Mauer und zieht den Turm nach jedem Schuss stärker zu dir, bis er kippt.', '0c1e3e3c7c783020', 'ranke'),
-  N('tief', 3, 'Tiefe Wurzeln', 'Ranken ziehen doppelt so stark.', '18181818183c5a99'),
+  N('ranke', 3, 'Rankenanker', 'Wurzelt in der Mauer und zermürbt sie mit jeder Runde. Steine bröckeln heraus, bis ein angeschlagener Turm irgendwann nachgibt.', '0c1e3e3c7c783020', 'ranke'),
+  N('tief', 3, 'Tiefe Wurzeln', 'Die Mauer wird schneller und stärker zermürbt.', '18181818183c5a99'),
   N('sporen', 3, 'Sporen', 'Ranken springen nach und nach auf Nachbartürme über.', '66e7421818427e18'),
   N('kraehe', 4, 'Knochenkrähe', 'Lenkbar: Zieh im Flug oder nimm die Pfeiltasten. Fliegt um die Burg herum und explodiert beim Aufprall.', '81c3e77e3c5a1824', 'kraehe'),
   N('leicht', 4, 'Leichte Knochen', 'Die Krähe bleibt viel länger in der Luft.', '787f787f10101038'),
@@ -32,6 +32,8 @@ export const KNOTEN = [
 ];
 export const offen = (skills, id) => { const k = KNOTEN.find(k => k.id === id); return !!k.art || !!skills[KNOTEN.find(o => o.reich === k.reich && o.art).id]; };
 export const BAUSTEINE = [
+  ['kammer', 'Fensterlose Kammer', 'Drei davon bergen ein Herz, in den anderen lagert Pulver. Hinter dickem Stein pocht es leise, wenn du nah dran bist.'],
+  ['weich', 'Dach, Holz, Stein', 'Dächer, Holz und Stoff reißen leicht ab. Mauern halten umso besser, je näher sie am Fels stehen.'],
   ['quader', 'Großer Quader', 'Doppelt so groß und zäh. Braucht zwei Treffer, fällt dann am Stück.'],
   ['pulver', 'Pulverfass', 'Fliegt in die Luft, wenn du es triffst, und zündet andere Fässer mit. Auch im fallenden Turm.'],
   ['schluss', 'Schlussstein', 'Hält Bogen und Gewölbe. Bricht er, stürzt der ganze Abschnitt ein.'],

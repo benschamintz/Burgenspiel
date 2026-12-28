@@ -7,7 +7,7 @@ import { MOODS, FEST, hex, grain, noise } from './stil.js';
 const { M, CH, NX, NY, NZ, X0, Y0, Z0, NF, FELD, RAND } = W, { sin, cos, max, min, floor, abs, hypot, PI } = Math;
 const RAMPEN = ['sky', 'stein', 'akzent', 'fels', 'nebel', 'licht', 'herz', 'eisen', 'holz', 'robe', 'bronze', 'ranke', 'arkan'];
 export const R = Object.fromEntries(RAMPEN.map((n, i) => [n, i]));
-const RAMPE = { [M.stein]: 1, [M.hell]: 1, [M.dunkel]: 1, [M.schutt]: 1, [M.dach]: 2, [M.licht]: 5, [M.herz]: 6, [M.holz]: 8, [M.eisen]: 7, [M.quader]: 1, [M.pulver]: 8, [M.schluss]: 10, [M.platte]: 7, [M.schwebe]: 12, [M.glocke]: 10, [M.ranke]: 11, [M.fels]: 3, [M.prunk]: 2 };
+const RAMPE = { [M.stein]: 1, [M.hell]: 1, [M.dunkel]: 1, [M.schutt]: 1, [M.dach]: 2, [M.licht]: 5, [M.herz]: 6, [M.holz]: 8, [M.eisen]: 7, [M.quader]: 1, [M.pulver]: 8, [M.schluss]: 10, [M.platte]: 7, [M.schwebe]: 12, [M.glocke]: 10, [M.ranke]: 11, [M.fels]: 3, [M.prunk]: 2, [M.stoff]: 9, [M.gold]: 10, [M.laub]: 11, [M.feuer]: 5 };
 
 export let BW = 1, BH = 1, PX = 1;
 const gl = document.getElementById('bild'); let ren, ziel, schirm, schattenZiel, welt = null, stimmung = 0;
@@ -34,7 +34,7 @@ void main(){
   int f = int(d.x); vec3 n = f == 0 ? vec3(1,0,0) : f == 1 ? vec3(-1,0,0) : f == 2 ? vec3(0,1,0) : f == 3 ? vec3(0,-1,0) : f == 4 ? vec3(0,0,1) : vec3(0,0,-1);
   eig = n; off = vec3(mod(d.w, 4.), mod(floor(d.w / 4.), 4.), floor(d.w / 16.)); lok = position - n * .01; nor = mat3(modelMatrix) * n; vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; ao = d.y / 3.; art = d.z; gl_Position = projectionMatrix * viewMatrix * w;
 }`, `
-varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
+uniform vec4 herzen[3]; varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
 void main(){
   vec3 b = floor(lok), n = normalize(nor); float r = h1(b), t = hell(wo, n) * (.5 + .5 * ao), ramp = 1., glut = 0.;
   float nah = 1. - smoothstep(.12, .5, max(length(dFdx(lok)), length(dFdy(lok))));
@@ -55,6 +55,10 @@ void main(){
     else if (k == ${M.platte}) { ramp = 7.; t = t * .85 + .12 + licht1 * .08 - step(.47, rand) * .2 - step(abs(m.x - m.y), .035) * .1; if (length(m - .38) < .06) t += .3; }
     else { ramp = 12.; glut = 1.; t = .42 + .2 * sin(zeit * 2. + q.y * 7. + q.x * 3.) + step(.44, rand) * .3 + step(abs(m.x - m.y), .05) * .2; }
   }
+  else if (k == ${M.stoff}) { ramp = 9.; t = t * .8 + .16 - step(.7, fract(uv.x * .5 + .15)) * .12; }
+  else if (k == ${M.gold}) { ramp = 10.; t += .16; }
+  else if (k == ${M.laub}) { ramp = 11.; t = t * .85 + (h1(floor(lok * 1.5)) - .4) * .35; }
+  else if (k == ${M.feuer}) { ramp = 5.; glut = 1.; t = .62 + .3 * sin(zeit * (7. + r * 4.) + r * 40. + uv.y * 3.); }
   else if (k == ${M.glocke}) { ramp = 10.; t += .12 - step(.8, fract(lok.y * .5)) * .12; }
   else if (k == ${M.ranke}) { ramp = 11.; t = t * .8 + (h1(floor(lok * 2.)) - .4) * .3; }
   else if (k == ${M.fels}) { ramp = 3.; t += (h1(floor(lok / 2.)) - .5) * .14; }
@@ -64,8 +68,12 @@ void main(){
     float reihe = floor(uv.y * 1.), fuge = max(step(.86, fract(uv.y)), step(.88, fract(uv.x * .5 + .5 * mod(reihe, 2.))));
     t += (r - .5) * .1 - fuge * nah * .13 + (h1(floor(lok / 4.)) - .5) * .06;
   }
+  for (int i = 0; i < 3; i++) if (herzen[i].w > 0.) {      // Schimmer der freigelegten Herzen auf den Wänden ihrer Kammer
+    vec3 v = herzen[i].xyz - wo; float l = length(v), g = herzen[i].w * (1. - l / 10.) * (.35 + .65 * max(0., dot(n, v / l))) * step(0., dot(n, v)) * (.85 + .25 * sin(zeit * 3. + l * 1.4));
+    vec2 q = floor(gl_FragCoord.xy); if (g > .12 + .4 * fract(52.9829189 * fract(dot(q, vec2(.06711056, .00583715))))) { ramp = 6.; glut = 1.; t = clamp(.15 + g * .75, 0., .8); }
+  }
   gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., glut, 1.);
-}`);
+}`, { herzen: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] } });
 
 const bodenMat = mat(`varying vec3 wo; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `
 uniform sampler2D felder; varying vec3 wo;
@@ -256,10 +264,10 @@ export function setzeLager(s, yaw) {       // Zelt und Körbe hinter der Kanone,
 const koerper = new Map(), achse = new T.Vector3();
 export function neuerKoerper(k) {
   const s = new Set(), key = (x, y, z) => (y + 200) * 1048576 + (z + 400) * 1024 + x + 400; for (const v of k.vox) s.add(key(v[0], v[1], v[2])); const da = (x, y, z) => (s.has(key(x, y, z)) ? 1 : 0), P = [], D = []; for (const v of k.vox) flaechen(P, D, v[0], v[1], v[2], v[3], da, v[4]);
-  const g = netz(P, D); g.translate(-k.px, -k.py, -k.pz); const m = new T.Mesh(g, steinMat); m.frustumCulled = false; stuecke.add(m); koerper.set(k.id, { m, k }); lageKoerper();
+  const g = netz(P, D); g.translate(-k.px, -k.py, -k.pz); const m = new T.Mesh(g, steinMat); m.frustumCulled = false; stuecke.add(m); koerper.set(k.id, { m, k, o: [k.px, k.py, k.pz] }); lageKoerper();
 }
 export function wegKoerper(k) { const q = koerper.get(k.id); if (q) { stuecke.remove(q.m); q.m.geometry.dispose(); koerper.delete(k.id); } }
-function lageKoerper() { for (const { m, k } of koerper.values()) { m.position.set(k.px + k.x, k.py + k.y, k.pz + k.z); m.quaternion.setFromAxisAngle(achse.set(k.dz, 0, -k.dx), k.th); } }
+function lageKoerper() { for (const { m, k, o } of koerper.values()) { m.position.set(...W.lage(k, ...o)); m.quaternion.setFromAxisAngle(achse.set(k.dz, 0, -k.dx), k.th); } }
 const TRN = 1500, RAN = 420, tr = [], ra = [], wuerfel = new T.BoxGeometry(1, 1, 1); wuerfel.setAttribute('rampe', new T.InstancedBufferAttribute(new Float32Array(TRN * 2), 2));
 const truemmer = new T.InstancedMesh(wuerfel, ding(), TRN); truemmer.frustumCulled = false; truemmer.count = 0; truemmer.userData.ohneSchatten = true;
 const scheibe = new T.PlaneGeometry(2, 2); scheibe.setAttribute('q', new T.InstancedBufferAttribute(new Float32Array(RAN * 4), 4)); const rauch = new T.InstancedMesh(scheibe, rauchMat, RAN); rauch.frustumCulled = false; rauch.count = 0; rauch.userData.ohneSchatten = true;
@@ -272,6 +280,17 @@ export function teilchen(dt) {
   const a = wuerfel.attributes.rampe; tr.forEach((p, i) => { _q.setFromAxisAngle(_p.set(p.ax, 0.5, p.az).normalize(), p.a); _m.compose(_p.set(p.x, p.y, p.z), _q, _s.setScalar(p.g * min(1, p.l * 2.5))); truemmer.setMatrixAt(i, _m); a.setXY(i, p.r, p.p); }); truemmer.count = tr.length; truemmer.instanceMatrix.needsUpdate = a.needsUpdate = true;
   for (let i = ra.length - 1; i >= 0; i--) { const p = ra[i], w = W.windBei(welt, p.y); p.l -= dt; p.x += (p.vx + w.x * 9) * dt; p.y += p.vy * dt; p.z += (p.vz + w.z * 9) * dt; p.vx *= 1 - dt * 1.6; p.vz *= 1 - dt * 1.6; p.vy *= 1 - dt * 0.9; if (p.l < 0) ra.splice(i, 1); }
   const q = scheibe.attributes.q; ra.forEach((p, i) => { const t = 1 - p.l / p.L; _m.makeTranslation(p.x, p.y, p.z); rauch.setMatrixAt(i, _m); q.setXYZW(i, p.r * (0.5 + p.wachs * Math.sqrt(t)), min(1, (1 - t) * 1.6), p.ton * (1 - t * 0.35), p.ramp); }); rauch.count = ra.length; rauch.instanceMatrix.needsUpdate = q.needsUpdate = true;
+}
+// Herzen: schweben pochend in ihrer Kammer. Zu sehen sind sie erst, wenn die Mauer offen ist.
+const herzNetze = [];
+function baueHerz() { const g = new T.Group(), u = 0.44, bau = (r, h, s, d) => { const m = new T.Mesh(new T.BoxGeometry(s * u, u, d), ding(R.herz, 0.5)); m.material.uniforms.fest.value.y = h; m.position.set(r[0] * u, r[1] * u, 0); g.add(m); };
+  for (const [x, y, n, h] of [[-1.5, 2, 2, 0.95], [1.5, 2, 2, 0.7], [0, 1, 7, 0.78], [0, 0, 7, 0.7], [0, -1, 5, 0.6], [0, -2, 3, 0.5], [0, -3, 1, 0.4]]) bau([x, y], h, n, 1.1); bau([-2, 1], 1, 1, 1.24); g.userData.ohneSchatten = true; return g; }
+export function setzeHerzen(zeit) {
+  while (herzNetze.length < 3) { const g = baueHerz(); szene.add(g); herzNetze.push(g); }
+  const L = steinMat.uniforms.herzen.value; herzNetze.forEach((g, i) => {
+    const h = welt.herzen[i], k = h?.k && welt.koerper.find(k => k.id === h.k), an = h && h.hp > 0 && (!h.k || k); g.visible = !!an; L[i].w = 0; if (!an) return; const [x, y, z] = k ? W.lage(k, h.x, h.y, h.z) : [h.x, h.y, h.z], p = 1 + 0.14 * Math.max(0, sin(zeit * 5.2)) ** 3;
+    g.position.set(x, y + sin(zeit * 1.7 + i) * 0.25, z); g.rotation.y = Math.atan2(kamera.position.x - x, kamera.position.z - z) + sin(zeit * 0.9 + i) * 0.4; g.scale.setScalar(p * (0.8 + 0.07 * h.hp)); if (h.entdeckt) L[i].set(x, y, z, p);
+  });
 }
 export const kugel = new T.Group(); const formen = {};
 export function kugelAn() {
