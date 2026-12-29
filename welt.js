@@ -176,18 +176,18 @@ function saege(w, x, y, z, fx, fz, breit, tief, ev) {
   if (weg.length) ev.push({ t: 'bloecke', x, y, z, weg }); for (const id of gross) schlage(w, w.sonder[id], 1, ev, x, y, z); for (const h of w.herzen) if (h.hp > 0 && !h.k) { const a = h.x - x, c = h.z - z, v = a * fx + c * fz; if (v < tief + 1.4 && v > -3 && Math.abs(a * -fz + c * fx) < breit && Math.abs(h.y - y) < 3) wunde(w, h, ev); }
 }
 // Ranken zermürben das Mauerwerk Runde für Runde: Es trägt weniger, und einzelne Steine bröckeln heraus.
-// Unbeschädigt hält ein Turm das lange aus, zusammen mit Treffern gibt er früher nach.
+// Je länger sie sitzen, desto mehr. Unbeschädigt hält ein Turm das lange aus, zusammen mit Treffern gibt er früher nach.
 const zehrt = w => WERT.ranke(max1(w, 'ranke')) * WERT.tief(rang(w, 'tief'));
 export function wachse(w, ev) {
   for (const t of w.teile) if (t.ranke) {
-    if (!w.p.includes(t.id)) { t.ranke = null; continue; } const q = t.ranke, tief = rang(w, 'tief'), ziel = zehrt(w); q.k = Math.min(ziel, q.k + ziel * 0.1); q.r = Math.min(10, q.r + 0.8); begruene(w, t);
+    if (!w.p.includes(t.id)) { t.ranke = null; continue; } const q = t.ranke, tief = rang(w, 'tief'), ziel = zehrt(w); q.alt++; q.k = Math.min(ziel, q.k + ziel * 0.055); q.r = Math.min(14, q.r + 0.7); begruene(w, t);
     const l = []; for (let y = Math.max(t.y0, Math.floor(q.y - q.r * 0.5)); y <= Math.min(t.y1, q.y + q.r * 0.5); y++) for (let z = t.z0; z <= t.z1; z++) for (let x = t.x0; x <= t.x1; x++) { const i = idx(x, y, z); if (w.p[i] === t.id && w.m[i] === M.ranke) l.push([i, chance(w) - ((x - q.x) * q.dx + (z - q.z) * q.dz) * 0.05]); }
-    const weg = l.sort((a, b) => a[1] - b[1]).slice(0, Math.round((1 + q.k * 4) * (1 + tief * 0.06))).map(a => nimmWeg(w, a[0])); if (weg.length) ev.push({ t: 'bloecke', x: q.x, y: q.y, z: q.z, weg, leise: true }); w.wund.add(t.id);
+    const zahl = Math.round(Math.min(12, t.n / 420, 2 + q.alt * 0.35) * (0.75 + 0.1 * max1(w, 'ranke')) * (1 + tief * 0.05)), weg = l.sort((a, b) => a[1] - b[1]).slice(0, zahl).map(([i]) => ({ ...nimmWeg(w, i), m: w.ur[i] || M.stein })); if (weg.length) ev.push({ t: 'bloecke', x: q.x, y: q.y, z: q.z, weg, leise: true }, { t: 'ranken', name: t.name, n: weg.length, weg }); w.wund.add(t.id);
     if (rang(w, 'sporen') && chance(w) < WERT.sporen(rang(w, 'sporen'))) { const n = w.teile.filter(o => o.id && !o.ranke && o.art === 'turm' && w.p.includes(o.id) && Math.hypot((o.x0 + o.x1 - t.x0 - t.x1) / 2, (o.z0 + o.z1 - t.z0 - t.z1) / 2) < 18); if (n.length) { const o = n[Math.floor(chance(w) * n.length)]; ranke(w, o, (o.x0 + o.x1) / 2, clamp(q.y, o.y0 + 6, o.y1 - 6), (o.z0 + o.z1) / 2, q.dx, q.dz); } }
   }
   statik(w, ev);
 }
-function ranke(w, t, x, y, z, dx, dz) { if (t.ranke) { t.ranke.k = Math.min(zehrt(w), t.ranke.k + 0.04); return; } t.ranke = { x, y, z, dx, dz, k: 0, r: 4 }; begruene(w, t); }
+function ranke(w, t, x, y, z, dx, dz) { if (t.ranke) { t.ranke.k = Math.min(zehrt(w), t.ranke.k + 0.04); return; } t.ranke = { x, y, z, dx, dz, k: 0, r: 4, alt: 0 }; begruene(w, t); }
 function begruene(w, t) { const q = t.ranke; for (let y = Math.max(t.y0, Math.floor(q.y - q.r)); y <= Math.min(t.y1, q.y + q.r); y++) for (let z = t.z0; z <= t.z1; z++) for (let x = t.x0; x <= t.x1; x++) { const i = idx(x, y, z); if (w.p[i] === t.id && FEST.has(w.m[i]) && w.m[i] !== M.dunkel && !w.s[i] && hash(x, y, z + 77) < 0.25 + q.k * 0.5 - Math.abs(y - q.y) / q.r * 0.2 && (!fest(w, x + 1, y, z) || !fest(w, x - 1, y, z) || !fest(w, x, y, z + 1) || !fest(w, x, y, z - 1))) { w.m[i] = M.ranke; beruehrt(w, x, y, z); } } }
 const schwund = (t, y) => (t.ranke ? 1 - t.ranke.k * Math.max(0, 1 - Math.abs(y - t.ranke.y) / (t.ranke.r + 4)) : 1);
 // Das Herz: Es gibt nur eines. Es wandert zwischen drei Verstecken und meidet jedes, das einmal offen war.
@@ -401,7 +401,7 @@ export function flug(w, b, dt, ev) {
       if (b.art === 'lanze') { if (!b.drin) { b.drin = true; treffer(1.6); } b.tief -= v * h; b.weg = (b.weg || 0) + v * h; if (b.weg > 1.1) { b.weg = 0; spreng(w, x, y, z, 1.7 * grob, ev, 1, true, true); } if (b.tief <= 0) { b.fertig = true; statik(w, ev); } continue; }
       if (b.art === 'bohrer') { b.bohrt = (4 + 5 * b.kraft) * WERT.bohrer(max1(w, 'bohrer')) + WERT.werk(rang(w, 'werk')); b.vx = u[0] * 16; b.vy = u[1] * 16; b.vz = u[2] * 16; ev.push({ t: 'bohrt', x, y, z }); continue; }
       b.fertig = true;
-      if (b.art === 'kette') { const l = Math.hypot(u[0], u[2]) || 1, g = WERT.kette(max1(w, 'kette')) * WERT.lang(rang(w, 'lang')); treffer(R); saege(w, x, y, z, u[0] / l, u[2] / l, (2.6 + 1.4 * b.kraft) * g, (0.7 + 0.7 * b.kraft) * g, ev); }
+      if (b.art === 'kette') { const l = Math.hypot(u[0], u[2]) || 1, g = WERT.kette(max1(w, 'kette')) * WERT.lang(rang(w, 'lang')); treffer(R); saege(w, x, y, z, u[0] / l, u[2] / l, (2.7 + 1.5 * b.kraft) * g, (0.8 + 0.75 * b.kraft) * g, ev); }
       else if (b.art === 'ranke') { treffer(1.4); spreng(w, x, y, z, 1.5, ev); const id = naechstes(w, x, y, z), l = Math.hypot(u[0], u[2]) || 1; if (id) { ranke(w, w.teile[id], x, Math.max(y, w.teile[id].y0 + 4), z, -u[0] / l, -u[2] / l); ev.push({ t: 'wurzelt', name: w.teile[id].name, x, y, z }); } }
       else if (b.art === 'bombe') { const r = R * WERT.bombe(max1(w, 'bombe')); treffer(r); spreng(w, x + u[0], y + u[1], z + u[2], r, ev, 1, true); spreng(w, x + u[0] * r, y + u[1] * r, z + u[2] * r, r * 0.8, ev, 1, true); if (rang(w, 'brand')) w.zuender.push({ t: 0.45, x: x + u[0] * 3, y: y + u[1] * 3, z: z + u[2] * 3, R: WERT.brand(rang(w, 'brand')), n: 1 }); }
       else { const r = R * (b.art === 'kraehe' ? 1.15 : WERT.schwer(rang(w, 'schwer'))), l = 2.2 + 2.2 * b.kraft, hart = rang(w, 'schwer') > 2 && b.art === 'kugel'; treffer(r); if (hart) feld(w, x, y, z, 3, 3, 3, i => { const q = w.sonder[w.s[i]]; if (q?.art === 'quader') q.hp = 1; }); spreng(w, x + u[0], y + u[1], z + u[2], r, ev); spreng(w, x + u[0] * l, y + u[1] * l, z + u[2] * l, r * 0.7, ev); }

@@ -349,7 +349,7 @@ export function kugelAn() {
   const fl = s => { const g = new T.Group(); g.add(teil(new T.BoxGeometry(3, 0.16, 1.5), R.robe, 0.15, s * 1.6, 0, 0)); g.name = s < 0 ? 'l' : 'r'; return g; }; form('kraehe', teil(rund(0.8, 6), R.nebel, 0.5), teil(new T.ConeGeometry(0.4, 1.4, 5), R.bronze, 0.2, 0, 0, -1.2, -PI / 2), fl(-1), fl(1));
 }
 export function setzeKugel(b, zeit) {      // Form und Flugrichtung des Geschosses
-  for (const n in formen) formen[n].visible = n === b.art; kugel.position.set(b.x, b.y, b.z); kugel.rotation.set(0, 0, 0); kugel.rotation.order = 'YXZ'; kugel.rotation.y = Math.atan2(-b.vx, -b.vz); kugel.rotation.x = Math.atan2(b.vy, hypot(b.vx, b.vz)); if (b.art === 'kette') kugel.rotation.z = zeit * 9; if (b.art === 'bohrer') kugel.rotation.z = zeit * 25;
+  for (const n in formen) formen[n].visible = n === b.art; kugel.position.set(b.x, b.y, b.z); kugel.rotation.set(0, 0, 0); kugel.rotation.order = 'YXZ'; kugel.rotation.y = Math.atan2(-b.vx, -b.vz); kugel.rotation.x = Math.atan2(b.vy, hypot(b.vx, b.vz)); if (b.art === 'kette') kugel.rotation.set(0, zeit * 11, 0); if (b.art === 'bohrer') kugel.rotation.z = zeit * 25;
   if (b.art === 'kraehe') for (const f of formen.kraehe.children) if (f.name) f.rotation.z = sin(zeit * 13) * 0.7 * (f.name === 'l' ? -1 : 1);
 }
 

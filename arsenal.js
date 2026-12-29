@@ -20,7 +20,7 @@ export const KNOTEN = [
   N('kette', 2, 'Kettenkugel', 'Zwei Kugeln an einer Kette reißen einen breiten, flachen Schlitz in die Außenmauer. Mehrmals auf dieselbe Höhe, und der Turm kippt.', '60f0f8100c1f0f06', 'kette'),
   N('lang', 2, 'Lange Kette', 'Der Schlitz wird breiter und tiefer.', 'c0e0733f3f73e0c0'),
   N('schwer', 2, 'Schwere Kugel', 'Die Eisenkugel schlägt größere Löcher.', '3c7efffbf7ff7e3c'),
-  N('ranke', 3, 'Rankenanker', 'Wurzelt in der Mauer und zermürbt sie langsam. Allein fällt sie keinen Turm, aber angeschlagene Mauern geben früher nach.', '0c1e3e3c7c783020', 'ranke'),
+  N('ranke', 3, 'Rankenanker', 'Wurzelt in der Mauer und arbeitet bis zum Ende der Belagerung weiter: Jede Runde sprengt sie mehr einzelne Steine heraus. Allein fällt sie lange keinen Turm, aber angeschlagene Mauern geben früher nach.', '0c1e3e3c7c783020', 'ranke'),
   N('tief', 3, 'Tiefe Wurzeln', 'Die Mauer wird schneller und stärker zermürbt.', '18181818183c5a99'),
   N('sporen', 3, 'Sporen', 'Ranken springen nach und nach auf Nachbartürme über.', '66e7421818427e18'),
   N('kraehe', 4, 'Knochenkrähe', 'Lenkbar: Zieh im Flug oder nimm die Pfeiltasten. Fliegt um die Burg herum und explodiert beim Aufprall.', '81c3e77e3c5a1824', 'kraehe'),
@@ -33,8 +33,8 @@ export const KNOTEN = [
 export const offen = (skills, id) => { const k = KNOTEN.find(k => k.id === id); return !!k.art || !!skills[KNOTEN.find(o => o.reich === k.reich && o.art).id]; };
 // Fünf Stufen je Fähigkeit. WERT rechnet die Stufe in Wirkung um, SAGT beschreibt sie.
 export const WERT = {
-  bombe: n => 1.3 + 0.07 * n, grob: n => 1 + 0.03 * n, brand: n => 2.4 + 0.4 * n, lanze: n => 0.5 + 0.12 * n, prisma: n => (n ? 0.2 + 0.16 * n : 0), auge: n => 0.2 * n, kette: n => 0.82 + 0.06 * n, lang: n => 1 + 0.06 * n, schwer: n => 1 + 0.04 * n,
-  ranke: n => 0.12 + 0.036 * n, tief: n => 1 + 0.07 * n, sporen: n => 0.035 * n, kraehe: n => 2.6 + 0.9 * n, leicht: n => 1.1 * n, graeber: n => 1 - 0.1 * n, bohrer: n => 0.55 + 0.11 * n, werk: n => 1.5 * n, statik: n => [0, 1, 2, 4, 7, 99][n],
+  bombe: n => 1.3 + 0.07 * n, grob: n => 1 + 0.03 * n, brand: n => 2.4 + 0.4 * n, lanze: n => 0.5 + 0.12 * n, prisma: n => (n ? 0.2 + 0.16 * n : 0), auge: n => 0.2 * n, kette: n => 0.9 + 0.05 * n, lang: n => 1 + 0.06 * n, schwer: n => 1 + 0.04 * n,
+  ranke: n => 0.13 + 0.037 * n, tief: n => 1 + 0.07 * n, sporen: n => 0.035 * n, kraehe: n => 2.6 + 0.9 * n, leicht: n => 1.1 * n, graeber: n => 1 - 0.1 * n, bohrer: n => 0.55 + 0.11 * n, werk: n => 1.5 * n, statik: n => [0, 1, 2, 4, 7, 99][n],
 };
 const VORRAT = { bombe: [4, 5, 5, 6, 7], lanze: [4, 5, 5, 6, 7], kette: [5, 6, 6, 7, 8], ranke: [4, 4, 5, 5, 6], kraehe: [4, 5, 5, 6, 7], bohrer: [4, 5, 5, 6, 7] };
 export const ANFANG = ['bombe', 'lanze', 'kette'];      // Stufe I davon besitzt man von Beginn an
