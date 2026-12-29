@@ -53,11 +53,12 @@ export const machtVon = id => { for (const b in MAGIER) for (const n in MAGIER[b
 // Eine Fähigkeit ist frei, wenn sie zum Anfang gehört, ihr Magier in dieser Ausbaustufe besiegt ist oder sie schon gelernt wurde
 export const freigegeben = (s, id) => { const m = machtVon(id); return !m || !!s.skills[id] || (s.burgen[m.burg] || 0) >= m.stufe; };
 export const naechsteMacht = (s, burg) => { const n = Object.keys(MAGIER[burg].macht).map(Number).find(n => n > (s.burgen[burg] || 0)); return n ? { stufe: n, id: MAGIER[burg].macht[n] } : null; };
-// Die Eisenkugel wird mit den Siegen schwerer
-const GUSS = [1, 3, 6, 10, 15, 21, 28];
+// Die Eisenkugel wird mit den Siegen schwerer, sobald alle Burgen einmal geschlagen sind
+const GUSS = [7, 10, 13, 17, 21, 26, 31];
 export const siege = s => Object.keys(BURGEN).reduce((n, id) => n + (s.burgen[id] || 0), 0);
-export const guss = s => GUSS.filter(n => siege(s) >= n).length;
-export const gussNaechster = s => GUSS.find(n => n > siege(s)) || 0;
+const einmal = s => Object.keys(BURGEN).every(id => s.burgen[id] > 0);
+export const guss = s => (einmal(s) ? GUSS.filter(n => siege(s) >= n).length : 0);
+export const gussNaechster = s => (einmal(s) ? GUSS.find(n => n > siege(s)) || 0 : -1);      // -1: erst alle Burgen einmal schlagen
 
 // Kopfbilder: linke Hälfte, 16 Zeilen × 8, wird gespiegelt. 1–3 Gewand, f Gesicht im Schatten, h/H Haut, e Augen, m/M Metall, g/G Gold, b/B Bart
 export const KOPF = {

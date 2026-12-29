@@ -1,10 +1,29 @@
 // Baumeister: Türme, Mauern, Hallen, Brücken und die Burgen mit ihrem Gelände. Läuft in Node, ohne Grafik.
 import { hof, stelle, turmzimmer } from './deko.js';
-import { M, SONDER, X0, Y0, Z0, NX, NY, NZ, idx, drin, boden, hash, clamp, rng, stufe, offenesHerz, panzere } from './welt.js';
+import { M, SONDER, X0, Y0, Z0, NX, NY, NZ, idx, ort, drin, boden, hash, clamp, rng, stufe, offenesHerz, panzere } from './welt.js';
+import { um } from './land.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
 // Ausbaustufen 1 bis 5: ab = Stufe, ab der ein Bauteil steht. Türme wachsen mit, eine Stufe vorher steht dort eine Baustelle.
-const WUCHS = [0, 0.56, 0.7, 0.86, 1.02, 1.3], BALLISTEN = [0, 1, 2, 3, 4, 4], WAFFE_AB = 3;
+const WUCHS = [0, 0.56, 0.7, 0.86, 1.02, 1.3], WAFFE_AB = 3;
+// Besatzung je Stufe: II bringt den ersten Schützen, III die Spezialwaffe, IV das Katapult, V von allem mehr
+export const BESATZUNG = { balliste: [0, 1, 2, 3, 3, 3], katapult: [0, 0, 0, 0, 1, 2], schuetze: [0, 0, 1, 1, 1, 2] };
+// Meisterschützen stehen in hölzernen Erkern hoch an den Türmen, jeder dort, wo er möglichst viele Stellungen sieht
+export function besetze(w) {
+  const soll = BESATZUNG.schuetze[w.stufe]; if (!soll) return; const b = bauer(w), { m, p } = w, box = new Map(), wahl = [];
+  for (let i = 0; i < m.length; i++) if (m[i]) { const t = w.teile[p[i]]; if (t.art !== 'turm' || t.name === 'Bastion') continue; const [x, y, z] = ort(i); let q = box.get(t.id); if (!q) box.set(t.id, q = [999, -999, 999, -999, 999, -999]); if (x < q[0]) q[0] = x; if (x > q[1]) q[1] = x; if (y < q[2]) q[2] = y; if (y > q[3]) q[3] = y; if (z < q[4]) q[4] = z; if (z > q[5]) q[5] = z; }
+  const ziele = w.plaetze.map(o => { const [x, z] = um(o.a, o.d); return [x, boden(w, x, z) + 2.8, z]; }), frei = (A, B) => { const l = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]); for (let t = 3; t < l; t++) { const k = t / l, x = mix(A[0], B[0], k), y = mix(A[1], B[1], k), z = mix(A[2], B[2], k); if (b.get(Math.floor(x), Math.floor(y), Math.floor(z)) || y < boden(w, x, z)) return false; } return true; };
+  for (const [id, [x0, x1, y0, y1, z0, z1]] of box) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const h of [0.74, 0.66, 0.58, 0.5, 0.42]) {
+    const y = Math.round(mix(Math.max(y0, boden(w, (x0 + x1) / 2, (z0 + z1) / 2)), y1, h)), mitte = dx ? (z0 + z1) >> 1 : (x0 + x1) >> 1, rand = r => (dx ? [r, y, mitte] : [mitte, y, r]); let r = dx > 0 ? x1 : dx < 0 ? x0 : dz > 0 ? z1 : z0, n = 0; while (n++ < 14 && p[idx(...rand(r))] !== id) r -= dx + dz; if (n > 14) continue;
+    const an = (u, v, q) => (dx ? [r + u * dx, y + q, mitte + v] : [mitte + v, y + q, r + u * dz]); let ok = [-1, 0, 1].every(v => { const c = an(0, v, 0); return [M.stein, M.hell, M.prunk, M.dunkel].includes(b.get(...c)) && !w.s[idx(...c)]; }); for (let u = 1; u < 4 && ok; u++) for (let v = -2; v < 3 && ok; v++) for (let q = -2; q < 7 && ok; q++) { const c = an(u, v, q); ok = drin(...c) && !b.get(...c) && c[1] > boden(w, c[0], c[2]) + 4; }
+    if (ok) { const c = an(2, 0, 4); wahl.push({ id, an, sicht: ziele.map(z => frei([c[0] + 0.5, c[1], c[2] + 0.5], z)), y }); break; }
+  }
+  const gedeckt = ziele.map(() => false); for (let n = 0; n < soll && wahl.length; n++) {
+    const wert = o => o.sicht.reduce((s, da, i) => s + (da ? (gedeckt[i] ? 0.3 : 1) * (i ? 1 : 1.5) : 0), 0), o = wahl.sort((a, b) => wert(b) - wert(a) || b.y - a.y)[0]; o.sicht.forEach((da, i) => { gedeckt[i] ||= da; }); for (let i = wahl.length; i--;) if (wahl[i].id === o.id) wahl.splice(i, 1);
+    b.nimm(o.id); for (let u = 1; u < 4; u++) for (let v = -2; v < 3; v++) { b.set(...o.an(u, v, 0), M.holz); if (u < 3 && Math.abs(v) === 1) b.set(...o.an(u, v, -1), M.holz); if (u === 1 && Math.abs(v) === 1) b.set(...o.an(u, v, -2), M.holz); if (u === 3 || Math.abs(v) === 2) b.set(...o.an(u, v, 1), M.holz); }
+    const q = b.sonder('balliste', [[2, 0, 1], [2, 0, 2], [2, 0, 3], [2, 0, 4], [2, 1, 3], [2, -1, 3]].map(c => o.an(...c)), o.id), [x, y, z] = o.an(2, 0, 1); q.typ = 'schuetze'; q.fuss = [x + 0.5, y, z + 0.5];
+  }
+}
 function bauer(w) {
   const { m, p } = w, S = w.stufe; let teil = 0;
   const b = {
@@ -157,7 +176,10 @@ function bauer(w) {
     return P.map(([x, z], i) => b.turm(name, x, z, r, y, hoch + i * 5 % 7, { helm: helm && helm + i % 3 * 2, fenster: 5, dreh: i * 0.5, kammer: kammer(i), hurde: i % 3 === 0, ab, ...o }));
   };
   // Balliste auf dem höchsten Stein dieser Stelle, Bogen quer zur Schussrichtung (nach außen)
-  b.geschuetze = l => { let n = 0; l = [...(S === 5 && b.aussen || []), ...l]; for (const o of l) if (n < BALLISTEN[S] && b.geschuetz(...o)) n++; for (const o of l) if (n < BALLISTEN[S] && b.bastion(...o)) n++; };
+  b.geschuetze = l => {
+    l = [...(S === 5 && b.aussen || []), ...l]; const frei = new Set(l);
+    for (const typ of ['balliste', 'katapult']) { let n = 0; const stelle = (bau, orte) => { for (const o of orte) if (n < BESATZUNG[typ][S]) { const q = bau(...o); if (q) { q.typ = typ; frei.delete(o); n++; } } }; stelle(b.geschuetz, [...frei]); stelle(b.bastion, l); }
+  };
   // Wo noch keine Mauer trägt: freistehende runde Bastion mit Balliste, auf freiem Boden in der Nähe
   b.bastion = (x, z) => {
     let best = null; const frei = (X, Q, y) => { for (let u = -6; u < 7; u++) for (let v = -6; v < 7; v++) if (u * u + v * v < 40) for (let h = 2; h < 22; h++) if (b.get(X + u, y + h, Q + v)) return false; return true; };

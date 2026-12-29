@@ -387,12 +387,12 @@ export function setzeKugel(b, zeit) {      // Form und Flugrichtung des Geschoss
 }
 
 // ---- Gegenwehr: Bolzen, Blitz, Strahl, steigendes Wasser -----------------------------------------------
-const bolzen = new T.Group(), strahler = new T.Group(); const LADUNG = { drache: 5, dornen: 11, sturm: 12, flut: 0, spiegel: 5, schmiede: 5, riese: 5 };
-// Ballisten bewegen; fällt eine, fliegen Arme, Bretter und Beschläge davon
-export function setzeBallisten(ort, dt, zeit, wartet, scharf) {
+const bolzen = new T.Group(), brocken = new T.Group(), strahler = new T.Group(); const LADUNG = { drache: 5, dornen: 11, sturm: 12, flut: 0, spiegel: 5, schmiede: 5, riese: 5 };
+// Besatzung bewegen; fällt ein Posten, fliegen Bretter und Beschläge davon
+export function setzeBesatzung(ort, dt, zeit, wartet, scharf) {
   if (G.bewege(welt, ort, dt, zeit, wartet, scharf, a => { const [x, y, z] = a.b.q.fuss; for (let i = 0; i < 18; i++) stueck(x + zuf(-2, 2), y + zuf(2, 5), z + zuf(-2, 2), zuf(-11, 11), zuf(3, 15), zuf(-11, 11), i % 4 ? M.holz : M.stoff, zuf(0.35, 0.9), 6); for (let i = 0; i < 4; i++) qualm(x, y + 3, z, zuf(1, 2), zuf(0.8, 1.6), 0.5, R.nebel, zuf(-6, 6), zuf(1, 5), zuf(-6, 6)); })) schattenAlt = true;
 }
-export const ballisteSchiesst = G.schuss;
+export const postenSchiesst = G.schuss;
 // ---- Magier über der Burg (nur Stufe V): aufrechte Pixelfigur, dreht sich zur Kamera ------------------------------
 const magierMat = mat(`varying vec2 bu; void main(){ bu = uv; vec4 w = modelMatrix * vec4(position, 1.); gl_Position = projectionMatrix * viewMatrix * w; }`, `
 varying vec2 bu; uniform sampler2D figur; uniform float schwund;
@@ -401,9 +401,9 @@ const magierFigur = new T.Mesh(new T.PlaneGeometry(24, 35), magierMat); magierFi
 export function magierAn(kopf, leib, arme) { for (const k in arme) { const d = new Uint8Array(24 * 35 * 4), Z = { 1: [R.akzent, 0.2], 2: [R.akzent, 0.42], 3: [R.akzent, 0.68], f: [R.akzent, 0.03], h: [R.bronze, 0.55], H: [R.bronze, 0.8], e: [R.herz, 0.9, 1], m: [R.eisen, 0.5], M: [R.eisen, 0.8], g: [R.bronze, 0.55], G: [R.bronze, 0.9], b: [R.eisen, 0.55], B: [R.eisen, 0.95] }, male = (z, x0, y0) => z.forEach((s, j) => [...s].forEach((c, i) => { const q = Z[c]; if (q) for (const x of [x0 + i, 23 - x0 - i]) { const n = ((34 - y0 - j) * 24 + x) * 4; d[n] = q[1] * 255; d[n + 1] = q[0]; d[n + 2] = q[2] ? 255 : 0; d[n + 3] = 255; } })); male(leib, 0, 16); male(arme[k].z, 0, arme[k].y); male(kopf, 4, 0); gestalten[k]?.dispose(); gestalten[k] = tex(d, 24, 35, T.RGBAFormat, T.UnsignedByteType, T.NearestFilter, false); } }
 export function setzeMagier(p, zeit = 0, wirkt = false, schwund = 0) { if (!p) { magierFigur.visible = false; return; } if (!magierFigur.parent) szene.add(magierFigur); magierFigur.visible = schwund < 1; magierMat.uniforms.figur.value = gestalten[wirkt ? 'wirkt' : 'ruht']; magierMat.uniforms.schwund.value = schwund; const k = 0.8; magierFigur.scale.setScalar(k); magierFigur.position.set(p[0], p[1] + 14 + sin(zeit * 1.1) * 1.6, p[2]); magierFigur.rotation.y = Math.atan2(kamera.position.x - p[0], kamera.position.z - p[2]); }
 export function setzeWehr(art, ladung, warnt) { U.wehr.value.set(LADUNG[art] ?? 5, ladung, warnt ? 1 : 0); }
-export function setzeBolzen(p, d) {
-  if (!bolzen.parent) { bolzen.add(teil(new T.CylinderGeometry(0.22, 0.22, 7, 6), R.holz, 0.25, 0, 0, 0, PI / 2), teil(new T.ConeGeometry(0.7, 2, 5), R.eisen, 0.3, 0, 0, -4.2, -PI / 2), teil(new T.BoxGeometry(1.8, 0.14, 1.6), R.robe, 0.3, 0, 0, 3), teil(new T.BoxGeometry(0.14, 1.8, 1.6), R.robe, 0.3, 0, 0, 3)); szene.add(bolzen); }
-  bolzen.visible = !!p; if (!p) return; bolzen.scale.setScalar(0.65); bolzen.position.set(...p); bolzen.rotation.order = 'YXZ'; bolzen.rotation.set(Math.atan2(d[1], hypot(d[0], d[2])), Math.atan2(-d[0], -d[2]), 0);
+export function setzeBolzen(p, d, typ) {      // Bolzen, Pfeil oder brennender Stein
+  if (!bolzen.parent) { brocken.add(teil(new T.BoxGeometry(1.9, 1.9, 1.9), R.licht, 0.75), teil(new T.BoxGeometry(2.3, 1.3, 1.3), 1, 0.2), teil(new T.BoxGeometry(1.3, 1.3, 2.3), 1, 0.3)); szene.add(brocken); bolzen.add(teil(new T.CylinderGeometry(0.22, 0.22, 7, 6), R.holz, 0.25, 0, 0, 0, PI / 2), teil(new T.ConeGeometry(0.7, 2, 5), R.eisen, 0.3, 0, 0, -4.2, -PI / 2), teil(new T.BoxGeometry(1.8, 0.14, 1.6), R.robe, 0.3, 0, 0, 3), teil(new T.BoxGeometry(0.14, 1.8, 1.6), R.robe, 0.3, 0, 0, 3)); szene.add(bolzen); }
+  const wurf = typ === 'katapult'; bolzen.visible = !!p && !wurf; brocken.visible = !!p && wurf; if (!p) return; if (wurf) { brocken.position.set(...p); brocken.rotation.set(p[0] * 0.11, p[2] * 0.09, 0); return; } bolzen.scale.setScalar(typ === 'schuetze' ? 0.4 : 0.65); bolzen.position.set(...p); bolzen.rotation.order = 'YXZ'; bolzen.rotation.set(Math.atan2(d[1], hypot(d[0], d[2])), Math.atan2(-d[0], -d[2]), 0);
 }
 export function setzeStrahl(von, bis, dick, ramp, zacken = 0) {      // gerader Strahl oder gezackter Blitz aus Stäben
   while (strahler.children.length < 12) strahler.add(teil(new T.CylinderGeometry(1, 1, 1, 5), ramp, 0.9)); if (!strahler.parent) { strahler.userData.ohneSchatten = true; szene.add(strahler); } strahler.visible = !!von; if (!von) return; const n = zacken ? 12 : 1, p = i => von.map((v, k) => v + (bis[k] - v) * i / n + (i && i < n ? (Math.random() - 0.5) * zacken : 0)), hoch = new T.Vector3(0, 1, 0); let a = p(0);

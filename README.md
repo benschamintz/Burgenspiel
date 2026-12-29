@@ -18,8 +18,8 @@ Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln.
   Es hält je nach Ausbaustufe zwei bis vier Treffer aus, ein Schuss kostet höchstens einen. Einschläge in der Nähe verraten es („pocht“).
 - **Karte:** freie Platzwahl auf allem, was eben genug und zu Fuß erreichbar ist (gepunktet, orange = eine Nacht). Acht benannte
   Aussichtspunkte. Vorab sieht man freie Sichtlinien zu entdeckten Herzen, Entfernung, Höhe und Marschdauer.
-- **Chronik:** Unter der Kopfleiste bleibt der letzte Hinweis aufs Herz angeheftet, darunter die letzte Nachricht. Antippen zeigt den ganzen Verlauf (`sag` = Nachricht mit Eintrag, `tipp` = flüchtiger Hinweis, `notiz` = nur Eintrag).
-- **Himmelsrichtungen:** Kompassband beim Zielen und Zuschauen, auf der Karte N, O, S, W am Rand. Floh das Herz aus einem offenen Versteck, zeigt dort ein Pfeil die Richtung.
+- **Chronik:** steht nur auf der Karte: der letzte Hinweis aufs Herz und die letzte Nachricht, auf breiten Bildschirmen gleich der ganze Verlauf, sonst per Antippen. Beim Zielen erscheinen Nachrichten kurz und verschwinden (`sag` = Nachricht mit Eintrag, `tipp` = flüchtiger Hinweis, `notiz` = nur Eintrag).
+- **Himmelsrichtungen:** Kompassband beim Zielen und Zuschauen, auf der Karte N, O, S, W auf dem runden Kartenrand (`KRANZ`). Holst du die Karte heran, rücken sie ins Bild nach. Floh das Herz aus einem offenen Versteck, zeigt dort ein Pfeil die Richtung.
 - **Marsch:** je weiter, desto mehr Steine mauert die Besatzung nach, höchstens 40 und ein Siebtel des Schadens (`nachbau` in `welt.js`). Geöffnete Kammern bleiben offen, Eingestürztes bleibt liegen.
 - **Schuss:** Feuer halten lädt Pulver (Pegel steigt und fällt), loslassen schießt. Das Kreuz zeigt den
   Einschlag bei voller Ladung, die drei Striche darunter ¾, ½ und ¼ (ohne Wind gerechnet), dazu der letzte Einschlag. Der Wind weht überall gleich und dreht nur langsam (Pfeil und Stärke in der Kopfzeile, auch an Fahnen und Rauch zu sehen).
@@ -47,7 +47,7 @@ Ihre Kraft steckt in den Herzen.
 - **Schriftzug:** `bilder/schriftzug.png` (248 × 168, freigestellt) und die Runen als zweite Ebene `bilder/runen.png`, die langsam glimmt. Groß im Vorspann, einzeilig auf dem Startbild (Ausschnitte per CSS, `.zeile`).
 - **Titelbild (`vorspann.js`):** Der Ritter sitzt in der Wiese vor der Burg. Links ziehen die Wolken nach links oben, rechts nach rechts oben, Gras und Blumen neigen sich in Böen.
   Bei jedem Start spielt die Geschichte an der Burg (überspringbar): Ein Licht kommt über die Brücke, die Fenster leuchten, neue Türme wachsen, einer stürzt ein und steht höher wieder auf (`buehneTakt`, `maleBurg`).
-  Erst danach schwenkt die Kamera in einem Zug zum Ritter, wobei sich Ferne, Burgberg und Wiese verschieden schnell bewegen. Auf dem Startbild über „Geschichte“, im Testmodus mit `?vorspann`.
+  Erst danach schwenkt die Kamera in einem Zug zum Ritter, wobei sich Ferne, Burgberg und Wiese verschieden schnell bewegen. Auf dem Startbild über „Geschichte“, im Testmodus mit `?vorspann`. Der Text blättert nur mit „Weiter“ (oder Enter, Leertaste, Pfeil rechts).
   `bilder/vorspann.png` enthält die Ebenen untereinander, 384 breit: Grundbild ohne Blumen, Wiese ohne Ritter, Wiese mit Blumen, Maske (blau = Ebene), Himmel, Ferne ohne Burg, Burgberg unter der Wiese.
 
 | Burg | Magier | frei nach Stufe I | III | V |
@@ -61,16 +61,28 @@ Ihre Kraft steckt in den Herzen.
 | Eisenwacht | Varkesh, der Eisenschmied | Uhrwerkbohrer | Zweites Werk | Sand im Getriebe |
 
 Freigegebenes kostet weiterhin Punkte. Was in einem älteren Spielstand schon gelernt war, bleibt. Neue Magier: Eintrag in `MAGIER` mit Kopfbild in `KOPF` (16 × 8 Zeichen, gespiegelt).
-**Eisenkugel:** wird nach 1, 3, 6, 10, 15, 21 und 28 Siegen schwerer, je 3 % größere Löcher (`guss`).
-**Schwere Kugel** (Punkte im Arsenal): eine Verbesserung je Ausbaustufe, die bei allen sieben Burgen offen ist (`offeneStufe`, `grenze` in `feldzug.js`). Ältere Spielstände darüber werden zurückgestuft und bekommen die Punkte zurück.
+**Eisenkugel:** wird erst schwerer, wenn alle sieben Burgen auf Stufe I geschlagen sind, dann nach 7, 10, 13, 17, 21, 26 und 31 Siegen, je 3 % größere Löcher (`guss`).
+**Schwere Kugel** (Punkte im Arsenal): eine Verbesserung je Ausbaustufe, auf der alle sieben Burgen geschlagen sind (`ueberall`, `grenze` in `feldzug.js`). Ältere Spielstände darüber werden zurückgestuft und bekommen die Punkte zurück.
 **Einführung:** sieben Schritte mit Kanonenmeisterin Grimma (`LEHRE` in `spiel.js`), startet bei der ersten Belagerung von selbst, sonst über „Einführung“ auf dem Startbild.
 
 ## Gegenwehr (`wehr.js`)
 
-Nach jedem Schuss ist die Burg am Zug. In der Kopfzeile steht, wie weit ihre Waffe geladen ist und wie viele Ballisten noch stehen.
+Nach jedem Schuss ist die Burg am Zug. In der Kopfzeile steht, wie weit ihre Waffe geladen ist und welche Posten noch stehen.
 
-- **Ballisten (alle Burgen):** je nach Ausbaustufe eine bis vier auf Mauern und Türmen. Wer dich sehen kann, nimmt zwei Runden Maß und schießt dann auf deine Kisten;
-  ein Treffer zerstört ein Spezialgeschoss. Ein Einschlag genügt, um eine Balliste auszuschalten.
+Die Besatzung wächst mit der Ausbaustufe (`BESATZUNG` in `burgen.js`), nach jedem ihrer Schüsse sind zwei Runden Ruhe, auf Stufe V eine:
+
+| Stufe | Ballisten | Meisterschützen | Katapulte | Ersatz | Spezialwaffe |
+| --- | --- | --- | --- | --- | --- |
+| I | 1 | – | – | – | – |
+| II | 2 | 1 | – | 1 | – |
+| III | 3 | 1 | – | 1 | ja |
+| IV | 3 | 1 | 1 | 2 | ja |
+| V | 3 | 2 | 2 | 3 | ja |
+
+- **Balliste:** auf Mauern, Türmen oder Bastionen. Wer dich sehen kann, nimmt zwei Runden Maß und schießt dann auf deine Kisten; ein Treffer zerstört ein Spezialgeschoss.
+- **Meisterschütze:** steht im Holzerker an einem Turm (`besetze`). Trifft er, pendelt die Ladung deines nächsten Schusses schneller.
+- **Katapult:** braucht keine Sicht. Der erste Wurf geht meist daneben, jeder weitere auf dieselbe Stellung trifft eher und kostet 2 Pulver. Umziehen wirft es zurück.
+- **Ersatz:** Ein Treffer genügt, um einen Posten auszuschalten. Nach 7 bis 9 Runden stellt die Besatzung ihn wieder auf, aber nur, wenn seine Plattform noch steht (`plattform`), höchstens so oft wie in der Tabelle und nie kurz hintereinander.
 - **Spezialwaffe (je Burg eine andere, ab Stufe III):** lädt 6 bis 8 Runden, auf Stufe III und IV etwas länger, warnt und schlägt nach deinem nächsten Schuss zu. Treffer werfen sie zwei Stufen zurück,
   der zweite oder dritte zerstört sie. Wer vorher weiterzieht, verliert nur die alte Stellung. Ist die eigene Stellung zerstört, muss man umziehen.
 
@@ -111,7 +123,7 @@ Fels hat Schichten, Risse und Grate, dazu Wiesen, Äcker, Uferstreifen, Schnee u
 ## Sichtbarer Aufbau (`bild.js`)
 
 Neue Steine tragen im Netz eine Kennung (`neuM`, `baueNeu`), der Shader (`NEUBAU`) lässt sie einzeln an ihren Platz fliegen und ausglühen.
-- **Lagerwechsel:** Die Kamera zeigt zuerst, wo die Besatzung mauert (`baustelle` in `spiel.js`), die neuen Steine glühen noch neun Sekunden.
+- **Lagerwechsel:** Die Kamera zeigt die ganze Burg von weitem, ein Stück über der letzten Stellung (`rueckblick` in `spiel.js`), und fliegt dann um die Burg zur neuen. Die Besatzung schließt zuerst, was von der alten Stellung offen zu sehen ist (`flicke`). Die neuen Steine funkeln und glühen noch neun Sekunden.
 - **Neustart, nächste Stufe, andere Ausbaustufe auf dem Startbild:** Was in der alten Ruine fehlt, setzt sich neu zusammen. Bei „weniger Bewegung“ steht die Burg sofort.
 
 ## Sonderbausteine
@@ -130,12 +142,12 @@ kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 ## Feldzug (`feldzug.js`)
 
 - **Burgen in fünf Ausbaustufen:** Stufe I ist ein kleiner Kern mit einer Balliste. Nach jedem Sieg steht die Burg größer wieder da: neue Türme und
-  Mauern, höhere Türme, mehr Quader und Ballisten, ab Stufe III die Spezialwaffe. Baustellen und Palisaden zeigen, was als Nächstes kommt
-  (`ab` an den Bauteilen in `burgen.js`). Stufe V ist drei- bis siebenmal so groß wie Stufe I: Türme 30 % höher (`WUCHS`), dazu ein äußerer Festungsring (`b.vorburg`) mit zwei der vier Ballisten. Alle sieben Burgen sind von Anfang an auf Stufe I offen.
+  Mauern, höhere Türme, mehr Quader und Besatzung, ab Stufe III die Spezialwaffe. Baustellen und Palisaden zeigen, was als Nächstes kommt
+  (`ab` an den Bauteilen in `burgen.js`). Stufe V ist drei- bis siebenmal so groß wie Stufe I: Türme 30 % höher (`WUCHS`), dazu ein äußerer Festungsring (`b.vorburg`) mit zwei der drei Ballisten. Alle sieben Burgen sind von Anfang an auf Stufe I offen.
 - **Das Herz verrät sich durch Nebel:** Ist seine Kammer offen, steigt aus jedem Loch eine dünne Nebelfahne in der Farbe des Herzens auf (`lichtwege` in
   `welt.js`, `nebelAus` in `bild.js`). Knapp daneben kommen nur dünne Schwaden, eine leere Kammer stößt grauen Staub aus.
 - **Grundausstattung:** Bombarde, Lichtlanze und Kettenkugel gibt es von Beginn an, dazu zwei freie Punkte (`ANFANG` in `arsenal.js`).
-- **Ballisten** (`balliste.js`) sind kleine bewegliche Modelle aus wenigen groben Formen: Sie drehen sich zur Stellung, spannen bis zum Schuss (glühende
+- **Ballisten, Katapulte und Schützen** (`balliste.js`, `ARTEN`) sind kleine bewegliche Modelle aus wenigen groben Formen: Sie drehen sich zur Stellung, spannen bis zum Schuss (glühende
   Spitze = schießt als Nächstes) und zerspringen bei einem Treffer. Wo keine Mauer frei ist, steht eine eigene Bastion (`b.bastion` in `burgen.js`).
 - **Der Burghügel wächst mit:** Auf kleinen Stufen fällt das Gelände rund um das Mauerwerk zu einem bewachsenen Hang ab (`grundriss` in `welt.js`,
   `huegel` in `burgen.js`). Erst Stufe V hat die volle Plattform.
@@ -151,7 +163,7 @@ kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 | `burgen.js` | Baumeister (Türme, Hallen, Viadukte …), die sieben Burgen, ihr Bauplatz und ihre Aussichtspunkte. |
 | `land.js` | Höhenform, Hauptweg, Wasser und Bewuchs je Landschaft. Ohne Grafik. |
 | `natur.js` | Bäume, Felsen, Häuser, Boote … als Instanzen. |
-| `wehr.js` | Gegenwehr: Ballisten und Spezialwaffen. Ohne Grafik. |
+| `wehr.js` | Gegenwehr: Besatzung, Ersatz und Spezialwaffen. Ohne Grafik. |
 | `feldzug.js` | Ausbaustufen, Erfahrung, Punkte, Spielstand. |
 | `vorspann.js` | Bewegtes Titelbild mit Geschichte. |
 | `magier.js` | Magier, Burgherren, Sätze, Kopfbilder, was ein Sieg freigibt. |

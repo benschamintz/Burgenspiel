@@ -11,7 +11,7 @@ export const ZEILEN = [
   'Wer eine Burg niederreißt, sieht sie größer wieder aufstehen.',
   'Einer hört hin, bis er weiß, wo die Herzen schlagen. Dann steht er auf und lädt seine Kanone.',
 ];
-const DAUER = [7.5, 9, 8.5, 12, 9], SCHWENK = 5.2, ADRESSE = new URL('bilder/vorspann.png', import.meta.url).href;
+const AUFTAKT = 5, SCHWENK = 5.2, ADRESSE = new URL('bilder/vorspann.png', import.meta.url).href;
 // Als Datei geholt, damit die Pixel auch dort lesbar sind, wo die Seite in einem abgeschotteten Rahmen läuft
 async function hole() { const b = new Image(); try { b.src = URL.createObjectURL(await (await fetch(ADRESSE)).blob()); await b.decode(); } catch { b.crossOrigin = 'anonymous'; b.src = ADRESSE; await b.decode(); } return b; }
 
@@ -115,9 +115,9 @@ export async function vorspann({ ruhig = false, fertig, beruehrt = () => {}, kla
   let i = -1, fahrt = 0, zeit = 4, alt = 0, takt = 1, seit = 0, offen = true, blick = 0, blickZiel = 0;
   const da = () => i !== ENDE || fahrt >= 0.94, zeige = () => { $('vorspannzeile').textContent = ZEILEN[max(0, i)]; const letzte = i === ENDE; logo.hidden = i >= 0 && !(letzte && da()); kasten.toggleAttribute('data-aus', i < 0 || !da()); kasten.toggleAttribute('data-schwenk', !da()); $('weiter').textContent = letzte ? 'Zu den Burgen' : 'Weiter'; $('ueberspringen').hidden = letzte; seit = 0; kasten.classList.remove('da'); void kasten.offsetWidth; kasten.classList.add('da'); };
   const zu = () => { if (!offen) return; offen = false; rahmen.hidden = true; removeEventListener('keydown', taste, true); fertig(); }, vor = () => { beruehrt(); if (!da()) { fahrt = 0.94; zeige(); } else if (++i >= ZEILEN.length) zu(); else { if (i === ENDE && ruhig) { fahrt = 1; Object.assign(E, neueBuehne(true)); } zeige(); } }, taste = e => { if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return; e.stopImmediatePropagation(); if (e.key === 'Escape') { beruehrt(); zu(); } else if (['Enter', ' ', 'ArrowRight'].includes(e.key) && !e.repeat) { e.preventDefault(); vor(); } };
-  addEventListener('keydown', taste, true); rahmen.onclick = e => { if (e.target === $('ueberspringen')) { beruehrt(); zu(); } else vor(); }; zeige();
+  addEventListener('keydown', taste, true); rahmen.onclick = e => { if (e.target === $('ueberspringen')) { beruehrt(); zu(); } else if (e.target === $('weiter') || i < 0 || !da()) vor(); }; zeige();
   const lauf = n => {
-    if (!offen) return; requestAnimationFrame(lauf); if (document.hidden) { alt = n; return; } const dt = min(0.1, (n - alt) / 1000); alt = n; takt += dt; if (!ruhig) zeit += dt; seit += dt; if (i < ENDE && seit > (i < 0 ? 5 : DAUER[i])) { i++; if (i === ENDE && ruhig) fahrt = 1; zeige(); }
+    if (!offen) return; requestAnimationFrame(lauf); if (document.hidden) { alt = n; return; } const dt = min(0.1, (n - alt) / 1000); alt = n; takt += dt; if (!ruhig) zeit += dt; seit += dt; if (i < 0 && seit > AUFTAKT) { i++; zeige(); }      // danach blättert nur noch „Weiter“
     if (ruhig) Object.assign(E, { licht: i > 1 ? 1 : i > 0 ? 0.65 : 0, fenster: i > 1 ? 1 : 0, bau: i > 2 ? 1 : 0, sturz: i > 3 ? 1 : 0 }); else buehneTakt(E, i, dt, klang);
     if (i === ENDE && fahrt < 1) { const vorher = da(); fahrt = min(1, fahrt + dt / SCHWENK); if (!vorher && da()) zeige(); }
     // Ganzzahlige Vergrößerung in Gerätepixeln

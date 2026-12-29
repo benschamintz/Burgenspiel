@@ -1,5 +1,5 @@
 import { GESCHOSSE, WERT } from './arsenal.js';
-import { BURGEN } from './burgen.js';
+import { BURGEN, besetze } from './burgen.js';
 import { LAND, um } from './land.js';
 import { ruesten } from './wehr.js';
 // Weltkern ohne Grafik: Gelände, Burg aus Blöcken, Statik, fallende Türme, Flugbahn. Einheit = 1 Mauerblock.
@@ -86,7 +86,7 @@ function leereWelt(seed, art, ausbau, gel) {
 }
 export function neueWelt(seed = 7, art = 'sporn', ausbau = 5) {
   const plan = BURGEN[art], riss = ausbau < 5 ? grundriss(seed, art, ausbau) : null, w = leereWelt(seed, art, ausbau, gelaende(seed, plan, riss, ausbau)); w.riss = riss;
-  plan.baue(w); lose(w, []); w.koerper = []; w.wund.clear(); w.kid = 0; for (const q of w.sonder) if (q) { q.vox = q.vox.filter(i => w.s[i] === q.id && w.m[i]); if (!q.vox.length) q.da = false; } w.ur = w.m.slice(); w.urp = w.p.slice();
+  plan.baue(w); besetze(w); lose(w, []); w.koerper = []; w.wund.clear(); w.kid = 0; for (const q of w.sonder) if (q) { q.vox = q.vox.filter(i => w.s[i] === q.id && w.m[i]); if (!q.vox.length) q.da = false; } w.ur = w.m.slice(); w.urp = w.p.slice();
   for (const t of w.teile) Object.assign(t, { x0: 999, x1: -999, y0: 999, y1: -999, z0: 999, z1: -999, n: 0, da: true });
   for (let i = 0; i < w.m.length; i++) if (w.m[i]) { const t = w.teile[w.p[i]], [x, y, z] = ort(i); t.x0 = Math.min(t.x0, x); t.x1 = Math.max(t.x1, x); t.y0 = Math.min(t.y0, y); t.y1 = Math.max(t.y1, y); t.z0 = Math.min(t.z0, z); t.z1 = Math.max(t.z1, z); t.n++; }
   for (const t of w.teile) if (t.id) { let N = 0, X = 0, Z = 0; const s = schichten(w, t); t.voll = s.map(q => q.n); t.mx = []; t.mz = []; for (let i = s.length - 1; i >= 0; i--) { const q = s[i]; t.mx[i] = N && q.n ? X / N - q.sx / q.n : 0; t.mz[i] = N && q.n ? Z / N - q.sz / q.n : 0; N += q.n; X += q.sx; Z += q.sz; } }
@@ -140,7 +140,7 @@ export function sichtFrei(w, x, y, z, h) { // Sichtlinie zu einem Herzen; die W�
 }
 
 // ---- Schaden ----------------------------------------------------------------
-const beruehrt = (w, x, y, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const X = x + a, Y = y + b, Z = z + c; if (drin(X, Y, Z)) w.schmutz.add((((Y - Y0) >> 4) << 12) | (((Z - Z0) >> 4) << 6) | ((X - X0) >> 4)); } };
+export const beruehrt = (w, x, y, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const X = x + a, Y = y + b, Z = z + c; if (drin(X, Y, Z)) w.schmutz.add((((Y - Y0) >> 4) << 12) | (((Z - Z0) >> 4) << 6) | ((X - X0) >> 4)); } };
 function nimmWeg(w, i) { const [x, y, z] = ort(i), k = w.m[i]; if (w.p[i]) w.wund.add(w.p[i]); w.m[i] = 0; w.p[i] = 0; w.s[i] = 0; beruehrt(w, x, y, z); return { x: x + 0.5, y: y + 0.5, z: z + 0.5, m: k }; }
 const feld = (w, x, y, z, rx, ry, rz, f) => { for (let a = Math.floor(x - rx); a <= x + rx; a++) for (let b = Math.floor(y - ry); b <= y + ry; b++) for (let c = Math.floor(z - rz); c <= z + rz; c++) if (drin(a, b, c)) { const i = idx(a, b, c); if (w.m[i]) f(i, a + 0.5 - x, b + 0.5 - y, c + 0.5 - z); } };
 // Wie leicht sich ein Block losreißen lässt: über 1 = weicher als Mauerwerk. Stein hält unten am Fuß besser als oben.
@@ -383,9 +383,11 @@ export function panzere(w, { arten = ['turm', 'mauer'], nur = 0, anteil = 1, nac
 const FLICK = new Set([M.stein, M.hell, M.dach, M.holz, M.licht, M.dunkel, M.prunk, M.quader, M.platte, M.schluss, M.eisen]);
 // Wie viele Steine ein Marsch kostet: höchstens ein Siebtel des Schadens und nie mehr als 40, also etwa ein Einschussloch
 export function nachbau(w, kosten) { let fehlt = 0; for (let i = 0; i < w.m.length; i++) if (!w.m[i] && FLICK.has(w.ur[i])) fehlt++; return Math.round(Math.min(40, kosten * 0.2, fehlt / 7) * WERT.graeber(rang(w, 'graeber'))); }
-export function flicke(w, n) {
+// von = alte Stellung: Zuerst schließt die Besatzung, was von dort offen zu sehen ist
+export function flicke(w, n, von = null) {
+  const sicht = i => { const [x, y, z] = ort(i), l = Math.hypot(von.x - x, von.z - z) || 1, h = (boden(w, von.x, von.z) + 14 - y) / l; for (let t = 1.5; t < Math.min(l, 90); t++) if (fest(w, x + 0.5 + (von.x - x) / l * t, y + 0.5 + h * t, z + 0.5 + (von.z - z) / l * t)) return 1; return 0; };
   const offen = w.verstecke.filter(v => v.offen);      // einmal geöffnete Kammern bleiben offen
-  w.geflickt = []; let da = 0; for (let r = 0; r < 6 && da < n; r++) { const l = []; for (let i = 0; i < w.m.length; i++) if (!w.m[i] && FLICK.has(w.ur[i])) { const [x, y, z] = ort(i); if (!offen.some(v => Math.hypot(v.x - x, v.y - y, v.z - z) < 11) && fest(w, x, y - 1, z) && w.m[idx(x, y - 1, z)] !== M.schutt && (fest(w, x + 1, y, z) || fest(w, x - 1, y, z) || fest(w, x, y, z + 1) || fest(w, x, y, z - 1))) l.push(i); } if (!l.length) break; for (const i of l) { if (da >= n) break; w.m[i] = [M.dach, M.holz, M.hell].includes(w.ur[i]) ? w.ur[i] : M.stein; w.p[i] = w.urp[i]; const [x, y, z] = ort(i); beruehrt(w, x, y, z); w.geflickt.push(i); da++; } }
+  w.geflickt = []; let da = 0; for (let r = 0; r < 6 && da < n; r++) { const l = []; for (let i = 0; i < w.m.length; i++) if (!w.m[i] && FLICK.has(w.ur[i])) { const [x, y, z] = ort(i); if (!offen.some(v => Math.hypot(v.x - x, v.y - y, v.z - z) < 11) && fest(w, x, y - 1, z) && w.m[idx(x, y - 1, z)] !== M.schutt && (fest(w, x + 1, y, z) || fest(w, x - 1, y, z) || fest(w, x, y, z + 1) || fest(w, x, y, z - 1))) l.push(i); } if (!l.length) break; if (von) { const s = new Map(l.map(i => [i, sicht(i)])); l.sort((a, b) => s.get(a) - s.get(b) || a - b); } for (const i of l) { if (da >= n) break; w.m[i] = [M.dach, M.holz, M.hell].includes(w.ur[i]) ? w.ur[i] : M.stein; w.p[i] = w.urp[i]; const [x, y, z] = ort(i); beruehrt(w, x, y, z); w.geflickt.push(i); da++; } }
   return da;      // w.geflickt: welche Steine neu sind, für die Anzeige
 }
 
