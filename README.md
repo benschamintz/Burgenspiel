@@ -48,7 +48,7 @@ Nach jedem Schuss ist die Burg am Zug. In der Kopfzeile steht, wie weit ihre Waf
 | Sonnenhorn | Sonnenspiegel | Verglüht, was er sieht. Hügel geben Deckung. |
 | Klammtor | Klammriese | Steinschlag im weiten Umkreis. |
 
-**Vorrat:** Spezialgeschosse liegen in Kisten neben der Kanone, 2 bis 5 Stück je Sorte und Fähigkeitsstufe je Belagerung (`vorrat` in `arsenal.js`). Eisenkugeln nur durch Pulver begrenzt.
+**Vorrat:** Spezialgeschosse liegen in Kisten neben der Kanone, 4 bis 8 Stück je Sorte und Fähigkeitsstufe je Belagerung (`vorrat` in `arsenal.js`). Eisenkugeln nur durch Pulver begrenzt.
 
 ## Landschaften (`land.js`, Bewuchs in `natur.js`)
 
@@ -88,8 +88,11 @@ kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 - **Burgen in fünf Ausbaustufen:** Stufe I ist ein kleiner Kern mit einer Balliste. Nach jedem Sieg steht die Burg größer wieder da: neue Türme und
   Mauern, höhere Türme, mehr Quader und Ballisten, ab Stufe III die Spezialwaffe. Baustellen und Palisaden zeigen, was als Nächstes kommt
   (`ab` an den Bauteilen in `burgen.js`). Alle sechs Burgen sind von Anfang an auf Stufe I offen.
-- **Das Herz verrät sich durch Licht:** Ist seine Kammer offen, strahlt es durch jedes Loch nach draußen (`lichtwege` in `welt.js`), Adern glühen
-  im Mauerwerk und Funken strömen heraus, im Takt des Herzschlags. Knapp daneben glimmen nur wenige Adern am Einschlag, eine leere Kammer stößt grauen Staub aus.
+- **Das Herz verrät sich durch Nebel:** Ist seine Kammer offen, quillt Nebel in der Farbe des Herzens durch jedes Loch nach draußen (`lichtwege` in
+  `welt.js`, `nebelAus` in `bild.js`). Knapp daneben kommen nur dünne Schwaden, eine leere Kammer stößt grauen Staub aus.
+- **Grundausstattung:** Bombarde, Lichtlanze und Kettenkugel gibt es von Beginn an, dazu zwei freie Punkte (`ANFANG` in `arsenal.js`).
+- **Ballisten** (`balliste.js`) sind bewegliche Modelle auf einem Podest, keine Blöcke: Sie drehen sich zur Stellung, spannen bis zum Schuss (glühende
+  Spitze = schießt als Nächstes) und zerspringen bei einem Treffer. Wo keine Mauer frei ist, steht eine eigene Bastion (`b.bastion` in `burgen.js`).
 - **Der Burghügel wächst mit:** Auf kleinen Stufen fällt das Gelände rund um das Mauerwerk zu einem bewachsenen Hang ab (`grundriss` in `welt.js`,
   `huegel` in `burgen.js`). Erst Stufe V hat die volle Plattform.
 - **Erfahrung:** 200 bis 520 je Sieg, gespartes Pulver bringt bis zu einem Viertel mehr, eine schon besiegte Stufe die Hälfte. Eine Niederlage bringt

@@ -151,10 +151,22 @@ function bauer(w) {
     return id;
   };
   // Balliste auf dem höchsten Stein dieser Stelle, Bogen quer zur Schussrichtung (nach außen)
-  b.geschuetze = l => { let n = 0; for (const o of l) if (n < BALLISTEN[S] && b.geschuetz(...o)) n++; };
+  b.geschuetze = l => { let n = 0; for (const o of l) if (n < BALLISTEN[S] && b.geschuetz(...o)) n++; for (const o of l) if (n < BALLISTEN[S] && b.bastion(...o)) n++; };
+  // Wo noch keine Mauer trägt: freistehende runde Bastion mit Balliste, auf freiem Boden in der Nähe
+  b.bastion = (x, z) => {
+    let best = null; const frei = (X, Q, y) => { for (let u = -6; u < 7; u++) for (let v = -6; v < 7; v++) if (u * u + v * v < 40) for (let h = 2; h < 22; h++) if (b.get(X + u, y + h, Q + v)) return false; return true; };
+    for (let dx = -16; dx < 17; dx += 2) for (let dz = -16; dz < 17; dz += 2) { const X = Math.floor(x) + dx, Q = Math.floor(z) + dz, d = Math.hypot(dx, dz), y = Math.round(boden(w, X + 0.5, Q + 0.5)); if (best && d >= best.d || y < (w.wasser > 0 ? w.wasser + 2 : 2) || !frei(X, Q, y)) continue; best = { X, Q, y, d }; }
+    if (!best) return null; const { X, Q, y } = best, oben = y + 12; b.teil('Bastion', 'turm', 0.3);
+    for (let u = -5; u < 6; u++) for (let v = -5; v < 6; v++) { const r = Math.hypot(u, v); if (r > 4.6) continue; b.sockel(X + u, Q + v, y); for (let h = y; h <= oben; h++) if (r < 3.7 || h > oben - 3 || h < y + 2) b.set(X + u, h, Q + v, h === oben || h === y + 1 || h === oben - 2 ? M.hell : M.stein); }
+    return b.geschuetz(X, Q);
+  };
   b.geschuetz = (x, z) => {
-    x = Math.floor(x); z = Math.floor(z); let y = Y0 + NY - 6; while (y > 0 && ![M.stein, M.hell, M.prunk].includes(b.get(x, y, z))) y--; if (!y || y < boden(w, x + 0.5, z + 0.5) + 4) return null; const id = p[idx(x, y, z)], quer = Math.abs(x) < Math.abs(z) * 1.3, f = [];
-    for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { if (!u || !v) f.push([x + u, y + 1, z + v]); f.push([x + u, y + 2, z + v]); } for (const v of [-3, -2, 2, 3]) f.push(quer ? [x + v, y + 2, z] : [x, y + 2, z + v]); for (const v of [-2, 0, 2]) f.push(quer ? [x, y + 3, z + v] : [x + v, y + 3, z]); return b.sonder('balliste', f, id);
+    // höchster Stein in der Nähe mit freiem Raum für Podest und Bogen, damit nichts in Türmen oder Dächern steckt
+    const X = Math.floor(x), Q = Math.floor(z), belegt = (x, y, z) => { let n = 0; for (let u = -5; u < 6; u++) for (let v = -5; v < 6; v++) if (u * u + v * v < 30) for (let h = 4; h < 10; h++) if (b.get(x + u, y + h, z + v)) n++; return n; }; let best = null;
+    for (let dx = -9; dx < 10; dx++) for (let dz = -9; dz < 10; dz++) { const x = X + dx, z = Q + dz, d = Math.hypot(dx, dz); if (d > 9.5 || best && d >= best.wert) continue; let y = Y0 + NY - 14; while (y > 0 && !b.get(x, y, z)) y--; if (![M.stein, M.hell, M.prunk].includes(b.get(x, y, z)) || w.s[idx(x, y, z)] || w.teile[p[idx(x, y, z)]].art === 'geruest' || y < boden(w, x + 0.5, z + 0.5) + 4) continue; const wert = d + belegt(x, y, z) * 0.6; if (wert < (best ? best.wert : 16)) best = { x, y, z, wert }; }
+    if (!best) return null; const { y } = best; x = best.x; z = best.z; const id = p[idx(x, y, z)], quer = Math.abs(x) < Math.abs(z) * 1.3, f = [];
+    for (let h = 1; h < 4; h++) f.push([x, y + h, z], [x + 1, y + h, z], [x - 1, y + h, z], [x, y + h, z + 1], [x, y + h, z - 1]); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (const h of [4, 6]) f.push([x + u, y + h, z + v]); f.push([x, y + 5, z]); for (const v of [-5, -4, -3, -2, 2, 3, 4, 5]) f.push(quer ? [x + v, y + 6, z] : [x, y + 6, z + v]);
+    const q = b.sonder('balliste', f.filter(([a, h, c]) => !b.get(a, h, c)), id); q.fuss = [x + 0.5, y + 1, z + 0.5]; return q;
   };
   // Spezialwaffe an der Außenseite: Schmuck aus Blöcken, in der Mitte der glühende Kern (Sonderbaustein)
   b.wehr = (art, id, dx, dz, y) => {

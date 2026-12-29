@@ -3,6 +3,7 @@
 import * as T from './lib/three.js';
 import * as W from './welt.js';
 import * as N from './natur.js';
+import * as G from './balliste.js';
 import { MOODS, FEST, hex, grain, noise } from './stil.js';
 
 const { M, CH, NX, NY, NZ, X0, Y0, Z0, NF, FELD, RAND } = W, { sin, cos, max, min, floor, abs, hypot, PI } = Math;
@@ -35,7 +36,7 @@ void main(){
   int f = int(d.x); vec3 n = f == 0 ? vec3(1,0,0) : f == 1 ? vec3(-1,0,0) : f == 2 ? vec3(0,1,0) : f == 3 ? vec3(0,-1,0) : f == 4 ? vec3(0,0,1) : vec3(0,0,-1);
   eig = n; off = vec3(mod(d.w, 4.), mod(floor(d.w / 4.), 4.), floor(d.w / 16.)); lok = position - n * .01; nor = mat3(modelMatrix) * n; vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; ao = d.y / 3.; art = d.z; gl_Position = projectionMatrix * viewMatrix * w;
 }`, `
-uniform sampler2D wolken; uniform vec4 herzen[3], ader; uniform vec3 wehr; varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
+uniform vec3 wehr; varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
 void main(){
   vec3 b = floor(lok), n = normalize(nor); float r = h1(b), t = hell(wo, n) * (.5 + .5 * ao), ramp = 1., glut = 0.;
   float nah = 1. - smoothstep(.12, .5, max(length(dFdx(lok)), length(dFdy(lok))));
@@ -71,16 +72,8 @@ void main(){
     float reihe = floor(uv.y * 1.), fuge = max(step(.86, fract(uv.y)), step(.88, fract(uv.x * .5 + .5 * mod(reihe, 2.))));
     t += (r - .5) * .1 - fuge * nah * .13 + (h1(floor(lok / 4.)) - .5) * .06;
   }
-  for (int i = 0; i < 3; i++) if (herzen[i].w > 0.) {      // Schimmer der freigelegten Herzen auf den Wänden ihrer Kammer
-    vec3 v = herzen[i].xyz - wo; float l = length(v), g = herzen[i].w * (1. - l / 10.) * (.35 + .65 * max(0., dot(n, v / l))) * step(0., dot(n, v)) * (.85 + .25 * sin(zeit * 3. + l * 1.4));
-    vec2 q = floor(gl_FragCoord.xy); if (g > .12 + .4 * fract(52.9829189 * fract(dot(q, vec2(.06711056, .00583715))))) { ramp = 6.; glut = 1.; t = clamp(.15 + g * .75, 0., .8); }
-  }
-  if (ader.w > 0.) {      // Magie sickert als leuchtende Adern durch das Mauerwerk rund um die offene Kammer
-    vec3 c = floor(wo - n * .5) + .5; float l = distance(c, ader.xyz), rand = ader.w > 1. ? 24. : 12., f = 1. - l / rand;
-    if (f > 0.) { float a = texture2D(wolken, (c.xz + c.y * vec2(.37, .61)) * .021).r + texture2D(wolken, vec2(c.y * .9 + c.x * .4, c.y * .3 - c.z * .8) * .023).r - 1., puls = .6 + .4 * sin(zeit * 5.2 - l * .55); if (abs(a) < .02 + .11 * f) { ramp = 6.; glut = 1.; t = clamp(.25 + f * .8 * puls * min(1., ader.w), .2, .95); } }
-  }
   gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., glut, 1.);
-}`, { ader: { value: new T.Vector4() }, herzen: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] } });
+}`);
 
 const BODENVS = `varying vec3 wo; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, FELDUV = `(wo.xz + ${RAND.toFixed(1)}) / ${(FELD * NF).toFixed(1)} + ${(0.5 / NF).toFixed(6)}`;
 // Gelände: Schichtfels mit Rissen an steilen Stellen, Geröll, Wiese, Äcker, Uferstreifen und Schnee je nach Neigung und Höhe
@@ -128,6 +121,9 @@ varying vec3 wo, rm;
 void main(){ vec3 n = normalize(cross(dFdx(wo), dFdy(wo))); float ramp = floor(rm.x + .5), t = hell(wo, n) * .88 + rm.y + (rm.z - .5) * .14 + (h1(floor(wo * 1.6)) - .5) * .13, glut = 0.; if (ramp == 5.) { glut = 1.; t = rm.y + .12 * sin(zeit * 3. + rm.z * 40.); } else if (wo.y > land.x - 4. + rm.z * 12. && n.y > .3) { ramp = 14.; t = t * .7 + .28; }
   gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., glut, 1.); }`);
 
+// Geschütze: Rampe und Helligkeit je Ecke, dazu ein heller Rand, damit sie sich von der Mauer lösen
+const geraetMat = mat(`attribute vec2 farbe; varying vec3 wo; varying vec2 rm; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; rm = farbe; gl_Position = projectionMatrix * viewMatrix * w; }`, `
+varying vec3 wo; varying vec2 rm; void main(){ vec3 n = normalize(cross(dFdx(wo), dFdy(wo))), v = normalize(cameraPosition - wo); float glut = step(4.5, rm.x) * step(rm.x, 5.5), t = glut > .5 ? rm.y : hell(wo, n) * .85 + rm.y + .16 * pow(1. - abs(dot(n, v)), 2.); gl_FragColor = vec4(clamp(t, 0., 1.), rm.x / 15., glut, 1.); }`, {}, { side: T.DoubleSide });
 // Dinge: Bäume, Trümmer, Kanone, Zelte. Rampe und Grundhelligkeit je Instanz oder Objekt.
 const dingVs = `
 attribute vec2 rampe; uniform vec3 lagerort; uniform float weich, karte; varying vec3 wo, nor; varying vec2 rm; uniform vec2 fest;
@@ -148,16 +144,7 @@ const ding = (rampe = 0, plus = 0, weich = 0) => mat(dingVs, dingFs, { fest: { v
 const rauchMat = mat(`attribute vec4 q; varying vec2 uv2; varying vec4 z; void main(){ z = q; uv2 = position.xy; vec4 w = viewMatrix * modelMatrix * vec4(instanceMatrix[3].xyz, 1.); w.xy += position.xy * q.x; gl_Position = projectionMatrix * w; }`, `
 varying vec2 uv2; varying vec4 z;
 void main(){ float l = length(uv2); vec2 p = floor(gl_FragCoord.xy); float b = fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); float d = (1. - l * l) * z.y * 1.5 + (h1(vec3(floor(uv2 * 5.), z.x)) - .5) * .5; if (l > 1. || d < b) discard;
-  gl_FragColor = vec4(clamp(z.z + uv2.y * .22 + uv2.x * licht.x * .1, 0., 1.), z.w / 15., z.w > 4.5 && z.w < 5.5 ? 1. : 0., 1.); }`);
-// Lichtschächte: Das Herz strahlt durch jedes Loch seiner Kammer nach draußen
-const schachtMat = mat(`attribute vec4 weg; uniform vec3 quelle; uniform float breit; varying vec3 v3; void main(){ vec3 d = weg.xyz, p = quelle + d * (.6 + position.y * weg.w), s = normalize(cross(d, p - cameraPosition) + 1e-4); v3 = vec3(position.x, position.y, fract(d.x * 91.7 + d.z * 37.3)); gl_Position = projectionMatrix * viewMatrix * vec4(p + s * position.x * (.7 + position.y * weg.w * .1) * breit, 1.); }`, `
-uniform float kraft; varying vec3 v3;
-void main(){ vec2 p = floor(gl_FragCoord.xy); float b = fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))), y = v3.y, strom = .72 + .28 * sin(y * 17. - zeit * 5.2 + v3.z * 2.), d = kraft * pow(1. - y, .75) * (1. - v3.x * v3.x) * strom * (.6 + .4 * sin(zeit * (.6 + v3.z) + v3.z * 40.)); if (d < b) discard;
-  gl_FragColor = vec4(clamp(.95 - y * .75 + d * .2, .25, 1.), 6. / 15., 1., 1.); }`, { quelle: { value: new T.Vector3() }, kraft: { value: 0 }, breit: { value: 1 } }, { side: T.DoubleSide });
-// Schein vor dem Loch: ringförmige Wellen, die im Herzschlag nach außen laufen
-const scheinMat = mat(`uniform vec3 ort; uniform float weite; varying vec2 v2; void main(){ v2 = position.xy; vec4 w = viewMatrix * vec4(ort, 1.); w.xy += position.xy * weite; w.z += 3.; gl_Position = projectionMatrix * w; }`, `
-varying vec2 v2; void main(){ vec2 p = floor(gl_FragCoord.xy); float b = fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))), l = length(v2), puls = max(0., sin(zeit * 5.2)), welle = smoothstep(.12, 0., abs(l - fract(zeit * .8276) * 1.05)) * (1. - l) * .5; float d = pow(max(0., 1. - l), 1.7) * (.42 + .2 * puls) + welle; if (l > 1. || d < b) discard;
-  gl_FragColor = vec4(clamp(.5 + d * .6, 0., 1.), 6. / 15., 1., 1.); }`, { ort: { value: new T.Vector3() }, weite: { value: 11 } });
+  gl_FragColor = vec4(clamp(z.z + uv2.y * .22 + uv2.x * licht.x * .1, 0., 1.), z.w / 15., z.w > 4.5 && z.w < 6.5 ? 1. : 0., 1.); }`);
 const nebelMat = mat(`varying vec3 wo; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `
 varying vec3 wo; uniform sampler2D wolken; uniform float dichte;
 void main(){ vec2 p = floor(gl_FragCoord.xy); float b = fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))), n = texture2D(wolken, wo.xz * .0045 + vec2(zeit * .0022, zeit * .0013)).r * .65 + texture2D(wolken, wo.zx * .011 - zeit * .003).r * .35;
@@ -243,11 +230,11 @@ function flaechen(P, D, x, y, z, k, da, off = 0) {
   }
 }
 function netz(P, D) { const g = new T.BufferGeometry(), n = P.length / 12; g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('d', new T.BufferAttribute(new Uint8Array(D), 4)); g.setIndex(quads(n)); g.setDrawRange(0, n * 6); g.computeBoundingSphere(); return g; }
-let grund = null; const stein = (x, y, z) => { const i = x - X0, j = y - Y0, k = z - Z0; return i >= 0 && j >= 0 && k >= 0 && i < NX && j < NY && k < NZ && welt.m[(j * NZ + k) * NX + i] > 0 ? 1 : 0; };
+let grund = null; const stein = (x, y, z) => { let i = x - X0; const j = y - Y0, k = z - Z0; return i >= 0 && j >= 0 && k >= 0 && i < NX && j < NY && k < NZ && (i = welt.m[(j * NZ + k) * NX + i]) > 0 && i !== M.balliste ? 1 : 0; };
 const bloecke = new Map();
 function baueBlock(id) {
   const cy = id >> 12, cz = id >> 6 & 63, cx = id & 63, P = [], D = [], x0 = cx * CH + X0, y0 = cy * CH + Y0, z0 = cz * CH + Z0;
-  for (let y = y0; y < min(y0 + CH, Y0 + NY); y++) for (let z = z0; z < min(z0 + CH, Z0 + NZ); z++) for (let x = x0; x < min(x0 + CH, X0 + NX); x++) { const k = welt.m[((y - Y0) * NZ + z - Z0) * NX + x - X0]; if (k && y + 1 > grund[(z - Z0) * NX + x - X0]) { const i = ((y - Y0) * NZ + z - Z0) * NX + x - X0; flaechen(P, D, x, y, z, k, stein, welt.s[i] ? W.versatz(welt, i) : 0); } }
+  for (let y = y0; y < min(y0 + CH, Y0 + NY); y++) for (let z = z0; z < min(z0 + CH, Z0 + NZ); z++) for (let x = x0; x < min(x0 + CH, X0 + NX); x++) { const k = welt.m[((y - Y0) * NZ + z - Z0) * NX + x - X0]; if (k && k !== M.balliste && y + 1 > grund[(z - Z0) * NX + x - X0]) { const i = ((y - Y0) * NZ + z - Z0) * NX + x - X0; flaechen(P, D, x, y, z, k, stein, welt.s[i] ? W.versatz(welt, i) : 0); } }
   let m = bloecke.get(id); if (!P.length) { if (m) { m.geometry.dispose(); burg.remove(m); bloecke.delete(id); } return; }
   if (!m) { m = new T.Mesh(undefined, steinMat); m.matrixAutoUpdate = false; burg.add(m); bloecke.set(id, m); } else m.geometry.dispose(); m.geometry = netz(P, D);
 }
@@ -264,7 +251,7 @@ export function zeige(w) {
   for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) { const k = j * NF + i, rand = !i || !j || i === NF - 1 || j === NF - 1; P.set([i * FELD - RAND, w.h[k] - (rand ? 12 : 0), j * FELD - RAND], k * 3); if (i < NF - 1 && j < NF - 1) { if (abs(w.h[k + 1] - w.h[k + NF]) < abs(w.h[k] - w.h[k + NF + 1])) I.set([k, k + NF, k + 1, k + 1, k + NF, k + NF + 1], q); else I.set([k, k + NF, k + NF + 1, k, k + NF + 1, k + 1], q); q += 6; } }
   g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(new T.BufferAttribute(I, 1)); boeden.add(new T.Mesh(g, bodenMat), ferne(w));
   const l = w.land; U.land.value.set(l.schnee, l.wiese, l.felder || 0, w.wasser); U.strom.value = l.stroemung || 0.25; stand = w.wasser; wasser.position.y = stand; wasser.visible = w.wasser > 0; for (const p of schleier) p.material.uniforms.dichte.value = max(0, p.userData.dichte + l.nebel);
-  boeden.add(...N.streue(w, naturMat, sparsam));
+  boeden.add(...N.streue(w, naturMat, sparsam)); G.stelleAuf(w, boeden, geraetMat);
   // Fahnen auf den Turmspitzen
   const fg = new T.PlaneGeometry(1, 1.9, 6, 1); fg.translate(0.5, -1, 0); fahnen = new T.InstancedMesh(fg, fahnenMat, w.fahnen.length + 1); fg.setAttribute('wind', new T.InstancedBufferAttribute(new Float32Array((w.fahnen.length + 1) * 3), 3)); fahnen.frustumCulled = false; fahnen.userData.ohneSchatten = true; boeden.add(fahnen);
   for (let i = 0; i < w.m.length; i++) if (w.m[i]) { const x = i % NX, z = floor(i / NX) % NZ, y = floor(i / (NX * NZ)); w.schmutz.add((y >> 4) << 12 | (z >> 4) << 6 | x >> 4); }
@@ -319,7 +306,7 @@ export function setzeLager(s, yaw, kisten = {}) {       // Zelt und Körbe hinte
 // ---- Fallende Türme, Trümmer, Rauch ---------------------------------------------------------------
 const koerper = new Map(), achse = new T.Vector3();
 export function neuerKoerper(k) {
-  const s = new Set(), key = (x, y, z) => (y + 200) * 1048576 + (z + 400) * 1024 + x + 400; for (const v of k.vox) s.add(key(v[0], v[1], v[2])); const da = (x, y, z) => (s.has(key(x, y, z)) ? 1 : 0), P = [], D = []; for (const v of k.vox) flaechen(P, D, v[0], v[1], v[2], v[3], da, v[4]);
+  const s = new Set(), key = (x, y, z) => (y + 200) * 1048576 + (z + 400) * 1024 + x + 400; for (const v of k.vox) if (v[3] !== M.balliste) s.add(key(v[0], v[1], v[2])); const da = (x, y, z) => (s.has(key(x, y, z)) ? 1 : 0), P = [], D = []; for (const v of k.vox) if (v[3] !== M.balliste) flaechen(P, D, v[0], v[1], v[2], v[3], da, v[4]);
   const g = netz(P, D); g.translate(-k.px, -k.py, -k.pz); const m = new T.Mesh(g, steinMat); m.frustumCulled = false; stuecke.add(m); koerper.set(k.id, { m, k, o: [k.px, k.py, k.pz] }); lageKoerper();
 }
 export function wegKoerper(k) { const q = koerper.get(k.id); if (q) { stuecke.remove(q.m); q.m.geometry.dispose(); koerper.delete(k.id); } }
@@ -329,30 +316,29 @@ const truemmer = new T.InstancedMesh(wuerfel, ding(), TRN); truemmer.frustumCull
 const scheibe = new T.PlaneGeometry(2, 2); scheibe.setAttribute('q', new T.InstancedBufferAttribute(new Float32Array(RAN * 4), 4)); const rauch = new T.InstancedMesh(scheibe, rauchMat, RAN); rauch.frustumCulled = false; rauch.count = 0; rauch.userData.ohneSchatten = true;
 const zuf = (a, b) => a + Math.random() * (b - a);
 export function stueck(x, y, z, vx, vy, vz, k, g = 1, leben = 5) { if (tr.length >= TRN) tr.splice(floor(Math.random() * 300), 1); tr.push({ x, y, z, vx, vy, vz, r: RAMPE[k] ?? k, p: k === M.licht || k === M.herz ? 0.8 : zuf(-0.05, 0.12), g, l: zuf(0.5, 1) * leben, a: zuf(0, 6), w: zuf(-7, 7), ax: zuf(-1, 1), az: zuf(-1, 1) }); }
-export function qualm(x, y, z, r, leben, ton = 0.5, ramp = R.nebel, vx = 0, vy = 2, vz = 0, wachs = 1.2) { if (ra.length >= RAN) ra.shift(); ra.push({ x, y, z, r, l: leben, L: leben, ton, ramp, vx, vy, vz, wachs }); }
+// Nebelschwaden des Herzens auf einem Weg [Richtung, Länge] durch ein Loch nach draußen
+export function nebelAus(h, [a, b, c], wucht = 1) { const t = zuf(5, 13), v = zuf(4, 11) * wucht; qualm(h.x + a * t, h.y + b * t, h.z + c * t, zuf(1.5, 3), zuf(3, 6), zuf(0.55, 0.95), R.herz, a * v + zuf(-1.6, 1.6), b * v + zuf(-1.8, 1.4), c * v + zuf(-1.6, 1.6), 2.2, zuf(0.4, 0.75)); }
+export function qualm(x, y, z, r, leben, ton = 0.5, ramp = R.nebel, vx = 0, vy = 2, vz = 0, wachs = 1.2, dicht = 1) { if (ra.length >= RAN) ra.shift(); ra.push({ x, y, z, r, l: leben, L: leben, ton, ramp, vx, vy, vz, wachs, dicht }); }
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3();
 export function teilchen(dt) {
   for (let i = tr.length - 1; i >= 0; i--) { const p = tr[i]; p.l -= dt; p.vy -= 26 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.a += p.w * dt; const g = W.boden(welt, p.x, p.z) + p.g * 0.4; if (p.y < g) { p.y = g; if (p.vy < -6) { p.vy *= -0.28; p.vx *= 0.55; p.vz *= 0.55; p.w *= 0.5; } else { p.vx = p.vz = p.vy = p.w = 0; } } if (p.l < 0) { tr[i] = tr.at(-1); tr.pop(); } }
   const a = wuerfel.attributes.rampe; tr.forEach((p, i) => { _q.setFromAxisAngle(_p.set(p.ax, 0.5, p.az).normalize(), p.a); _m.compose(_p.set(p.x, p.y, p.z), _q, _s.setScalar(p.g * min(1, p.l * 2.5))); truemmer.setMatrixAt(i, _m); a.setXY(i, p.r, p.p); }); truemmer.count = tr.length; truemmer.instanceMatrix.needsUpdate = a.needsUpdate = true;
   for (let i = ra.length - 1; i >= 0; i--) { const p = ra[i], w = W.windBei(welt, p.y); p.l -= dt; p.x += (p.vx + w.x * 9) * dt; p.y += p.vy * dt; p.z += (p.vz + w.z * 9) * dt; p.vx *= 1 - dt * 1.6; p.vz *= 1 - dt * 1.6; p.vy *= 1 - dt * 0.9; if (p.l < 0) ra.splice(i, 1); }
-  const q = scheibe.attributes.q; ra.forEach((p, i) => { const t = 1 - p.l / p.L; _m.makeTranslation(p.x, p.y, p.z); rauch.setMatrixAt(i, _m); q.setXYZW(i, p.r * (0.5 + p.wachs * Math.sqrt(t)), min(1, (1 - t) * 1.6), p.ton * (1 - t * 0.35), p.ramp); }); rauch.count = ra.length; rauch.instanceMatrix.needsUpdate = q.needsUpdate = true;
+  const q = scheibe.attributes.q; ra.forEach((p, i) => { const t = 1 - p.l / p.L; _m.makeTranslation(p.x, p.y, p.z); rauch.setMatrixAt(i, _m); q.setXYZW(i, p.r * (0.5 + p.wachs * Math.sqrt(t)), min(1, (1 - t) * 1.6) * p.dicht, p.ton * (1 - t * 0.35), p.ramp); }); rauch.count = ra.length; rauch.instanceMatrix.needsUpdate = q.needsUpdate = true;
 }
 // Herzen: schweben pochend in ihrer Kammer. Zu sehen sind sie erst, wenn die Mauer offen ist.
-const herzNetze = [], WEGE = 64, schachtNetz = new T.PlaneGeometry(2, 1, 1, 6); schachtNetz.translate(0, 0.5, 0); schachtNetz.setAttribute('weg', new T.InstancedBufferAttribute(new Float32Array(WEGE * 4), 4));
-const schacht = new T.InstancedMesh(schachtNetz, schachtMat, WEGE); schacht.frustumCulled = false; schacht.count = 0; schacht.userData.ohneSchatten = true; let wege = [], wegeAlt = -1, funken = 0;
-const schein = new T.Mesh(new T.PlaneGeometry(2, 2), scheinMat); schein.frustumCulled = false; schein.visible = false; schein.userData.ohneSchatten = true;
+const herzNetze = []; let wege = [], wegeAlt = -1, schwall = 0;
 function baueHerz() { const g = new T.Group(), u = 0.44, bau = (r, h, s, d) => { const m = new T.Mesh(new T.BoxGeometry(s * u, u, d), ding(R.herz, 0.5)); m.material.uniforms.fest.value.y = h; m.position.set(r[0] * u, r[1] * u, 0); g.add(m); };
   for (const [x, y, n, h] of [[-1.5, 2, 2, 0.95], [1.5, 2, 2, 0.7], [0, 1, 7, 0.78], [0, 0, 7, 0.7], [0, -1, 5, 0.6], [0, -2, 3, 0.5], [0, -3, 1, 0.4]]) bau([x, y], h, n, 1.1); bau([-2, 1], 1, 1, 1.24); g.userData.ohneSchatten = true; return g; }
 export function setzeHerzen(zeit, dt = 0.016) {
-  if (!schacht.parent) szene.add(schacht, schein); const h0 = welt.herzen[0], offen = h0 && h0.hp > 0 && h0.entdeckt, A = steinMat.uniforms.ader.value; if (!offen || h0.k) { wege = []; wegeAlt = -1; }
-  else if (Math.abs(zeit - wegeAlt) > 0.25) { wegeAlt = zeit; wege = W.lichtwege(welt, h0); const a = schachtNetz.attributes.weg, n = min(WEGE, wege.length); for (let i = 0; i < n; i++) a.setXYZW(i, ...wege[floor(i * wege.length / n)]); a.needsUpdate = true; schacht.count = n; schachtMat.uniforms.quelle.value.set(h0.x, h0.y, h0.z); schachtMat.uniforms.breit.value = 1 + 5 / (n + 3); let x = 0, y = 0, z = 0; for (const [a, b, c] of wege) { x += a; y += b; z += c; } const l = max(1, hypot(x, y, z)) / 8; scheinMat.uniforms.ort.value.set(h0.x + x / l, h0.y + y / l, h0.z + z / l); }
-  schacht.visible = schein.visible = wege.length > 0; schachtMat.uniforms.kraft.value = min(0.85, 0.34 + 9 / (wege.length + 6)) * (0.8 + 0.2 * Math.max(0, sin(zeit * 5.2)));
-  if (offen && !h0.k) A.set(h0.x, h0.y, h0.z, 1.5); else if (h0?.nah && h0.hp > 0 && !h0.k) A.set(...h0.nah, 0.75); else A.w = 0;
-  if (wege.length) for (funken = min(6, funken + dt * 40); funken > 1; funken--) { const [a, b, c] = wege[floor(Math.random() * wege.length)], t = zuf(1, 9), v = zuf(5, 13); qualm(h0.x + a * t, h0.y + b * t, h0.z + c * t, zuf(0.35, 0.95), zuf(1.4, 3), zuf(0.75, 1), R.herz, a * v, b * v + zuf(0.5, 2.5), c * v, 0.5); }
+  // Farbiger Nebel quillt im Herzschlag durch die Löcher der offenen Kammer, sinkt ab und zieht mit dem Wind davon. Die Steine behalten ihre Farbe.
+  const h0 = welt.herzen[0], lebt = h0 && h0.hp > 0 && !h0.k; if (!lebt || !h0.entdeckt) { wege = []; wegeAlt = -1; } else if (abs(zeit - wegeAlt) > 0.25) { wegeAlt = zeit; wege = W.lichtwege(welt, h0); }
+  if (wege.length) for (schwall = min(5, schwall + dt * (22 + 30 * max(0, sin(zeit * 5.2)))); schwall > 1; schwall--) nebelAus(h0, wege[floor(Math.random() * wege.length)]);
+  else if (lebt && h0.nah && Math.random() < dt * 3) qualm(h0.nah[0], h0.nah[1], h0.nah[2], zuf(0.8, 1.6), zuf(1.6, 2.8), 0.55, R.herz, zuf(-1.5, 1.5), zuf(0, 1.6), zuf(-1.5, 1.5), 1.6, 0.35);
   while (herzNetze.length < 3) { const g = baueHerz(); szene.add(g); herzNetze.push(g); }
-  const L = steinMat.uniforms.herzen.value; herzNetze.forEach((g, i) => {
-    const h = welt.herzen[i], k = h?.k && welt.koerper.find(k => k.id === h.k), an = h && h.hp > 0 && (!h.k || k); g.visible = !!an; L[i].w = 0; if (!an) return; const [x, y, z] = k ? W.lage(k, h.x, h.y, h.z) : [h.x, h.y, h.z], p = 1 + 0.14 * Math.max(0, sin(zeit * 5.2)) ** 3;
-    g.position.set(x, y + sin(zeit * 1.7 + i) * 0.25, z); g.rotation.y = Math.atan2(kamera.position.x - x, kamera.position.z - z) + sin(zeit * 0.9 + i) * 0.4; g.scale.setScalar(p * (0.8 + 0.07 * h.hp)); if (h.entdeckt) L[i].set(x, y, z, p);
+  herzNetze.forEach((g, i) => {
+    const h = welt.herzen[i], k = h?.k && welt.koerper.find(k => k.id === h.k), an = h && h.hp > 0 && (!h.k || k); g.visible = !!an; if (!an) return; const [x, y, z] = k ? W.lage(k, h.x, h.y, h.z) : [h.x, h.y, h.z], p = 1 + 0.14 * Math.max(0, sin(zeit * 5.2)) ** 3;
+    g.position.set(x, y + sin(zeit * 1.7 + i) * 0.25, z); g.rotation.y = Math.atan2(kamera.position.x - x, kamera.position.z - z) + sin(zeit * 0.9 + i) * 0.4; g.scale.setScalar(p * (0.8 + 0.07 * h.hp));
   });
 }
 export const kugel = new T.Group(); const formen = {};
@@ -369,6 +355,11 @@ export function setzeKugel(b, zeit) {      // Form und Flugrichtung des Geschoss
 
 // ---- Gegenwehr: Bolzen, Blitz, Strahl, steigendes Wasser -----------------------------------------------
 const bolzen = new T.Group(), strahler = new T.Group(); const LADUNG = { drache: 5, dornen: 11, sturm: 12, flut: 0, spiegel: 5, riese: 5 };
+// Ballisten bewegen; fällt eine, fliegen Arme, Bretter und Beschläge davon
+export function setzeBallisten(ort, dt, zeit, wartet, scharf) {
+  if (G.bewege(welt, ort, dt, zeit, wartet, scharf, a => { const [x, y, z] = a.b.q.fuss; for (let i = 0; i < 34; i++) stueck(x + zuf(-4, 4), y + zuf(3, 8), z + zuf(-4, 4), zuf(-13, 13), zuf(3, 17), zuf(-13, 13), i % 3 ? M.holz : i % 2 ? M.gold : M.stoff, zuf(0.4, 1.3), 6); for (let i = 0; i < 6; i++) qualm(x, y + 5, z, zuf(1.5, 3), zuf(0.8, 1.6), 0.5, R.nebel, zuf(-6, 6), zuf(1, 5), zuf(-6, 6)); })) schattenAlt = true;
+}
+export const ballisteSchiesst = G.schuss;
 export function setzeWehr(art, ladung, warnt) { U.wehr.value.set(LADUNG[art] ?? 5, ladung, warnt ? 1 : 0); }
 export function setzeBolzen(p, d) {
   if (!bolzen.parent) { bolzen.add(teil(new T.CylinderGeometry(0.22, 0.22, 7, 6), R.holz, 0.25, 0, 0, 0, PI / 2), teil(new T.ConeGeometry(0.7, 2, 5), R.eisen, 0.3, 0, 0, -4.2, -PI / 2), teil(new T.BoxGeometry(1.8, 0.14, 1.6), R.robe, 0.3, 0, 0, 3), teil(new T.BoxGeometry(0.14, 1.8, 1.6), R.robe, 0.3, 0, 0, 3)); szene.add(bolzen); }

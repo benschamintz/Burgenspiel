@@ -36,7 +36,8 @@ export const WERT = {
   bombe: n => 1.3 + 0.07 * n, grob: n => 1 + 0.03 * n, brand: n => 2.4 + 0.4 * n, lanze: n => 0.5 + 0.12 * n, prisma: n => (n ? 0.2 + 0.16 * n : 0), auge: n => 0.2 * n, kette: n => 0.82 + 0.06 * n, lang: n => 1 + 0.06 * n, schwer: n => 1 + 0.04 * n,
   ranke: n => 0.12 + 0.036 * n, tief: n => 1 + 0.07 * n, sporen: n => 0.035 * n, kraehe: n => 2.6 + 0.9 * n, leicht: n => 1.1 * n, graeber: n => 1 - 0.1 * n, bohrer: n => 0.55 + 0.11 * n, werk: n => 1.5 * n, statik: n => [0, 1, 2, 4, 7, 99][n],
 };
-const VORRAT = { bombe: [2, 2, 3, 3, 4], lanze: [2, 3, 3, 4, 5], kette: [3, 3, 4, 4, 5], ranke: [2, 2, 3, 3, 4], kraehe: [2, 3, 3, 4, 5], bohrer: [2, 3, 3, 4, 5] };
+const VORRAT = { bombe: [4, 5, 5, 6, 7], lanze: [4, 5, 5, 6, 7], kette: [5, 6, 6, 7, 8], ranke: [4, 4, 5, 5, 6], kraehe: [4, 5, 5, 6, 7], bohrer: [4, 5, 5, 6, 7] };
+export const ANFANG = ['bombe', 'lanze', 'kette'];      // Stufe I davon besitzt man von Beginn an
 export const vorrat = (a, n) => VORRAT[a][Math.max(1, n) - 1];
 const pz = v => Math.round(v * 100) + ' %', sek = v => v.toFixed(1).replace('.', ',') + ' s', zahl = v => v.toFixed(1).replace('.', ',');
 export const SAGT = {

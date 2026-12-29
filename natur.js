@@ -6,7 +6,7 @@ import { noise } from './stil.js';
 const { sin, cos, abs, max, min, floor, hypot, PI } = Math, H = W.hash;
 const F = { fels: 3, licht: 5, eisen: 7, holz: 8, robe: 9, ranke: 11, stein: 1, dach: 2, wiese: 13, schnee: 14 };
 // Teile [Form, Rampe, Helligkeit, x, y, z, rx, ry, rz, sx, sy, sz] zu einem Netz verschmelzen
-function verschmelze(teile) {
+export function verschmelze(teile) {
   const P = [], C = [], I = [], m = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1);
   for (const [g, r, p, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1] of teile) {
     q.setFromAxisAngle(Y, ry).multiply(new T.Quaternion().setFromAxisAngle(X, rx)).multiply(new T.Quaternion().setFromAxisAngle(Z, rz)); m.compose(new T.Vector3(x, y, z), q, new T.Vector3(sx, sy, sz)); const a = g.attributes.position, o = P.length / 3;
