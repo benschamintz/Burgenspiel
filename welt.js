@@ -43,8 +43,24 @@ function wege(h, r, burg, land) {
   for (const [px, pz, y, br] of plan) im(px, pz, br * 2.4, (k, d, x, z) => { d += (r(x * 0.1, z * 0.1) - 0.5) * 7; if (d < br * 2) neu[k] = mix(neu[k], y, stufe(br * 2, br, d)); });
   return { h: neu, pfad };
 }
-function gelaende(seed, burg) {
-  const r = rauschen(seed), h = new Float32Array(NF * NF), land = LAND[burg.land], roh = (x, z) => burg.form(x, z, land.hoehe(x, z, Math.hypot(x, z), r), r);
+// Kleine Ausbaustufen stehen auf einem kleinen, runden Hügel: Was die Mauern nicht brauchen, fällt zum natürlichen Hang ab.
+// grundriss = Abstand jedes Rasterpunkts zum nächsten Mauerwerk (ohne Brücken, Baustellen, Palisaden, Schmuck), einmal je Burg und Stufe
+const grundrisse = {}, LOSE = new Set(['bruecke', 'deko', 'geruest']);
+function grundriss(seed, art, ausbau) {
+  const q = grundrisse[art + ausbau]; if (q) return q; const w = leereWelt(seed, art, ausbau, gelaende(seed, BURGEN[art], null)); BURGEN[art].baue(w); const A = new Float32Array(NF * NF).fill(999), E = Math.SQRT2;
+  for (let i = 0; i < w.m.length; i++) if (w.m[i] && !LOSE.has(w.teile[w.p[i]].art)) { const [x, , z] = ort(i); A[Math.round((z + 0.5 + RAND) / FELD) * NF + Math.round((x + 0.5 + RAND) / FELD)] = 0; }
+  const an = (k, o, d) => { const v = A[k + o] + d * FELD; if (v < A[k]) A[k] = v; }; for (let k = NF + 1; k < A.length; k++) { an(k, -1, 1); an(k, -NF, 1); an(k, -NF - 1, E); an(k, -NF + 1, E); } for (let k = A.length - NF - 2; k >= 0; k--) { an(k, 1, 1); an(k, NF, 1); an(k, NF + 1, E); an(k, NF - 1, E); }
+  return grundrisse[art + ausbau] = A;
+}
+export function abstand(w, x, z) { const A = w.riss; return A ? A[clamp(Math.round((z + RAND) / FELD), 0, NF - 1) * NF + clamp(Math.round((x + RAND) / FELD), 0, NF - 1)] : 999; }
+function gelaende(seed, burg, riss, ausbau) {
+  const r = rauschen(seed), h = new Float32Array(NF * NF), land = LAND[burg.land], roh = (x, z) => {
+    const y = land.hoehe(x, z, Math.hypot(x, z), r), f = burg.form(x, z, y, r); if (!riss || Math.abs(x) > RAND || Math.abs(z) > RAND) return f; const d = riss[Math.round((z + RAND) / FELD) * NF + Math.round((x + RAND) / FELD)]; if (d < 3) return f;
+    const [gipfel, weit] = burg.huegel || [0], wackel = (r(x * 0.05 + 61, z * 0.05 + 7, 3) - 0.5) * 22;      // flacher Fuß statt Steilwand
+    const kuppe = gipfel && y < gipfel ? y + (gipfel - y) * (1 - stufe(0, (gipfel - y) * weit[ausbau], d - 3 + wackel * Math.min(1, d / 14))) ** 1.15 + (r(x * 0.14 + 9, z * 0.14, 3) - 0.5) * 7 * stufe(3, 12, d) * stufe(70, 40, d) : -99;
+    const unten = Math.max((land.wasser || 0) + 1.5, burg.natur ? burg.natur(x, z, y, r) : y), H = f - unten; if (H < 1) return Math.max(kuppe, burg.hang ? f + (Math.min(-H, burg.hang) + (r(x * 0.07 + 3, z * 0.07, 3) - 0.4) * 9) * stufe(0, 20, d - 5) * stufe(1, 4, 5 - H) : f);
+    const q = d - 3 + (r(x * 0.09 + 21, z * 0.09 + 4, 3) - 0.5) * 9, t = stufe(0, clamp(H * 1.15, 12, 60), q); return Math.max(kuppe, f - H * t + (r(x * 0.16 + 3, z * 0.16, 3) - 0.5) * 6 * Math.sin(Math.PI * Math.min(1, t * 1.1)) * Math.min(1, H / 14));
+  };
   for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) h[j * NF + i] = roh(i * FELD - RAND, j * FELD - RAND);
   return { ...wege(h, r, burg, land), roh };
 }
@@ -65,8 +81,11 @@ export const M = { luft: 0, stein: 1, dach: 2, licht: 3, holz: 4, eisen: 5, schu
 export const SONDER = { quader: [2, 2], pulver: [2, 1], schluss: [2, 1], platte: [3, 5], glocke: [5, 2], balliste: [3, 1], waffe: [3, 3] };
 export const fest = (w, x, y, z) => { x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); return drin(x, y, z) && w.m[idx(x, y, z)] > 0; };
 
+function leereWelt(seed, art, ausbau, gel) {
+  const plan = BURGEN[art], land = LAND[plan.land]; return { seed, art, stufe: ausbau, plan, land, wasser: land.wasser ?? -99, pegel: land.wasser ?? -99, roh: gel.roh, zu: new Uint8Array(NF * NF), narben: [], plaetze: plan.plaetze, start: um(plan.plaetze[0].a, plan.plaetze[0].d), h: gel.h, pfad: gel.pfad, m: new Uint8Array(NX * NY * NZ), p: new Uint8Array(NX * NY * NZ), s: new Uint16Array(NX * NY * NZ), sonder: [null], skills: {}, zuender: [], teile: [{ id: 0, name: '', art: '' }], herzen: [], verstecke: [], kammern: [], fahnen: [], koerper: [], schmutz: new Set(), wund: new Set(), winde: [0, 0, 0, 0, 0], roll: seed * 7919 >>> 0 };
+}
 export function neueWelt(seed = 7, art = 'sporn', ausbau = 5) {
-  const plan = BURGEN[art], land = LAND[plan.land], gel = gelaende(seed, plan), w = { seed, art, stufe: ausbau, plan, land, wasser: land.wasser ?? -99, pegel: land.wasser ?? -99, roh: gel.roh, zu: new Uint8Array(NF * NF), narben: [], plaetze: plan.plaetze, start: um(plan.plaetze[0].a, plan.plaetze[0].d), h: gel.h, pfad: gel.pfad, m: new Uint8Array(NX * NY * NZ), p: new Uint8Array(NX * NY * NZ), s: new Uint16Array(NX * NY * NZ), sonder: [null], skills: {}, zuender: [], teile: [{ id: 0, name: '', art: '' }], herzen: [], verstecke: [], kammern: [], fahnen: [], koerper: [], schmutz: new Set(), wund: new Set(), winde: [0, 0, 0, 0, 0], roll: seed * 7919 >>> 0 };
+  const plan = BURGEN[art], riss = ausbau < 5 ? grundriss(seed, art, ausbau) : null, w = leereWelt(seed, art, ausbau, gelaende(seed, plan, riss, ausbau)); w.riss = riss;
   plan.baue(w); lose(w, []); w.koerper = []; w.wund.clear(); w.kid = 0; for (const q of w.sonder) if (q) { q.vox = q.vox.filter(i => w.s[i] === q.id && w.m[i]); if (!q.vox.length) q.da = false; } w.ur = w.m.slice(); w.urp = w.p.slice();
   for (const t of w.teile) Object.assign(t, { x0: 999, x1: -999, y0: 999, y1: -999, z0: 999, z1: -999, n: 0, da: true });
   for (let i = 0; i < w.m.length; i++) if (w.m[i]) { const t = w.teile[w.p[i]], [x, y, z] = ort(i); t.x0 = Math.min(t.x0, x); t.x1 = Math.max(t.x1, x); t.y0 = Math.min(t.y0, y); t.y1 = Math.max(t.y1, y); t.z0 = Math.min(t.z0, z); t.z1 = Math.max(t.z1, z); t.n++; }
@@ -173,6 +192,8 @@ function begruene(w, t) { const q = t.ranke; for (let y = Math.max(t.y0, Math.fl
 const schwund = (t, y) => (t.ranke ? 1 - t.ranke.k * Math.max(0, 1 - Math.abs(y - t.ranke.y) / (t.ranke.r + 4)) : 1);
 // Das Herz: Es gibt nur eines. Es wandert zwischen drei Verstecken und meidet jedes, das einmal offen war.
 const STRAHLEN = Array.from({ length: 260 }, (_, i) => { const y = 1 - (i + 0.5) / 130, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
+// Lichtstrahlen des Herzens: jede Richtung, die durch ein Loch nach draußen führt, mit ihrer freien Länge
+export function lichtwege(w, h, weit = 44) { const l = []; for (const [a, b, c] of STRAHLEN) { let t = 1.4; while (t < weit && !fest(w, h.x + a * t, h.y + b * t, h.z + c * t) && h.y + b * t > boden(w, h.x + a * t, h.z + c * t)) t += 0.6; if (t >= 12) l.push([a, b, c, t]); } return l; }
 export function offenesHerz(w, h) { let n = 0; for (const [a, b, c] of STRAHLEN) { let frei = true; for (let t = 1.4; t < 12; t += 0.6) if (fest(w, h.x + a * t, h.y + b * t, h.z + c * t)) { frei = false; break; } if (frei) n++; } return n > 3; }
 const mauern = (w, h) => { let n = 0; feld(w, h.x, h.y, h.z, 7, 7, 7, () => { n++; }); return n; };
 export const zuflucht = w => { const h = w.herzen[0]; return h ? w.verstecke.filter((v, i) => i !== h.ort && !v.offen) : []; };
@@ -182,7 +203,7 @@ function entdecke(w, ev) {
     const hier = h.ort === i && h.hp > 0; if (v.offen && !hier || hier && h.k) return;
     if (mauern(w, v) < 30) { v.offen = v.weg = true; if (hier) heimatlos(w, h, ev); else ev.push({ t: 'leer', v, x: v.x, y: v.y, z: v.z }); return; }
     if (!v.offen && offenesHerz(w, v)) { v.offen = true; if (!hier) ev.push({ t: 'leer', v, x: v.x, y: v.y, z: v.z }); }
-    if (!hier || h.entdeckt) return; if (v.offen) { h.entdeckt = true; h.seit = 0; ev.push({ t: 'entdeckt', h, name: h.name, x: h.x, y: h.y, z: h.z }); } else if (e && Math.hypot(e[0] - h.x, e[1] - h.y, e[2] - h.z) < 13) ev.push({ t: 'pocht', x: h.x, y: h.y, z: h.z });
+    if (!hier || h.entdeckt) return; if (v.offen) { h.entdeckt = true; h.seit = 0; ev.push({ t: 'entdeckt', h, name: h.name, x: h.x, y: h.y, z: h.z }); } else if (e && Math.hypot(e[0] - h.x, e[1] - h.y, e[2] - h.z) < 13) { h.nah = [...e]; ev.push({ t: 'pocht', x: h.x, y: h.y, z: h.z, e }); }
   });
 }
 function erlischt(w, h, ev, x, y, z) { h.hp = 0; h.entdeckt = true; ev.push({ t: 'herz', h, name: h.name, x, y, z }); }
@@ -191,7 +212,7 @@ function wunde(w, h, ev) { if (w.schuss && h.salve === w.schuss) return; h.salve
 // Der Turm um das Herz ist gefallen: Es verliert einen Treffer und flieht. Ohne Zuflucht erlischt es.
 function heimatlos(w, h, ev, x = h.x, y = h.y, z = h.z) { w.verstecke[h.ort].offen = w.verstecke[h.ort].weg = true; h.k = 0; if (!w.schuss || h.salve !== w.schuss) h.hp--; h.salve = w.schuss; if (h.hp < 1 || !fliehe(w, ev, 'sturz', x, y, z)) erlischt(w, h, ev, x, y, z); }
 function fliehe(w, ev, warum, x, y, z) {
-  const h = w.herzen[0], l = zuflucht(w); if (!l.length) return false; const v = l[Math.floor(chance(w) * l.length)], von = [x ?? h.x, y ?? h.y, z ?? h.z]; Object.assign(h, { ort: w.verstecke.indexOf(v), name: v.name, teil: v.teil, x: v.x, y: v.y, z: v.z, entdeckt: false, flucht: false, seit: 0, k: 0 });
+  const h = w.herzen[0], l = zuflucht(w); if (!l.length) return false; const v = l[Math.floor(chance(w) * l.length)], von = [x ?? h.x, y ?? h.y, z ?? h.z]; Object.assign(h, { ort: w.verstecke.indexOf(v), name: v.name, teil: v.teil, x: v.x, y: v.y, z: v.z, entdeckt: false, flucht: false, seit: 0, k: 0, nah: null });
   ev.push({ t: 'flieht', warum, h, x: von[0], y: von[1], z: von[2], dx: v.x - von[0], dz: v.z - von[2], rest: l.length }); return true;
 }
 // Nach jeder Runde: getroffen flieht das Herz sofort, entdeckt nach drei Schüssen, sonst zieht es ab und zu um

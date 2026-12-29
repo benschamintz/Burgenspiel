@@ -88,6 +88,10 @@ kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 - **Burgen in fünf Ausbaustufen:** Stufe I ist ein kleiner Kern mit einer Balliste. Nach jedem Sieg steht die Burg größer wieder da: neue Türme und
   Mauern, höhere Türme, mehr Quader und Ballisten, ab Stufe III die Spezialwaffe. Baustellen und Palisaden zeigen, was als Nächstes kommt
   (`ab` an den Bauteilen in `burgen.js`). Alle sechs Burgen sind von Anfang an auf Stufe I offen.
+- **Das Herz verrät sich durch Licht:** Ist seine Kammer offen, strahlt es durch jedes Loch nach draußen (`lichtwege` in `welt.js`), Adern glühen
+  im Mauerwerk und Funken strömen heraus, im Takt des Herzschlags. Knapp daneben glimmen nur wenige Adern am Einschlag, eine leere Kammer stößt grauen Staub aus.
+- **Der Burghügel wächst mit:** Auf kleinen Stufen fällt das Gelände rund um das Mauerwerk zu einem bewachsenen Hang ab (`grundriss` in `welt.js`,
+  `huegel` in `burgen.js`). Erst Stufe V hat die volle Plattform.
 - **Erfahrung:** 200 bis 520 je Sieg, gespartes Pulver bringt bis zu einem Viertel mehr, eine schon besiegte Stufe die Hälfte. Eine Niederlage bringt
   höchstens ein Zehntel. Jedes Level gibt einen Punkt.
 - **Fähigkeiten in fünf Stufen:** 18 Fähigkeiten, Kosten 1, 1, 2, 2, 3 Punkte. Zahlen in `WERT` in `arsenal.js`.
@@ -107,7 +111,8 @@ kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 | `welt.js` | Gelände, Wege, Statik, Geschosse, Sonderbausteine, fallende Körper, Wind, Flugbahn. Ohne Grafik, läuft in Node. |
 | `bild.js` | Three.js-Darstellung. Zwischenbild aus Helligkeit + Farbrampe, zum Schluss auf die Palette gerastert. |
 | `spiel.js` | Ablauf, Kamera, Karte, Eingabe. |
-| `stil.js`, `sound.js` | Farbstimmungen, Filmkorn, Klänge (alles im Code erzeugt). |
+| `stil.js` | Farbstimmungen, Filmkorn. |
+| `sound.js`, `musik/` | Effekte und ruhiger Grundklang im Code erzeugt, dazu fünf Musikstücke als MP3. Knopf „Musik“: ruhig (Stücke nur auf Startbild und am Ende), Stücke (überall, je nach Lage), aus. Die MP3s liegen nicht im Repo, solange es öffentlich ist; fehlen sie, bleibt nur der Grundklang. |
 | `lib/three.js` | Three.js r188, zusammengepackt (MIT, siehe `lib/three-LICENSE.txt`). |
 | `test.mjs` | Regeln über mehrere Gelände, danach Bots mit verschiedener Zielgenauigkeit. |
 

@@ -17,7 +17,7 @@ function bauer(w) {
   };
   const wuchs = (id, y) => { const t = w.teile[id]; return t.mass ? Math.round(t.fuss + (y - t.fuss) * t.mass) : y; };      // Höhe am voll ausgebauten Turm → Höhe am jetzigen
   b.baustelle = (cx, cz, r, y0) => {
-    const id = b.teil('Baustelle', 'mauer', 0.2), R = Math.round(r) + 1, X = Math.floor(cx), Q = Math.floor(cz); let n = 0; const an = (x, y, z, k) => { if (!b.get(x, y, z)) { b.set(x, y, z, k); n++; } };
+    y0 = Math.min(y0, Math.round(boden(w, cx, cz))); const id = b.teil('Baustelle', 'geruest', 0.2), R = Math.round(r) + 1, X = Math.floor(cx), Q = Math.floor(cz); let n = 0; const an = (x, y, z, k) => { if (!b.get(x, y, z)) { b.set(x, y, z, k); n++; } };
     for (let x = X - R; x <= X + R; x++) for (let z = Q - R; z <= Q + R; z++) { const q = Math.hypot(x + 0.5 - cx, z + 0.5 - cz), ecke = Math.abs(x - X) === R && Math.abs(z - Q) === R, rand = Math.abs(x - X) === R || Math.abs(z - Q) === R; if (q < r && q > r - 1.8) { b.sockel(x, z, y0); for (let y = 0; y < 2 + hash(x, z, 4) * 4; y++) an(x, y0 + y, z, M.stein); } if (ecke) { b.sockel(x, z, y0); for (let y = 0; y < 11; y++) an(x, y0 + y, z, M.holz); } else if (rand && (x + z) % 5) an(x, y0 + 6, z, M.holz); }
     if (!n) w.teile.pop(); return 0;
   };
@@ -84,7 +84,7 @@ function bauer(w) {
   // Mauer zwischen zwei Punkten, in Abschnitte geteilt, die einzeln fallen
   b.mauer = (ax, az, bx, bz, y0, h, ab = 1) => {
     if (S < ab - 1) return; if (S < ab) {      // Palisade, wo bald eine Mauer steht
-      const L = Math.hypot(bx - ax, bz - az), id = b.teil('Palisade', 'mauer', 0.2); let n = 0; for (let t = 0; t < L; t += 0.5) { const x = Math.floor(ax + (bx - ax) * t / L), z = Math.floor(az + (bz - az) * t / L), g = Math.floor(boden(w, x + 0.5, z + 0.5)) - 1; for (let y = g; y < y0 + 5 + ((x + z) & 1); y++) if (!b.get(x, y, z)) { b.set(x, y, z, M.holz); n++; } } if (!n) w.teile.pop(); return void id;
+      const L = Math.hypot(bx - ax, bz - az), id = b.teil('Palisade', 'geruest', 0.2); let n = 0; for (let t = 0; t < L; t += 0.5) { const x = Math.floor(ax + (bx - ax) * t / L), z = Math.floor(az + (bz - az) * t / L), g = Math.floor(boden(w, x + 0.5, z + 0.5)) - 1; for (let y = g; y < Math.min(y0, g + 1) + 5 + ((x + z) & 1); y++) if (!b.get(x, y, z)) { b.set(x, y, z, M.holz); n++; } } if (!n) w.teile.pop(); return void id;
     }
     const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 9)), ux = (bx - ax) / L, uz = (bz - az) / L, ids = Array.from({ length: n }, () => b.teil('Mauer', 'mauer', 0.3));
     for (let x = Math.floor(Math.min(ax, bx) - 4); x <= Math.max(ax, bx) + 4; x++) for (let z = Math.floor(Math.min(az, bz) - 4); z <= Math.max(az, bz) + 4; z++) {
@@ -323,7 +323,7 @@ export const HOF = [36, 45, 52];
 const rauh = (e, x, z, r) => e + (r(x * 0.06 + 9, z * 0.06) - 0.5) * 0.16, sporn = (x, z, r) => rauh(Math.hypot(x / 52, z / 42), x, z, r), tafel = (x, z, r) => rauh(Math.hypot(x / 57, z / 40), x, z, r);
 export const BURGEN = {
   sporn: {
-    name: 'Bergsporn', pulver: 40, text: 'Ritterburg mit steinerner Brücke.', land: 'alpen', waffe: 'drache', frei: 58, sperr: sporn, baue: bergsporn,
+    name: 'Bergsporn', pulver: 40, text: 'Ritterburg mit steinerner Brücke.', land: 'alpen', waffe: 'drache', frei: 58, sperr: sporn, baue: bergsporn, huegel: [HOF[0], [0, 1.9, 1.7, 1.45, 1.2]],
     form(x, z, y, r) {
       const e = sporn(x, z, r); if (e >= 1.02) return mix(y, HOF[0], stufe(1.3, 1.02, e) * (0.92 + 0.08 * stufe(1.1, 1, e)));
       return Math.max(HOF[0], mix(HOF[0], HOF[1], stufe(1.12, 1, Math.hypot((x - 5) / 27, (z + 4) / 23))), mix(HOF[1], HOF[2], stufe(1.15, 1, Math.max(Math.abs(x - 14), Math.abs(z + 8)) / 11)));
@@ -331,17 +331,18 @@ export const BURGEN = {
     plaetze: [{ name: 'Südwiese', a: 176, d: 128, y: 16 }, { name: 'Räuberkanzel', a: 137, d: 141, y: 41 }, { name: 'Ostgrund', a: 96, d: 120, y: 12 }, { name: 'Falkenjoch', a: 62, d: 150, y: 62 }, { name: 'Nordkar', a: 14, d: 132, y: 24 }, { name: 'Wolfsstein', a: 332, d: 148, y: 54 }, { name: 'Brückenkopf', a: 271, d: 122, y: 37 }, { name: 'Galgenhöhe', a: 222, d: 146, y: 48 }],
   },
   dom: {
-    name: 'Dornendom', pulver: 54, text: 'Gotische Kathedralenfestung mit Nadelturm.', land: 'moor', waffe: 'dornen', frei: 76, sperr: tafel, baue: kathedrale,
+    name: 'Dornendom', pulver: 54, text: 'Gotische Kathedralenfestung mit Nadelturm.', land: 'moor', waffe: 'dornen', frei: 76, sperr: tafel, baue: kathedrale, huegel: [DOM, [0, 1.5, 1.35, 1.2, 1]],
     form(x, z, y, r) { const e = tafel(x, z, r); return e < 1.02 ? DOM : mix(y, DOM, stufe(1.34, 1.02, e) ** 1.3 * (0.94 + 0.06 * stufe(1.1, 1, e))); },
     plaetze: [{ name: 'Pilgerwiese', a: 236, d: 134, y: 24 }, { name: 'Kreuzweg', a: 272, d: 142, y: 40 }, { name: 'Rabenzinne', a: 312, d: 150, y: 66 }, { name: 'Mönchsgrund', a: 356, d: 124, y: 20 }, { name: 'Eiskanzel', a: 42, d: 146, y: 56 }, { name: 'Morgentor', a: 88, d: 138, y: 34 }, { name: 'Dornhöhe', a: 134, d: 148, y: 60 }, { name: 'Quellgrund', a: 182, d: 122, y: 14 }],
   },
   nadeln: {
-    name: 'Himmelsbrücken', pulver: 58, text: 'Fünf Felsnadeln, verbunden durch hohe Viadukte.', land: 'see', waffe: 'sturm', frei: 80, sperr: (x, z) => Math.hypot(x / 47, z / 43), baue: brueckenburg,
+    name: 'Himmelsbrücken', pulver: 58, text: 'Fünf Felsnadeln, verbunden durch hohe Viadukte.', land: 'see', waffe: 'sturm', frei: 80, sperr: (x, z) => Math.hypot(x / 47, z / 43), baue: brueckenburg, huegel: [44, [0, 0.75, 0.6, 0.45, 0.3]],
     form(x, z, y, r) { y = mix(y, 6 + r(x * 0.05, z * 0.05) * 7, stufe(88, 66, Math.hypot(x, z * 1.08))); for (const [px, pz, pr, py] of NADELN) { const e = Math.hypot(x - px, z - pz) / pr + (r(x * 0.12 + px, z * 0.12) - 0.5) * 0.18; y = e < 1.06 ? py : Math.max(y, mix(0, py - 3, stufe(1.85, 1.04, e) ** 1.25)); } return y; },
+    natur(x, z, y, r) { y = mix(y, 6 + r(x * 0.05, z * 0.05) * 7, stufe(88, 66, Math.hypot(x, z * 1.08))); for (const [px, pz, pr, py] of NADELN) { const e = Math.hypot(x - px, z - pz) / pr + (r(x * 0.11 + px, z * 0.11, 3) - 0.5) * 0.7; y = Math.max(y, py * 0.68 * stufe(1.7, -0.25, e)); } return y; },      // unbebaute Nadeln sind runde Felskuppen
     plaetze: [{ name: 'Nebelufer', a: 200, d: 126, y: 26 }, { name: 'Zollstein', a: 262, d: 126, y: 45 }, { name: 'Sturmkanzel', a: 306, d: 148, y: 68 }, { name: 'Nordschlucht', a: 350, d: 122, y: 24 }, { name: 'Adlerhorst', a: 38, d: 150, y: 74 }, { name: 'Ostwand', a: 84, d: 136, y: 46 }, { name: 'Drachenzahn', a: 128, d: 148, y: 60 }, { name: 'Hirtenalm', a: 165, d: 142, y: 40 }],
   },
   strom: {
-    name: 'Stromwacht', pulver: 50, text: 'Stufenburg am Fluss. Beschuss nur vom Südufer.', land: 'fluss', waffe: 'flut', blick: [180, 34], frei: 98, baue: stromwacht, sperr: (x, z, r) => rauh(Math.hypot(x / 59, (z - 2) / 48), x, z, r),
+    name: 'Stromwacht', pulver: 50, text: 'Stufenburg am Fluss. Beschuss nur vom Südufer.', land: 'fluss', waffe: 'flut', blick: [180, 34], frei: 98, baue: stromwacht, hang: 12, sperr: (x, z, r) => rauh(Math.hypot(x / 59, (z - 2) / 48), x, z, r),
     form(x, z, y, r) {
       const e = rauh(Math.hypot(x / 59, (z - 2) / 48), x, z, r), [a, m, o] = STUFEN; if (e >= 1.02) return z > 30 ? mix(y, Math.max(y, a * stufe(1.2, 1.02, e)), stufe(1.2, 1.02, e)) : mix(y, Math.max(a, Math.min(y, 40)), stufe(1.3, 1.02, e));
       return Math.max(a, mix(a, m, stufe(1.1, 1, Math.hypot(x / 48, (z + 12) / 34))), mix(a, o, stufe(1.12, 1, Math.max(Math.abs(x - 4) / 15, Math.abs(z + 21) / 15))));

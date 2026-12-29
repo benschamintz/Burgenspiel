@@ -47,20 +47,21 @@ const FORM = {
 const GROSS = { zacke: [1, 2.1], fels: [0.5, 1.5], tanne: [0.6, 1.3], laub: [0.7, 1.25], pappel: [0.8, 1.2], halm: [0.7, 1.3], busch: [0.6, 1.4], ruine: [0.8, 1.2], toter: [0.7, 1.35] }, LEICHT = new Set(['halm', 'schilf', 'garbe']);
 const HAEUSER = new Set(['haus', 'scheune', 'muehle', 'kapelle', 'huette', 'ruine', 'schober']), STEIL = { fels: 1.2, zacke: 1.6, busch: 0.8, tanne: 0.95, toter: 0.8, halm: 0.5 };
 
+const AM_HANG = { tanne: 90, laub: 60, toter: 60, busch: 130, fels: 110, halm: 260, stumpf: 14, grab: 24, schilf: 0 };      // zusätzlich auf dem Burghügel, solange er nicht voll bebaut ist
 export function streue(w, stoff, sparsam = 1) {          // → Netze für diese Welt
   const netze = [], land = w.land, wege = land.weg(), belegt = [], frei = (x, z, r) => !belegt.some(b => hypot(b[0] - x, b[1] - z) < b[2] + r), dorf = Array.from({ length: 5 }, (_, i) => { for (let v = 0; v < 60; v++) { const p = wege[floor(H(i, v, 71) * wege.length)], a = H(i, v, 72) * 6.28, d = 14 + H(i, v, 73) * 26, x = p[0] + sin(a) * d, z = p[1] + cos(a) * d; if (hypot(x, z) > 100 && hypot(x, z) < 205 && W.boden(w, x, z) > w.wasser + 2) return [x, z]; } return [0, 190]; });
   const m = new T.Matrix4(), q = new T.Quaternion(), hoch = new T.Vector3(0, 1, 0);
   Object.entries(land.bewuchs).sort((a, b) => HAEUSER.has(b[0]) - HAEUSER.has(a[0])).forEach(([art, soll], nr) => {
-    const n = Math.ceil(soll * (HAEUSER.has(art) ? 1 : sparsam)), l = [], [g0, g1] = GROSS[art] || [0.9, 1.1], bau = HAEUSER.has(art), steil = STEIL[art] || 0.22;
+    const hang = w.riss && AM_HANG[art], n = Math.ceil(soll * (HAEUSER.has(art) ? 1 : sparsam) + (hang || 0)), l = [], [g0, g1] = GROSS[art] || [0.9, 1.1], bau = HAEUSER.has(art), steil = STEIL[art] || 0.22;
     for (let i = 0; i < n * 14 && l.length < n; i++) {
-      let x, z, dreh = H(i, nr, 5) * 2 * PI; const a = H(i, nr, 1) * 2 * PI, d = 62 + Math.sqrt(H(i, nr, 2)) * 172;
+      let x, z, dreh = H(i, nr, 5) * 2 * PI; const oben = hang && i % 3 === 0, a = H(i, nr, 1) * 2 * PI, d = oben ? Math.sqrt(H(i, nr, 2)) * 82 : 62 + Math.sqrt(H(i, nr, 2)) * 172;
       if (art === 'haus' || art === 'kapelle') { const c = dorf[i % 5]; x = c[0] + (H(i, nr, 3) - 0.5) * 46; z = c[1] + (H(i, nr, 4) - 0.5) * 46; dreh = Math.round(dreh / PI * 2) * PI / 2 + 0.3; }
       else if (art === 'zaun' || art === 'marterl') { const k = floor(H(floor(i / 5), nr, 3) * (wege.length - 8)) + (art === 'zaun' ? i % 5 : 0), p = wege[k], s = wege[k + 1], u = Math.atan2(s[0] - p[0], s[1] - p[1]), v = H(floor(i / 5), nr, 4) < 0.5 ? 7 : -7; x = p[0] + cos(u) * v; z = p[1] - sin(u) * v; dreh = u + PI / 2; } else { x = sin(a) * d; z = cos(a) * d; }
       if (abs(x) > 234 || abs(z) > 234) continue; const y = W.boden(w, x, z), nass = y - w.wasser, s = max(abs(W.boden(w, x + 2, z) - y), abs(W.boden(w, x, z + 2) - y), abs(W.boden(w, x - 2, z) - y)) / 2, k = W.knotenBei(x, z), dd = hypot(x, z);
       if (art === 'boot') { if (nass > -2.5 || !frei(x, z, 5)) continue; } else if (art === 'schilf') { if (nass < -1.2 || nass > 1.4) continue; } else if (nass < 1.3) continue;
-      if (s > steil || W.fest(w, x, y + 1, z)) continue; if (art !== 'boot' && art !== 'zaun' && art !== 'halm' && [0, 1, -1, W.NF, -W.NF, 2, -2, 2 * W.NF, -2 * W.NF].some(o => w.pfad[k + o])) continue; if (w.pfad[k]) continue;
+      if (oben && W.abstand(w, x, z) < (LEICHT.has(art) ? 1.5 : 4)) continue; if (s > (oben ? max(steil, 0.8) : steil) || W.fest(w, x, y + 1, z)) continue; if (art !== 'boot' && art !== 'zaun' && art !== 'halm' && [0, 1, -1, W.NF, -W.NF, 2, -2, 2 * W.NF, -2 * W.NF].some(o => w.pfad[k + o])) continue; if (w.pfad[k]) continue;
       if (art !== 'halm' && w.plaetze.some(p => hypot(x - sin(p.a * PI / 180) * p.d, z + cos(p.a * PI / 180) * p.d) < (bau || art === 'zacke' ? 24 : 18))) continue;
-      const wald = noise(x + 128, z + 128); if (['tanne', 'laub', 'toter'].includes(art) && (wald < land.dicht || y > land.schnee + 14 + H(i, 8) * 12)) continue; if (['halm', 'garbe', 'schober', 'heu'].includes(art) && (wald > land.dicht + 0.06 || y > land.schnee - 4)) continue;
+      const wald = noise(x + 128, z + 128); if (['tanne', 'laub', 'toter'].includes(art) && (!oben && wald < land.dicht || y > land.schnee + 14 + H(i, 8) * 12)) continue; if (['halm', 'garbe', 'schober', 'heu'].includes(art) && (!oben && wald > land.dicht + 0.06 || y > land.schnee - 4)) continue;
       if (art === 'zacke' && (dd < 150 && s < 0.5 || dd < 105)) continue; if (bau && (dd < 96 || !frei(x, z, 5))) continue; if (!bau && !LEICHT.has(art) && !frei(x, z, 1.5)) continue; if (bau) belegt.push([x, z, 5]); if (art === 'boot') belegt.push([x, z, 5]);
       const g = (g0 + H(i, nr, 6) * (g1 - g0)) * (art === 'zacke' && dd > 170 ? 1.6 : 1); l.push([x, art === 'boot' ? w.wasser - 0.15 : y - 0.15 - s * (bau ? 1.5 : 0.7), z, g, dreh, g * (0.88 + H(i, nr, 7) * 0.3)]);
     }

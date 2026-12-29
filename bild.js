@@ -35,7 +35,7 @@ void main(){
   int f = int(d.x); vec3 n = f == 0 ? vec3(1,0,0) : f == 1 ? vec3(-1,0,0) : f == 2 ? vec3(0,1,0) : f == 3 ? vec3(0,-1,0) : f == 4 ? vec3(0,0,1) : vec3(0,0,-1);
   eig = n; off = vec3(mod(d.w, 4.), mod(floor(d.w / 4.), 4.), floor(d.w / 16.)); lok = position - n * .01; nor = mat3(modelMatrix) * n; vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; ao = d.y / 3.; art = d.z; gl_Position = projectionMatrix * viewMatrix * w;
 }`, `
-uniform vec4 herzen[3]; uniform vec3 wehr; varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
+uniform sampler2D wolken; uniform vec4 herzen[3], ader; uniform vec3 wehr; varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
 void main(){
   vec3 b = floor(lok), n = normalize(nor); float r = h1(b), t = hell(wo, n) * (.5 + .5 * ao), ramp = 1., glut = 0.;
   float nah = 1. - smoothstep(.12, .5, max(length(dFdx(lok)), length(dFdy(lok))));
@@ -75,8 +75,12 @@ void main(){
     vec3 v = herzen[i].xyz - wo; float l = length(v), g = herzen[i].w * (1. - l / 10.) * (.35 + .65 * max(0., dot(n, v / l))) * step(0., dot(n, v)) * (.85 + .25 * sin(zeit * 3. + l * 1.4));
     vec2 q = floor(gl_FragCoord.xy); if (g > .12 + .4 * fract(52.9829189 * fract(dot(q, vec2(.06711056, .00583715))))) { ramp = 6.; glut = 1.; t = clamp(.15 + g * .75, 0., .8); }
   }
+  if (ader.w > 0.) {      // Magie sickert als leuchtende Adern durch das Mauerwerk rund um die offene Kammer
+    vec3 c = floor(wo - n * .5) + .5; float l = distance(c, ader.xyz), rand = ader.w > 1. ? 24. : 12., f = 1. - l / rand;
+    if (f > 0.) { float a = texture2D(wolken, (c.xz + c.y * vec2(.37, .61)) * .021).r + texture2D(wolken, vec2(c.y * .9 + c.x * .4, c.y * .3 - c.z * .8) * .023).r - 1., puls = .6 + .4 * sin(zeit * 5.2 - l * .55); if (abs(a) < .02 + .11 * f) { ramp = 6.; glut = 1.; t = clamp(.25 + f * .8 * puls * min(1., ader.w), .2, .95); } }
+  }
   gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., glut, 1.);
-}`, { herzen: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] } });
+}`, { ader: { value: new T.Vector4() }, herzen: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] } });
 
 const BODENVS = `varying vec3 wo; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, FELDUV = `(wo.xz + ${RAND.toFixed(1)}) / ${(FELD * NF).toFixed(1)} + ${(0.5 / NF).toFixed(6)}`;
 // Gelände: Schichtfels mit Rissen an steilen Stellen, Geröll, Wiese, Äcker, Uferstreifen und Schnee je nach Neigung und Höhe
@@ -145,6 +149,15 @@ const rauchMat = mat(`attribute vec4 q; varying vec2 uv2; varying vec4 z; void m
 varying vec2 uv2; varying vec4 z;
 void main(){ float l = length(uv2); vec2 p = floor(gl_FragCoord.xy); float b = fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); float d = (1. - l * l) * z.y * 1.5 + (h1(vec3(floor(uv2 * 5.), z.x)) - .5) * .5; if (l > 1. || d < b) discard;
   gl_FragColor = vec4(clamp(z.z + uv2.y * .22 + uv2.x * licht.x * .1, 0., 1.), z.w / 15., z.w > 4.5 && z.w < 5.5 ? 1. : 0., 1.); }`);
+// Lichtschächte: Das Herz strahlt durch jedes Loch seiner Kammer nach draußen
+const schachtMat = mat(`attribute vec4 weg; uniform vec3 quelle; uniform float breit; varying vec3 v3; void main(){ vec3 d = weg.xyz, p = quelle + d * (.6 + position.y * weg.w), s = normalize(cross(d, p - cameraPosition) + 1e-4); v3 = vec3(position.x, position.y, fract(d.x * 91.7 + d.z * 37.3)); gl_Position = projectionMatrix * viewMatrix * vec4(p + s * position.x * (.7 + position.y * weg.w * .1) * breit, 1.); }`, `
+uniform float kraft; varying vec3 v3;
+void main(){ vec2 p = floor(gl_FragCoord.xy); float b = fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))), y = v3.y, strom = .72 + .28 * sin(y * 17. - zeit * 5.2 + v3.z * 2.), d = kraft * pow(1. - y, .75) * (1. - v3.x * v3.x) * strom * (.6 + .4 * sin(zeit * (.6 + v3.z) + v3.z * 40.)); if (d < b) discard;
+  gl_FragColor = vec4(clamp(.95 - y * .75 + d * .2, .25, 1.), 6. / 15., 1., 1.); }`, { quelle: { value: new T.Vector3() }, kraft: { value: 0 }, breit: { value: 1 } }, { side: T.DoubleSide });
+// Schein vor dem Loch: ringförmige Wellen, die im Herzschlag nach außen laufen
+const scheinMat = mat(`uniform vec3 ort; uniform float weite; varying vec2 v2; void main(){ v2 = position.xy; vec4 w = viewMatrix * vec4(ort, 1.); w.xy += position.xy * weite; w.z += 3.; gl_Position = projectionMatrix * w; }`, `
+varying vec2 v2; void main(){ vec2 p = floor(gl_FragCoord.xy); float b = fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))), l = length(v2), puls = max(0., sin(zeit * 5.2)), welle = smoothstep(.12, 0., abs(l - fract(zeit * .8276) * 1.05)) * (1. - l) * .5; float d = pow(max(0., 1. - l), 1.7) * (.42 + .2 * puls) + welle; if (l > 1. || d < b) discard;
+  gl_FragColor = vec4(clamp(.5 + d * .6, 0., 1.), 6. / 15., 1., 1.); }`, { ort: { value: new T.Vector3() }, weite: { value: 11 } });
 const nebelMat = mat(`varying vec3 wo; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `
 varying vec3 wo; uniform sampler2D wolken; uniform float dichte;
 void main(){ vec2 p = floor(gl_FragCoord.xy); float b = fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))), n = texture2D(wolken, wo.xz * .0045 + vec2(zeit * .0022, zeit * .0013)).r * .65 + texture2D(wolken, wo.zx * .011 - zeit * .003).r * .35;
@@ -325,10 +338,17 @@ export function teilchen(dt) {
   const q = scheibe.attributes.q; ra.forEach((p, i) => { const t = 1 - p.l / p.L; _m.makeTranslation(p.x, p.y, p.z); rauch.setMatrixAt(i, _m); q.setXYZW(i, p.r * (0.5 + p.wachs * Math.sqrt(t)), min(1, (1 - t) * 1.6), p.ton * (1 - t * 0.35), p.ramp); }); rauch.count = ra.length; rauch.instanceMatrix.needsUpdate = q.needsUpdate = true;
 }
 // Herzen: schweben pochend in ihrer Kammer. Zu sehen sind sie erst, wenn die Mauer offen ist.
-const herzNetze = [];
+const herzNetze = [], WEGE = 64, schachtNetz = new T.PlaneGeometry(2, 1, 1, 6); schachtNetz.translate(0, 0.5, 0); schachtNetz.setAttribute('weg', new T.InstancedBufferAttribute(new Float32Array(WEGE * 4), 4));
+const schacht = new T.InstancedMesh(schachtNetz, schachtMat, WEGE); schacht.frustumCulled = false; schacht.count = 0; schacht.userData.ohneSchatten = true; let wege = [], wegeAlt = -1, funken = 0;
+const schein = new T.Mesh(new T.PlaneGeometry(2, 2), scheinMat); schein.frustumCulled = false; schein.visible = false; schein.userData.ohneSchatten = true;
 function baueHerz() { const g = new T.Group(), u = 0.44, bau = (r, h, s, d) => { const m = new T.Mesh(new T.BoxGeometry(s * u, u, d), ding(R.herz, 0.5)); m.material.uniforms.fest.value.y = h; m.position.set(r[0] * u, r[1] * u, 0); g.add(m); };
   for (const [x, y, n, h] of [[-1.5, 2, 2, 0.95], [1.5, 2, 2, 0.7], [0, 1, 7, 0.78], [0, 0, 7, 0.7], [0, -1, 5, 0.6], [0, -2, 3, 0.5], [0, -3, 1, 0.4]]) bau([x, y], h, n, 1.1); bau([-2, 1], 1, 1, 1.24); g.userData.ohneSchatten = true; return g; }
-export function setzeHerzen(zeit) {
+export function setzeHerzen(zeit, dt = 0.016) {
+  if (!schacht.parent) szene.add(schacht, schein); const h0 = welt.herzen[0], offen = h0 && h0.hp > 0 && h0.entdeckt, A = steinMat.uniforms.ader.value; if (!offen || h0.k) { wege = []; wegeAlt = -1; }
+  else if (Math.abs(zeit - wegeAlt) > 0.25) { wegeAlt = zeit; wege = W.lichtwege(welt, h0); const a = schachtNetz.attributes.weg, n = min(WEGE, wege.length); for (let i = 0; i < n; i++) a.setXYZW(i, ...wege[floor(i * wege.length / n)]); a.needsUpdate = true; schacht.count = n; schachtMat.uniforms.quelle.value.set(h0.x, h0.y, h0.z); schachtMat.uniforms.breit.value = 1 + 5 / (n + 3); let x = 0, y = 0, z = 0; for (const [a, b, c] of wege) { x += a; y += b; z += c; } const l = max(1, hypot(x, y, z)) / 8; scheinMat.uniforms.ort.value.set(h0.x + x / l, h0.y + y / l, h0.z + z / l); }
+  schacht.visible = schein.visible = wege.length > 0; schachtMat.uniforms.kraft.value = min(0.85, 0.34 + 9 / (wege.length + 6)) * (0.8 + 0.2 * Math.max(0, sin(zeit * 5.2)));
+  if (offen && !h0.k) A.set(h0.x, h0.y, h0.z, 1.5); else if (h0?.nah && h0.hp > 0 && !h0.k) A.set(...h0.nah, 0.75); else A.w = 0;
+  if (wege.length) for (funken = min(6, funken + dt * 40); funken > 1; funken--) { const [a, b, c] = wege[floor(Math.random() * wege.length)], t = zuf(1, 9), v = zuf(5, 13); qualm(h0.x + a * t, h0.y + b * t, h0.z + c * t, zuf(0.35, 0.95), zuf(1.4, 3), zuf(0.75, 1), R.herz, a * v, b * v + zuf(0.5, 2.5), c * v, 0.5); }
   while (herzNetze.length < 3) { const g = baueHerz(); szene.add(g); herzNetze.push(g); }
   const L = steinMat.uniforms.herzen.value; herzNetze.forEach((g, i) => {
     const h = welt.herzen[i], k = h?.k && welt.koerper.find(k => k.id === h.k), an = h && h.hp > 0 && (!h.k || k); g.visible = !!an; L[i].w = 0; if (!an) return; const [x, y, z] = k ? W.lage(k, h.x, h.y, h.z) : [h.x, h.y, h.z], p = 1 + 0.14 * Math.max(0, sin(zeit * 5.2)) ** 3;
