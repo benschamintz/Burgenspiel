@@ -46,8 +46,9 @@ Ihre Kraft steckt in den Herzen.
   gibt es ein Zwiegespräch mit dem Ritter (`auftakt`, `wende`; `zwieAuf` in `spiel.js`), überspringbar. Mit dem letzten Treffer löst er sich auf und ist verbannt.
 - **Schriftzug:** `bilder/schriftzug.png` (248 × 168, freigestellt) und die Runen als zweite Ebene `bilder/runen.png`, die langsam glimmt. Groß im Vorspann, einzeilig auf dem Startbild (Ausschnitte per CSS, `.zeile`).
 - **Titelbild (`vorspann.js`):** Der Ritter sitzt in der Wiese vor der Burg. Links ziehen die Wolken nach links oben, rechts nach rechts oben, Gras und Blumen neigen sich in Böen.
-  Beim ersten Start erzählen fünf Sätze die Geschichte und das Bild fährt vom Turm zum Ritter, danach erscheint nur noch das Schlussbild. Auf dem Startbild über „Geschichte“, im Testmodus mit `?vorspann`.
-  `bilder/vorspann.png` enthält die Ebenen untereinander, 384 breit: Grundbild ohne Blumen, Wiese ohne Ritter, Wiese mit Blumen, Maske, Himmel.
+  Beim ersten Start spielt die Geschichte an der Burg: Ein Licht kommt über die Brücke, die Fenster leuchten, neue Türme wachsen, einer stürzt ein und steht höher wieder auf (`buehneTakt`, `maleBurg`).
+  Erst danach schwenkt die Kamera in einem Zug zum Ritter, wobei sich Ferne, Burgberg und Wiese verschieden schnell bewegen. Später erscheint nur noch das Schlussbild. Auf dem Startbild über „Geschichte“, im Testmodus mit `?vorspann`.
+  `bilder/vorspann.png` enthält die Ebenen untereinander, 384 breit: Grundbild ohne Blumen, Wiese ohne Ritter, Wiese mit Blumen, Maske (blau = Ebene), Himmel, Ferne ohne Burg, Burgberg unter der Wiese.
 
 | Burg | Magier | frei nach Stufe I | III | V |
 | --- | --- | --- | --- | --- |
