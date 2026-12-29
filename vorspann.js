@@ -21,9 +21,9 @@ const TUERME = [      // q Ausschnitt, x und Spitze am Ziel, fuss: ab hier verde
   { q: HAUPT, x: 277, y: 50, fuss: 214, von: 0, bis: 0.72, spiegel: true }, { q: ECK, x: 196, y: 112, fuss: 222, von: 0.14, bis: 0.82, spiegel: true },
   { q: ECK, x: 337, y: 92, fuss: 226, von: 0.3, bis: 0.92 }, { q: ECK, x: 171, y: 158, fuss: 240, von: 0.44, bis: 1, spiegel: true },
 ];
-const MEHR = 24, HEBER = [{ x: 216, x2: 268, y: 97, hub: 10, von: 0.05, bis: 0.6, muster: 104 }, { x: 316, x2: 338, y: 149, hub: 16, von: 0.25, bis: 0.85, muster: 152 }];      // vorhandene Türme bekommen ein Stockwerk dazu
-const FENSTER = [[234, 106, 2, 8], [234, 124, 2, 12], [250, 104, 2, 6], [258, 104, 2, 6], [250, 122, 2, 6], [258, 122, 2, 6], [252, 140, 2, 6], [236, 58, 2, 6], [246, 66, 2, 6], [228, 76, 2, 4], [238, 76, 2, 4], [326, 152, 2, 6], [326, 170, 2, 6], [208, 166, 2, 4], [190, 192, 2, 4]];
-const TURMFENSTER = new Map([[HAUPT, [[32, 90, 2, 6], [40, 90, 2, 6], [16, 92, 2, 8], [16, 112, 2, 10], [34, 112, 2, 6], [18, 46, 2, 6], [28, 58, 2, 6]]], [ECK, [[9, 38, 2, 6], [9, 56, 2, 6]]]]);
+const MEHR = 24, HEBER = [{ x: 216, x2: 268, y: 97, hub: 10, von: 0.05, bis: 0.6, muster: 114 }, { x: 316, x2: 338, y: 149, hub: 16, von: 0.25, bis: 0.85, muster: 152 }];      // vorhandene Türme bekommen ein Stockwerk dazu
+const FENSTER = [[234, 124, 2, 12], [234, 106, 2, 8]];      // nur die beiden Schlitze der Vorlage, von unten nach oben
+const TURMFENSTER = new Map([[HAUPT, [[16, 110, 2, 12], [16, 92, 2, 8]]], [ECK, []]]);
 const DORF = [[230, 188], [229, 212], [243, 208], [266, 211], [256, 223], [280, 218], [290, 226], [272, 240], [224, 220], [302, 236], [212, 276], [172, 284], [200, 283], [226, 268], [252, 260]];
 const WEG = [[372, 214, 0], [350, 192, 0.2], [338, 176, 0.3], [326, 156, 0.4], [316, 155, 0.46], [280, 155, 0.86], [262, 152, 1]], RUNE = [122, 238, 226], VIOLETT = [186, 118, 255], GLUT = [255, 196, 92];
 const wegpunkt = t => { let i = 0; while (i < WEG.length - 2 && t > WEG[i + 1][2]) i++; const a = WEG[i], b = WEG[i + 1], k = klemm((t - a[2]) / (b[2] - a[2])); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
@@ -75,26 +75,26 @@ export function maleBurg(d, aus, t, E) {
   aus.fill(0); const setze = (x, y, f) => { x = round(x); y = round(y); if (x >= 0 && x < B && y >= 0 && y < H) aus[y * B + x] = f; };
   // Leuchten: über Mauerwerk hellt es auf, vor dem Himmel ist es ein gerasterter Schein
   const schein = (cx, cy, r, z, k, frei = true) => { for (let y = floor(cy - r); y <= cy + r; y++) for (let x = floor(cx - r); x <= cx + r; x++) { if (x < 0 || x >= B || y < 0 || y >= H) continue; const l = hypot(x - cx, y - cy) / r; if (l >= 1) continue; const a = (1 - l) ** 1.6 * k, i = y * B + x, s = ((x & 1) * 2 + (y & 1) * 3 & 3) / 4 * 0.1, q = min(0.95, max(0, floor((a + s) * 7) / 7)); if (q <= 0) continue; if (aus[i] >>> 24 === 255) aus[i] = mische(aus[i], z, q); else if (frei) aus[i] = (max(aus[i] >>> 24, round(q * 215)) << 24 | z[2] << 16 | z[1] << 8 | z[0]) >>> 0; } };
-  const hub = HEBER.map(h => round(h.hub * ruck((E.bau - h.von) / (h.bis - h.von), 4))), pulst = 0.8 + 0.2 * sin(t * 2.6), lichter = [];
+  const hub = HEBER.map(h => round(h.hub * ruck((E.bau - h.von) / (h.bis - h.von), 4))), pulst = 0.8 + 0.2 * sin(t * 2.6), lichter = [], zauber = n => { const v = 0.5 + 0.5 * sin(t * 0.8 + n * 1.3); return RUNE.map((c, i) => c * (1 - v) + VIOLETT[i] * v); };      // Türkis und Violett wechseln langsam
   // neue Türme hinter dem Berg
   for (const [n, T] of d.tuerme.entries()) {
     const p = ruck((E.bau - T.von) / (T.bis - T.von)); if (p <= 0) continue; // Der große Turm stürzt zum fünften Satz ein und steht höher wieder auf
     const st = n ? 0 : E.sturz, faellt = st > 0 && st < 0.3, tief = T.fuss - T.y + 4, oben = !st ? T.y + round(tief * (1 - p)) : faellt ? T.y + round(tief * (st / 0.3) ** 2) : T.y - MEHR + round((tief + MEHR) * (1 - ruck((st - 0.36) / 0.6, 7)));
     for (let y = max(0, oben); y < T.fuss; y++) { const j = y - oben, z = j < T.h ? j : T.h - 24 + (j - T.h) % 24; for (let i = 0; i < T.w; i++) { const f = T.p[z * T.w + i]; if (f && !(faellt && j < wurf(floor(i / 3)) * st * 190)) setze(T.x + i + (faellt ? round(sin(y * 0.3 + t * 40) * 0.8) : 0), y, f); } }
-    for (const [a, b, w, h] of T.f) if (!faellt && oben + b + h < T.fuss - 6) lichter.push([T.x + a, oben + b, w, h, 1, (a + n) % 3 === 1 ? VIOLETT : RUNE]);
+    for (const [a, b, w, h] of T.f) if (!faellt && oben + b + h < T.fuss - 6) lichter.push([T.x + a, oben + b, w, h, 1, zauber(n + b * 0.02)]);
   }
-  for (const [x, y, w, h, k, z] of lichter) male(x, y, w, h, z, k * E.fenster);
+  for (const [x, y, w, h, k, z] of lichter) male(x, y, w, h, z, k * E.fenster, 1.6);
   // Bestand, angehobene Turmteile und das eingeschobene Stockwerk
   for (let i = 0; i < d.burg.length; i++) { const f = d.burg[i]; if (!f) continue; const x = i % B, y = floor(i / B); let z = y; for (let n = 0; n < HEBER.length; n++) { const h = HEBER[n]; if (hub[n] && x >= h.x && x < h.x2 && y < h.y) z -= hub[n]; } if (z >= 0) aus[z * B + x] = f; }
   HEBER.forEach((h, n) => { for (let j = 0; j < hub[n]; j++) for (let x = h.x; x < h.x2; x++) { const f = d.burg[(h.muster + j % 12) * B + x]; aus[(h.y - hub[n] + j) * B + x] = f && d.burg[(h.y - 1) * B + x] ? f : 0; } });
-  function male(x, y, w, h, z, k) { if (k <= 0.02) return; const c = [0, 1, 2].map(i => min(255, z[i] + 60)); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = round(y + j) * B + round(x + i); if (aus[q]) aus[q] = mische(aus[q], j < h * 0.6 ? c : z, min(1, k * (0.75 + pulst * 0.25))); } schein(x + w / 2 - 0.5, y + h / 2, 5 + h * 0.6, z, 0.42 * k * pulst, false); }
+  function male(x, y, w, h, z, k, weit = 1) { if (k <= 0.02) return; const c = [0, 1, 2].map(i => min(255, z[i] + 60)); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = round(y + j) * B + round(x + i); if (aus[q]) aus[q] = mische(aus[q], j < h * 0.6 ? c : z, min(1, k * (0.75 + pulst * 0.25))); } schein(x + w / 2 - 0.5, y + h / 2, (5 + h * 0.6) * weit, z, 0.42 * min(1.7, weit) * k * pulst, false); }
   // Dorf und Fenster: erst Kerzenlicht, dann das fremde Leuchten von unten nach oben
   DORF.forEach(([x, y], n) => { const f = sin(t * 7 + n * 2.1) * 0.12 + 0.88, an = klemm(E.fenster * 2.2 - wurf(n)), z = GLUT.map((c, i) => c * (1 - an) + RUNE[i] * an); male(x, y, 2, 2, z, f); });
-  FENSTER.forEach(([x, y, w, h], n) => { let o = 0; HEBER.forEach((q, i) => { if (x >= q.x && x < q.x2 && y < q.y) o = hub[i]; }); const an = klemm(E.fenster * 1.5 - (205 - y) / 190 * 0.5) ** 0.7, alt = n % 3 ? 0 : 0.7 * (1 - klemm(E.licht * 1.4 - 0.4)); if (alt > 0.02 && an < 0.1) male(x, y - o, w, h, GLUT, alt * (0.85 + 0.15 * sin(t * 8 + n))); male(x, y - o, w, h, n % 4 === 2 ? VIOLETT : RUNE, an); });
+  FENSTER.forEach(([x, y, w, h], n) => { const an = klemm((E.fenster - n * 0.35) / 0.5); male(x, y, w, h, zauber(n), an, 2.1); });
   if (E.fenster > 0.7) { const k = (E.fenster - 0.7) / 0.3; schein(239, 16 - hub[0], 17 + pulst * 3, RUNE, 0.5 * k * pulst); setze(239, 13 - hub[0], 0xffffffff); }
   // Der Magier: ein schimmerndes Licht wandert über die Brücke in den Turm
   if (E.licht > 0 && E.licht < 1) {
-    const [x, y0] = wegpunkt(E.licht), y = y0 + sin(t * 5) * 0.8, an = klemm(E.licht / 0.08) * (1 - klemm((E.licht - 0.93) / 0.07)), hinter = x > 317 && x < 338; if (hinter) { male(326, 152, 2, 6, RUNE, an); schein(x, y, 9, RUNE, 0.3, true); } else {
+    const [x, y0] = wegpunkt(E.licht), y = y0 + sin(t * 5) * 0.8, an = klemm(E.licht / 0.08) * (1 - klemm((E.licht - 0.93) / 0.07)), hinter = x > 317 && x < 338; if (hinter) schein(x, y, 15, RUNE, 0.4 * an);  else {
       for (let n = 0; n < 16; n++) { const a = (t * 0.9 + n / 16) % 1, [sx, sy] = wegpunkt(max(0, E.licht - a * 0.13)); if (sx > 317 && sx < 338) continue; const px = sx + (wurf(n) - 0.5) * 7 * (0.4 + a), py = sy - a * 11 * wurf(n + 40) + 3, i = round(py) * B + round(px); if (px > 0 && px < B) aus[i] = (round(255 * (1 - a) * an) << 24 | (n % 3 ? 0xe2ee7a : 0xffa0c8)) >>> 0; }
       schein(x, y, 15 + pulst * 3, RUNE, 0.62 * an); schein(x, y, 5, [240, 255, 252], 0.95 * an); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [0, 2], [0, -2]]) setze(x + a, y + b, (round(255 * an) << 24 | 0xffffff) >>> 0); const l = 3 + round(2 * abs(sin(t * 6))); for (let a = 3; a <= l; a++) for (const [p, q] of [[a, 0], [-a, 0], [0, a], [0, -a]]) setze(x + p, y + q, (round(230 * an) << 24 | 0xf4fbdc) >>> 0);
     }
@@ -108,11 +108,11 @@ export function maleBurg(d, aus, t, E) {
   }
 }
 
-// Zeigt den Vorspann über allem. kurz: gleich das Schlussbild. fertig() beim Schließen, beruehrt() beim ersten Antippen (Ton), klang(name) für Geräusche
-export async function vorspann({ kurz = false, ruhig = false, fertig, beruehrt = () => {}, klang = () => {} }) {      // i = -1: nur Bild und Schriftzug
+// Zeigt den Vorspann über allem. fertig() beim Schließen, beruehrt() beim ersten Antippen (Ton), klang(name) für Geräusche
+export async function vorspann({ ruhig = false, fertig, beruehrt = () => {}, klang = () => {} }) {      // i = -1: nur Bild und Schriftzug
   const $ = id => document.getElementById(id), rahmen = $('vorspann'), kasten = $('vorspanntext'), logo = $('schriftzug'), ENDE = ZEILEN.length - 1; rahmen.hidden = false; let d; try { d = await lade(); } catch { rahmen.hidden = true; return fertig(); }
-  const ebenen = ['vorspannfern', 'vorspannburg', 'vorspannbild'].map(id => { const c = $(id); c.width = B; c.height = H; const x = c.getContext('2d'), bild = x.createImageData(B, H); return { c, x, bild, aus: new Uint32Array(bild.data.buffer) }; }), male = [maleFerne, maleBurg, maleWiese], E = neueBuehne(kurz);
-  let i = kurz ? ENDE : -1, fahrt = kurz ? 1 : 0, zeit = 4, alt = 0, takt = 1, seit = 0, offen = true, blick = 0, blickZiel = 0;
+  const ebenen = ['vorspannfern', 'vorspannburg', 'vorspannbild'].map(id => { const c = $(id); c.width = B; c.height = H; const x = c.getContext('2d'), bild = x.createImageData(B, H); return { c, x, bild, aus: new Uint32Array(bild.data.buffer) }; }), male = [maleFerne, maleBurg, maleWiese], E = neueBuehne(false);
+  let i = -1, fahrt = 0, zeit = 4, alt = 0, takt = 1, seit = 0, offen = true, blick = 0, blickZiel = 0;
   const da = () => i !== ENDE || fahrt >= 0.94, zeige = () => { $('vorspannzeile').textContent = ZEILEN[max(0, i)]; const letzte = i === ENDE; logo.hidden = i >= 0 && !(letzte && da()); kasten.toggleAttribute('data-aus', i < 0 || !da()); kasten.toggleAttribute('data-schwenk', !da()); $('weiter').textContent = letzte ? 'Zu den Burgen' : 'Weiter'; $('ueberspringen').hidden = letzte; seit = 0; kasten.classList.remove('da'); void kasten.offsetWidth; kasten.classList.add('da'); };
   const zu = () => { if (!offen) return; offen = false; rahmen.hidden = true; removeEventListener('keydown', taste, true); fertig(); }, vor = () => { beruehrt(); if (!da()) { fahrt = 0.94; zeige(); } else if (++i >= ZEILEN.length) zu(); else { if (i === ENDE && ruhig) { fahrt = 1; Object.assign(E, neueBuehne(true)); } zeige(); } }, taste = e => { if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return; e.stopImmediatePropagation(); if (e.key === 'Escape') { beruehrt(); zu(); } else if (['Enter', ' ', 'ArrowRight'].includes(e.key) && !e.repeat) { e.preventDefault(); vor(); } };
   addEventListener('keydown', taste, true); rahmen.onclick = e => { if (e.target === $('ueberspringen')) { beruehrt(); zu(); } else vor(); }; zeige();
