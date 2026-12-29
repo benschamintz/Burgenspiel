@@ -2,13 +2,13 @@
 
 Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln. Privates Projekt.
 
-- **`/` – Burgenspiel in 3D:** sechs Burgen aus je 85 000 bis 120 000 Blöcken, jede in einer eigenen Landschaft, alle wehren sich.
+- **`/` – Burgenspiel in 3D:** sieben Burgen mit sieben Magiern, jede in einer eigenen Landschaft, von rund 30 000 Blöcken (Stufe I) bis über 200 000 (Stufe V). Alle wehren sich.
 - **`/schussprobe` – Schussprobe:** der frühere 2D-Prototyp mit Skillbaum, Geschossarten und Titanenburg (eigene README).
 
 ## Starten und testen
 
-`npm start` (beliebiger Webserver genügt, kein Build) und `npm test` (Teile: `node test.mjs regeln [Stichwort]` oder `bots`). Schalter in der Adresse: `?burg=7` festes Gelände, `?stufe=1…5` Ausbaustufe, `?ort=sporn|dom|nadeln|strom|horn|klamm`,
-`?stimmung=0…5`, `?test` legt `window.probe` für automatische Tests an.
+`npm start` (beliebiger Webserver genügt, kein Build) und `npm test` (Teile: `node test.mjs regeln [Stichwort]` oder `bots`). Schalter in der Adresse: `?burg=7` festes Gelände, `?stufe=1…5` Ausbaustufe, `?ort=sporn|dom|nadeln|strom|horn|klamm|eisen`,
+`?stimmung=0…6`, `?test` legt `window.probe` für automatische Tests an.
 
 ## Regeln
 
@@ -32,6 +32,29 @@ Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln.
 - **Widerstand:** Dach, Holz, Stoff und Fenster reißen leichter ab als Stein, Mauern halten am Fuß besser als oben (`weich` in `welt.js`).
   Ein normaler Schuss reißt höchstens 42 % einer Turmschicht heraus, damit kein Turm nach einem Treffer fällt.
 
+- **Kamera beim Zielen:** Sie steigt so weit, dass der Einschlagpunkt immer über der Mündung zu sehen ist (`zielKamera` in `spiel.js`), auch beim Schuss ins Tal.
+- **Geladenes Geschoss:** ragt aus der Mündung, zwei Reifen am Rohr tragen seine Farbe (`setzeLadung` in `bild.js`).
+- **Menü:** Im Level sind nur Geschosse, Karte, Arsenal, Menü und Feuer zu sehen. Ton, Musik, Licht, Abbrechen und die Schalter des Übungsplatzes liegen hinter „Menü“.
+
+## Magier und Geschichte (`magier.js`)
+
+Sieben Magier haben sich in den Burgen eingenistet, ihre Kraft steckt in den Herzen. Sie melden sich mit Kopfbild und kurzen Sätzen, ohne das Spiel anzuhalten
+(Beginn, Herz gefunden, Flucht, Treffer, Waffe geladen, Niederlage). Nach jedem Sieg fährt der Magier aus und baut größer wieder auf, nach Stufe V ist er verbannt.
+
+| Burg | Magier | frei nach Stufe I | III | V |
+| --- | --- | --- | --- | --- |
+| Bergsporn | Morvath, der Glutrufer | Grobes Pulver | Brandsatz | Pulverwagen |
+| Dornendom | Isgard, die Dornenmutter | Rankenanker | Tiefe Wurzeln | Sporen |
+| Himmelsbrücken | Aruun, der Windsprecher | Knochenkrähe | Leichte Knochen | Totenrosse |
+| Stromwacht | Nerith, die Flutherrin | Statikauge | Totengräber | Tarnlaub |
+| Sonnenhorn | Solveth, der Sonnenpriester | Sternenauge | Gespaltenes Licht | Herzbann |
+| Klammtor | Grumdal, der Steinwecker | Schwere Kugel | Lange Kette | Stahlmantel |
+| Eisenwacht | Varkesh, der Eisenschmied | Uhrwerkbohrer | Zweites Werk | Sand im Getriebe |
+
+Freigegebenes kostet weiterhin Punkte. Was in einem älteren Spielstand schon gelernt war, bleibt. Neue Magier: Eintrag in `MAGIER` mit Kopfbild in `KOPF` (16 × 8 Zeichen, gespiegelt).
+**Eisenkugel:** wird nach 1, 3, 6, 10, 15, 21 und 28 Siegen schwerer, je 3 % größere Löcher (`guss`).
+**Einführung:** sieben Schritte mit Kanonenmeisterin Grimma (`LEHRE` in `spiel.js`), startet bei der ersten Belagerung von selbst, sonst über „Einführung“ auf dem Startbild.
+
 ## Gegenwehr (`wehr.js`)
 
 Nach jedem Schuss ist die Burg am Zug. In der Kopfzeile steht, wie weit ihre Waffe geladen ist und wie viele Ballisten noch stehen.
@@ -49,6 +72,7 @@ Nach jedem Schuss ist die Burg am Zug. In der Kopfzeile steht, wie weit ihre Waf
 | Stromwacht | Flutschleuse | Strom steigt vier Runden, tiefe Stellungen gehen unter. |
 | Sonnenhorn | Sonnenspiegel | Verglüht, was er sieht. Hügel geben Deckung. |
 | Klammtor | Klammriese | Steinschlag im weiten Umkreis. |
+| Eisenwacht | Panzerschmiede | Beschlägt das zuletzt beschossene Bauteil auf der Seite deiner Stellung mit neuen Eisenplatten (`panzere` in `welt.js`). |
 
 **Vorrat:** Spezialgeschosse liegen in Kisten neben der Kanone, 4 bis 8 Stück je Sorte und Fähigkeitsstufe je Belagerung (`vorrat` in `arsenal.js`). Eisenkugeln nur durch Pulver begrenzt.
 
@@ -57,6 +81,7 @@ Nach jedem Schuss ist die Burg am Zug. In der Kopfzeile steht, wie weit ihre Waf
 - **Alpen** (Bergsporn), **Moor** mit Gräbern und Ruinen (Dornendom), **Bergsee** (Himmelsbrücken): Beschuss von allen Seiten.
 - **Fluss** (Stromwacht): breiter Strom vor der Burg, Steilwände dahinter, Stellungen nur am Südufer.
 - **Ebene** (Sonnenhorn): letzter Berg einer Kette, deren Grat bis an die Rückwand der Burg läuft, ringsum Felder, Dörfer und Mühlen; von Norden schützt der Berg.
+- **Aschenkessel** (Eisenwacht): Basalt, Lavaseen, ein Vulkan am Horizont, Beschuss von allen Seiten.
 - **Schlucht** (Klammtor): Sperrburg zwischen Felswänden, Stellungen nur im Westen, am Grund oder auf Felsbändern.
 
 Fels hat Schichten, Risse und Grate, dazu Wiesen, Äcker, Uferstreifen, Schnee und fernes Gelände bis zum Horizont.
@@ -69,27 +94,28 @@ Fels hat Schichten, Risse und Grate, dazu Wiesen, Äcker, Uferstreifen, Schnee u
 - **Stromwacht:** Stufenburg mit Ufermauer, Wassertor, Leuchtturm und hellem Bergfried.
 - **Sonnenhorn:** Terrassenstadt mit vier Ebenen, drei Mauerringen, Bürgerhäusern und Sonnenturm.
 - **Klammtor:** drei Riegel hintereinander, Bogendamm über die ganze Schlucht, Türme bis über den Rand.
+- **Eisenwacht:** wuchtige Schmiedefestung mit Schloten, fast ganz mit Eisenplatten verkleidet (Stufe I 45 %, Stufe V 95 % der möglichen Stellen). Schwach sind Fenster, Fugen und Dächer.
 - **Einrichtung (`deko.js`):** möblierte Turmzimmer und Säle, Banner, Feuerschalen, Wasserspeier, Höfe mit Brunnen, Marktständen, Bäumen,
   Statuen und Karren, am Dom ein Friedhof. Alles zerstörbar, trägt aber nichts.
 
 ## Sonderbausteine
 
 Mehrere Felder groß, brechen immer am Stück (`SONDER` in `welt.js`): Großer Quader (2×2×2, zwei Treffer), Pulverfass
-(nur in Innenräumen; Explosion, Kettenreaktion, auch in fallenden Türmen), Schlussstein (Abschnitt stürzt ein), Eisenblock (3×3×3, Kugeln prallen ab),
+(nur in Innenräumen; Explosion, Kettenreaktion, auch in fallenden Türmen), Schlussstein (Abschnitt stürzt ein), Eisenblock (3×3×3, an der Eisenwacht als 3×3×2-Platte; Kugeln prallen ab, erst die dritte löst ihn),
 Sturmglocke (Fenster ringsum zerspringen).
 
 ## Arsenal (`arsenal.js`)
 
-Eisenkugel und sechs Reiche mit je einem Geschoss und zwei Ausbauten: Bombarde, Lichtlanze, Kettenkugel, Rankenanker, Knochenkrähe
+Eisenkugel und sechs Reiche mit je einem Geschoss und drei Ausbauten: Bombarde, Lichtlanze, Kettenkugel, Rankenanker, Knochenkrähe
 (lenkbar), Uhrwerkbohrer. Die Kette reißt nur die Außenmauer auf; kleine Türme fallen nach 2 bis 6 gezielten Treffern. Ranken ziehen
-nicht, sie zermürben langsam: Die Mauer trägt mit der Zeit höchstens ein Drittel weniger (mit Tiefen Wurzeln 42 %) und bröckelt etwas. Allein fällen sie keinen Turm. Starke Geschosse kosten 2 bis 3 Pulver. **Übungsplatz:** Pulver unendlich, alles auf Stufe 5 und einzeln abschaltbar, jede Ausbaustufe wählbar, Marsch
+nicht, sie zermürben langsam: Die Mauer trägt mit der Zeit höchstens ein Drittel weniger (mit Tiefen Wurzeln 42 %) und verliert jede Runde mehr einzelne Steine. Allein fällen sie keinen Turm. Starke Geschosse kosten 2 bis 3 Pulver. **Übungsplatz:** Pulver unendlich, alles auf Stufe 5 und einzeln abschaltbar, jede Ausbaustufe wählbar, Marsch
 kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 
 ## Feldzug (`feldzug.js`)
 
 - **Burgen in fünf Ausbaustufen:** Stufe I ist ein kleiner Kern mit einer Balliste. Nach jedem Sieg steht die Burg größer wieder da: neue Türme und
   Mauern, höhere Türme, mehr Quader und Ballisten, ab Stufe III die Spezialwaffe. Baustellen und Palisaden zeigen, was als Nächstes kommt
-  (`ab` an den Bauteilen in `burgen.js`). Alle sechs Burgen sind von Anfang an auf Stufe I offen.
+  (`ab` an den Bauteilen in `burgen.js`). Stufe V ist drei- bis siebenmal so groß wie Stufe I: Türme 30 % höher (`WUCHS`), dazu ein äußerer Festungsring (`b.vorburg`) mit zwei der vier Ballisten. Alle sieben Burgen sind von Anfang an auf Stufe I offen.
 - **Das Herz verrät sich durch Nebel:** Ist seine Kammer offen, steigt aus jedem Loch eine dünne Nebelfahne in der Farbe des Herzens auf (`lichtwege` in
   `welt.js`, `nebelAus` in `bild.js`). Knapp daneben kommen nur dünne Schwaden, eine leere Kammer stößt grauen Staub aus.
 - **Grundausstattung:** Bombarde, Lichtlanze und Kettenkugel gibt es von Beginn an, dazu zwei freie Punkte (`ANFANG` in `arsenal.js`).
@@ -99,18 +125,19 @@ kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
   `huegel` in `burgen.js`). Erst Stufe V hat die volle Plattform.
 - **Erfahrung:** 200 bis 520 je Sieg, gespartes Pulver bringt bis zu einem Viertel mehr, eine schon besiegte Stufe die Hälfte. Eine Niederlage bringt
   höchstens ein Zehntel. Jedes Level gibt einen Punkt.
-- **Fähigkeiten in fünf Stufen:** 18 Fähigkeiten, Kosten 1, 1, 2, 2, 3 Punkte. Zahlen in `WERT` in `arsenal.js`.
+- **Fähigkeiten in fünf Stufen:** 24 Fähigkeiten, nur die drei der Grundausstattung sind sofort offen,, Kosten 1, 1, 2, 2, 3 Punkte. Zahlen in `WERT` in `arsenal.js`.
 - **Spielstand** im Browser (`burgenspiel2`), „Umlernen“ gibt alle Punkte zurück, „Spielstand zurücksetzen“ auf dem Startbild löscht alles (zweimal drücken).
 
 ## Dateien
 
 | Datei | Inhalt |
 | --- | --- |
-| `burgen.js` | Baumeister (Türme, Hallen, Viadukte …), die sechs Burgen, ihr Bauplatz und ihre Aussichtspunkte. |
+| `burgen.js` | Baumeister (Türme, Hallen, Viadukte …), die sieben Burgen, ihr Bauplatz und ihre Aussichtspunkte. |
 | `land.js` | Höhenform, Hauptweg, Wasser und Bewuchs je Landschaft. Ohne Grafik. |
 | `natur.js` | Bäume, Felsen, Häuser, Boote … als Instanzen. |
 | `wehr.js` | Gegenwehr: Ballisten und Spezialwaffen. Ohne Grafik. |
 | `feldzug.js` | Ausbaustufen, Erfahrung, Punkte, Spielstand. |
+| `magier.js` | Magier, Sätze, Kopfbilder, was ein Sieg freigibt. |
 | `deko.js` | Möbel und Hofschmuck als kleine Blockvorlagen. |
 | `arsenal.js` | Geschosse, Ausbauten und Bausteine als Daten. |
 | `welt.js` | Gelände, Wege, Statik, Geschosse, Sonderbausteine, fallende Körper, Wind, Flugbahn. Ohne Grafik, läuft in Node. |

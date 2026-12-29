@@ -23,6 +23,8 @@ const klamm = x => sin(x * 0.021 + 1) * 11 * stufe(35, 110, abs(x + 5));        
 export const LAND = {
   alpen: { hoehe: kessel, weg: () => ringweg(), rund: true, schnee: 58, wiese: 0.75, nebel: 0, bewuchs: { tanne: 1150, busch: 260, fels: 420, zacke: 46, halm: 500, stumpf: 50, huette: 9, marterl: 8 }, dicht: 0.47 },
   moor: { hoehe: (x, z, d, r) => { const y = kessel(x, z, d, r); return y - stufe(0.52, 0.68, r(x * 0.022 + 60, z * 0.022 + 9)) * stufe(30, 12, y) * 7; }, weg: () => ringweg(), rund: true, wasser: 7.5, schnee: 999, wiese: 0.85, nebel: 0.25, bewuchs: { toter: 420, tanne: 330, schilf: 620, fels: 300, zacke: 40, grab: 150, halm: 520, saeule: 34, ruine: 11, busch: 160 }, dicht: 0.42 },
+  // Aschenkessel: Basalt, Lavaseen, am Horizont ein rauchender Vulkan
+  asche: { hoehe: (x, z, d, r) => { const y = kessel(x, z, d, r), v = hypot(x + 330, z + 420), kegel = 260 * max(0, 1 - v / 330) ** 1.5; return y - stufe(0.5, 0.62, r(x * 0.017 + 33, z * 0.017 + 71)) * stufe(44, 18, y) * stufe(58, 78, d) * 16 + (v < 60 ? min(kegel, 170 - (60 - v) * 0.5) : kegel); }, weg: () => ringweg(), rund: true, wasser: 10, lava: 1, schnee: 999, wiese: 0.35, nebel: 0.15, bewuchs: { toter: 330, fels: 760, zacke: 170, stumpf: 190, busch: 90, saeule: 26, ruine: 9, halm: 200, marterl: 4 }, dicht: 0.5 },
   see: { hoehe: kessel, weg: () => ringweg(), rund: true, wasser: 10, schnee: 74, wiese: 0.7, nebel: 0.1, bewuchs: { tanne: 820, laub: 230, busch: 300, fels: 480, zacke: 70, halm: 520, schilf: 260, boot: 9, huette: 10 }, dicht: 0.47 },
   // Breiter Strom vor der Burg, dahinter Steilwände: Beschuss nur vom Südufer
   fluss: {

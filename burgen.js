@@ -1,10 +1,10 @@
 // Baumeister: Türme, Mauern, Hallen, Brücken und die Burgen mit ihrem Gelände. Läuft in Node, ohne Grafik.
 import { hof, stelle, turmzimmer } from './deko.js';
-import { M, SONDER, X0, Y0, Z0, NX, NY, NZ, idx, drin, boden, hash, clamp, rng, stufe, offenesHerz } from './welt.js';
+import { M, SONDER, X0, Y0, Z0, NX, NY, NZ, idx, drin, boden, hash, clamp, rng, stufe, offenesHerz, panzere } from './welt.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
 // Ausbaustufen 1 bis 5: ab = Stufe, ab der ein Bauteil steht. Türme wachsen mit, eine Stufe vorher steht dort eine Baustelle.
-const WUCHS = [0, 0.6, 0.72, 0.84, 0.93, 1], BALLISTEN = [0, 1, 2, 3, 4, 4], WAFFE_AB = 3;
+const WUCHS = [0, 0.56, 0.7, 0.86, 1.02, 1.3], BALLISTEN = [0, 1, 2, 3, 4, 4], WAFFE_AB = 3;
 function bauer(w) {
   const { m, p } = w, S = w.stufe; let teil = 0;
   const b = {
@@ -100,7 +100,7 @@ function bauer(w) {
   };
   // Halle mit hohen Fenstern, Strebepfeilern und Satteldach; die Joche fallen einzeln
   b.halle = (name, x0, z0, L, B, y0, h, { laengs = 'x', soll = 0.32, raum = 'tafel', ab = 1 } = {}) => {
-    if (S < ab) return [];
+    if (S < ab) return []; if (S === 5) h = Math.round(h * 1.16);
     const n = Math.max(1, Math.round(L / 9)), ids = Array.from({ length: n }, () => b.teil(name, 'halle', soll));
     for (let u = -2; u < L + 2; u++) for (let v = -2; v < B + 2; v++) {
       const [x, z] = laengs === 'x' ? [x0 + u, z0 + v] : [x0 + v, z0 + u], innen = u >= 0 && v >= 0 && u < L && v < B, joch = clamp(Math.floor(u / L * n), 0, n - 1); b.nimm(ids[joch]); if (innen) b.sockel(x, z, y0);
@@ -150,8 +150,14 @@ function bauer(w) {
     for (let x = Math.floor(Math.min(ax, bx) - 3); x <= Math.max(ax, bx) + 3; x++) for (let z = Math.floor(Math.min(az, bz) - 3); z <= Math.max(az, bz) + 3; z++) { const t = (x + 0.5 - ax) * ux + (z + 0.5 - az) * uz, s = Math.abs((x + 0.5 - ax) * -uz + (z + 0.5 - az) * ux); if (t < 0 || t > L || s > 2.2) continue; const m = Math.abs(2 * t / L - 1), u = y - 2.5 - 9 * m ** 2.6; for (let q = Math.floor(u); q < y + (s > 1.3 ? 2 : 0); q++) if (!b.get(x, q, z)) b.set(x, q, z, q >= y - 1 ? M.hell : M.stein); }
     return id;
   };
+  // Äußerer Festungsring der vollen Ausbaustufe: Türme an den Punkten, Mauern dazwischen, lücken = offene Abschnitte
+  b.vorburg = (P, y, h, { luecken = [], r = 5.2, hoch = 27, helm = 16, rund = true, ab = 5, name = 'Außenwerk', kammer = i => (i % 3 === 1 ? 1 : -1), ...o } = {}) => {
+    P.forEach((p, i) => { const q = P[i + 1] || (rund ? P[0] : null); if (q && !luecken.includes(i)) b.mauer(...p, ...q, y, h, ab); });
+    { const a0 = w.plan.plaetze[0].a * Math.PI / 180, l = P.map((p, i) => [p, P[i + 1], i]).filter(([, q, i]) => q && !luecken.includes(i)).map(([p, q]) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]).sort((p, q) => Math.sin(a0) * (q[0] - p[0]) - Math.cos(a0) * (q[1] - p[1])); b.aussen = [l[0], l[l.length >> 1]]; }      // zwei Ballisten stehen auf dem Außenring, eine zur Hauptstellung hin
+    return P.map(([x, z], i) => b.turm(name, x, z, r, y, hoch + i * 5 % 7, { helm: helm && helm + i % 3 * 2, fenster: 5, dreh: i * 0.5, kammer: kammer(i), hurde: i % 3 === 0, ab, ...o }));
+  };
   // Balliste auf dem höchsten Stein dieser Stelle, Bogen quer zur Schussrichtung (nach außen)
-  b.geschuetze = l => { let n = 0; for (const o of l) if (n < BALLISTEN[S] && b.geschuetz(...o)) n++; for (const o of l) if (n < BALLISTEN[S] && b.bastion(...o)) n++; };
+  b.geschuetze = l => { let n = 0; l = [...(S === 5 && b.aussen || []), ...l]; for (const o of l) if (n < BALLISTEN[S] && b.geschuetz(...o)) n++; for (const o of l) if (n < BALLISTEN[S] && b.bastion(...o)) n++; };
   // Wo noch keine Mauer trägt: freistehende runde Bastion mit Balliste, auf freiem Boden in der Nähe
   b.bastion = (x, z) => {
     let best = null; const frei = (X, Q, y) => { for (let u = -6; u < 7; u++) for (let v = -6; v < 7; v++) if (u * u + v * v < 40) for (let h = 2; h < 22; h++) if (b.get(X + u, y + h, Q + v)) return false; return true; };
@@ -177,6 +183,7 @@ function bauer(w) {
     if (art === 'dornen') { V(9, v => { for (let h = -9; h < 10; h++) { const r = Math.hypot(v, h), w = Math.atan2(h, v), b8 = Math.abs(((w * 8 / 6.2832) % 1 + 1) % 1 - 0.5); if (r < 5.4) set(0, v, h, M.stoff); if (r > 1.6 && r < 3.8 && b8 > 0.12) set(1, v, h, M.stoff); if (r >= 5 && r < 9.5 && b8 < 0.09 + (9.5 - r) * 0.02) for (let u = 0; u < 1 + (r > 7 ? 2 : 0); u++) set(u, v, h, M.ranke); } }); return kern(0, -1); }
     if (art === 'sturm') { V(2, v => { for (let u = 0; u < 4; u++) set(u, v, 0, Math.abs(v) > 1 ? M.eisen : M.gold); }); for (let h = 0; h < 12; h++) for (const [u, v] of [[1, -3], [1, 3], [5, 0]]) if (h < 11 - Math.abs(v)) set(u, v, h, h % 4 === 3 ? M.gold : M.eisen); V(3, v => { for (const u of [0, 1, 2, 3, 4, 5]) if (Math.hypot(u - 2, v) > 2.4 && Math.hypot(u - 2, v) < 3.7) set(u, v, -1, M.gold); }); return kern(1, 1); }
     if (art === 'flut') { V(5, v => { for (let h = 0; h < 13; h++) { const r = Math.abs(v) > 3 || h > 10; set(0, v, h, r ? M.hell : (v + 20) % 2 || h % 3 === 0 ? M.eisen : M.dunkel); if (r) set(1, v, h, h % 4 === 3 ? M.gold : M.hell); } }); return kern(0, 7); }
+    if (art === 'schmiede') { V(9, v => { for (let h = -9; h < 10; h++) { const r = Math.hypot(v, h), z = Math.abs(((Math.atan2(h, v) * 8 / 6.2832) % 1 + 1) % 1 - 0.5); if (r < 6.6) { set(0, v, h, r > 5 ? M.eisen : r > 3.4 ? M.dunkel : M.gold); if (r > 4.8) set(1, v, h, r > 5.8 ? M.gold : M.eisen); if (r > 2 && r < 5 && (v === 0 || h === 0)) set(1, v, h, M.eisen); } else if (r < 8.8 && z > 0.27) { set(0, v, h, M.eisen); set(1, v, h, M.eisen); } } }); return kern(0, -1); }      // Zahnrad mit Glutkern
     if (art === 'spiegel') { V(6, v => { for (let h = -6; h < 7; h++) { const r = Math.hypot(v, h); if (r < 6.4) { set(0, v, h, r > 5 ? M.gold : M.eisen); if (r > 5) set(1, v, h, M.gold); } else if (r < 8 && (v === 0 || h === 0 || Math.abs(v) === Math.abs(h))) set(0, v, h, M.gold); } }); return kern(0, -1); }
     V(5, v => { for (let h = 0; h < 14; h++) for (let u = 0; u < 4; u++) { const a = Math.abs(v), kopf = Math.hypot(a / 5.4, (h - 7) / 7.4, u / 4.4) < 1, braue = u < 5 && h > 8 && h < 11 && a > 0; if (kopf || braue && a < 5) set(u, v, h, h > 10 || h < 1 ? M.fels : M.hell); } }); for (let h = 5; h < 9; h++) for (let u = 3; u < 6; u++) set(u, 0, h, M.hell); for (const v of [-3, -2, 2, 3]) for (let u = 3; u < 5; u++) set(u, v, 8, M.feuer); return kern(2, 1);
   };
@@ -197,6 +204,26 @@ function verstecke(w, b) {
   k.forEach((q, i) => { if (i < 3) w.verstecke.push({ name: w.teile[q.teil].name, x: q.x, y: q.y, z: q.z, teil: q.teil, offen: false }); else b.klotz('pulver', Math.floor(q.x) - 1, q.boden, Math.floor(q.z) - 1, q.teil).R = 3.2; });
   for (const q of w.sonder) if (q?.da && q.art === 'pulver' && offenesHerz(w, q)) { q.da = false; for (const i of q.vox) { w.m[i] = w.p[i] = w.s[i] = 0; } }      // Fässer, die man von außen sähe, kommen weg
   const { name, x, y, z, teil } = w.verstecke[0]; w.herzen.push({ name, x, y, z, teil, ort: 0, hp: LEBEN[w.stufe], voll: LEBEN[w.stufe], seit: 0 });
+}
+
+const oval = (rx, rz, n, offen) => Array.from({ length: n }, (_, i) => { const v = (180 + offen + (360 - 2 * offen) * i / (n - 1)) * Math.PI / 180; return [Math.cos(v) * rx, Math.sin(v) * rz]; });      // offen = halbe Lücke im Westen
+
+// Eisenwacht: niedrige, wuchtige Festung im Aschenkessel, fast ganz mit Platten gepanzert. Schwach sind Fenster, Fugen und Dächer.
+const WERK = [30, 41], PANZER = [0, 0.45, 0.6, 0.75, 0.85, 0.95];
+function eisenwacht(w) {
+  const b = bauer(w), [a, m] = WERK, E = { eckig: true, dach: M.eisen, nadel: 0.7, soll: 0.32, dick: 3 }, X = 39, Z = 28;
+  b.mauer(-X, -Z, X, -Z, a, 17, 3); b.mauer(X, -Z, X, Z, a, 17, 2); b.mauer(X, Z, -X, Z, a, 17); b.mauer(-X, -Z, -X, -7, a, 17, 3); b.mauer(-X, 7, -X, Z, a, 17);
+  const tor = b.halle('Panzerpforte', -X - 4, -6, 11, 12, a, 20), guss = b.halle('Gießhalle', -21, 4, 34, 12, m, 19), lager = b.halle('Barrenlager', 14, -24, 18, 10, a, 15, { ab: 3 });
+  const T = [[-X, -Z, 3], [X, -Z, 3], [X, Z, 1], [-X, Z, 1]].map(([x, z, ab], i) => b.turm('Panzerturm', x, z, 7, a, 33 + i % 2 * 6, { ...E, helm: 9, kammer: 2, fenster: 5, ab, glocke: i === 2 }));
+  const N = [[0, -Z, 3], [2, Z, 2], [X, 0, 2]].map(([x, z, ab], i) => b.turm('Nietturm', x, z, 5, a, 28 + i * 3, { ...E, dick: 2, helm: 7, kammer: 1, ab }));
+  const kern = b.turm('Eisenturm', 6, -8, 10.5, m, 56, { ...E, helm: 15, kammer: 4, prunk: true, st: 9, fialen: 9, speier: true });
+  const S = [[-16, -9, 58, 1], [-9, -17, 46, 2], [24, -15, 66, 3], [25, 5, 50, 4]].map(([x, z, h, ab], i) => { const id = b.turm('Schlot', x, z, 3.4, m, h, { helm: 0, dick: 1.6, fenster: 3, st: 12, dreh: i, ab }); if (id && w.teile[id].art === 'turm') { b.nimm(id); const oben = m + Math.max(14, Math.round(h * WUCHS[w.stufe])) - 1; for (let u = -2; u < 3; u++) for (let v = -2; v < 3; v++) if (u * u + v * v < 6) b.set(Math.floor(x) + u, oben, Math.floor(z) + v, M.feuer); } return id; });
+  b.steg(-14, -9, -4, -8, 74, 'Rohrbrücke', 3); b.steg(16, -9, 24, -14, 82, 'Rohrbrücke', 4);
+  for (const [art, id, dx, dz, y] of [['pulver', T[2], 0, 1, a + 14], ['pulver', T[3], 0, 1, a + 14], ['pulver', T[0], -1, 0, a + 12], ['pulver', kern, 0, 1, m + 24], ['pulver', kern, 1, 0, m + 38], ['pulver', N[1], 0, 1, a + 18], ['pulver', guss[1], 0, 1, m + 11], ['schluss', tor[0], -1, 0, a + 13], ['schluss', guss[0], 0, 1, m + 12]]) b.einsetzen(art, id, dx, dz, y);
+  for (const [id, dx, dz, y, h, d] of [[kern, 0, 1, m + 45, 18, 2], [kern, -1, 0, m + 45, 18, 2], [T[3], 0, 1, a + 24, 12, 1], [T[2], 1, 0, a + 26, 12, 1]]) b.banner(id, dx, dz, y, h, d);
+  b.vorburg([[-62, -9], [-62, -34], [-34, -48], [0, -50], [36, -48], [60, -34], [62, 0], [60, 34], [36, 48], [0, 50], [-34, 48], [-62, 34], [-62, 11]], a - 9, 15, { ...E, dick: 2, rund: false, helm: 7, r: 5, hoch: 26, name: 'Bollwerk', kammer: i => (i % 7 === 3 ? 1 : -1) });
+  b.geschuetze([[-20, Z], [22, Z], [X, -14], [X, 14], [-18, -Z], [-X, 18]]); b.wehr('schmiede', kern, 0, 1, m + 30);
+  panzere(w, { arten: ['turm', 'mauer'], anteil: PANZER[w.stufe] }); quadern(w, b, a); verstecke(w, b); hof(w, b, [[-28, -16, 8, 14], [-6, 22, 30, 4], [30, 16, 6, 10], [0, -23, 14, 4]], ['faesser', 'karren', 'becken', 'faesser', 'puppe', 'stand', 'truhe', 'stein'], 26);
 }
 
 // Bergsporn-Burg: äußerer Ring, Torhaus mit Brücke, Palas, Kapelle im Norden, Bergfried
@@ -221,6 +248,7 @@ function bergsporn(w) {
   for (const [art, id, dx, dz, y] of [['pulver', T[2], 0, -1, 48], ['pulver', T[4], 1, 0, 50], ['pulver', T[7], 0, 1, 47], ['pulver', T[0], -1, 0, 48], ['pulver', pal[0], 0, 1, 57], ['pulver', bf, 1, 0, 70], ['pulver', bf, 0, 1, 74],
     ['schluss', brueckenbogen, 0, 1, a - 3], ['schluss', tor, -1, 0, a + 13], ['schluss', pal[2], 0, 1, m + 12], ['schluss', kap[0], 0, -1, m + 8], ['platte', bf, 1, 0, o + 34], ['platte', bf, 0, -1, o + 34], ['platte', kt, -1, 0, m + 24], ['platte', T[6], 1, 0, a + 18]]) b.einsetzen(art, id, dx, dz, y);
   for (const [id, dx, dz, y, h, d] of [[bf, 0, 1, o + 30, 17, 2], [bf, -1, 0, o + 30, 17, 2], [T[6], 0, 1, a + 14, 9, 1], [T[4], 1, 0, a + 21, 11, 1], [T[1], 0, -1, a + 14, 9, 1], [T[7], 0, 1, a + 21, 9, 1], [tor, -1, 0, a + 19, 5, 1]]) b.banner(id, dx, dz, y, h, d);
+  b.vorburg(oval(63, 50, 9, 17), a - 12, 13, { luecken: [8] });
   b.geschuetze([[-34, 20], [18, 30], [1, -33], [40, -9], [-8, 32], [-40, -13]]); b.wehr('drache', bf, 0, 1, o + 34);
   quadern(w, b, a); verstecke(w, b); hof(w, b, [[-32, 4, 12, 14], [-24, -22, 14, 8], [30, 14, 12, 10], [-8, 24, 16, 8], [34, -8, 6, 14]], ['baum', 'brunnen', 'stand', 'karren', 'statue', 'zelt', 'faesser', 'puppe', 'baum', 'stand'], 22);
 }
@@ -247,12 +275,13 @@ function kathedrale(w) {
     ['schluss', west, -1, 0, a + 14], ['schluss', lang[2], 0, -1, a + 24], ['schluss', quer[0], 0, -1, a + 20], ['schluss', quer[quer.length - 1], 0, 1, a + 20], ['platte', vier, 0, 1, a + 61], ['platte', vier, -1, 0, a + 61], ['platte', tn, -1, 0, a + 46], ['platte', chor, 0, 1, a + 28]]) b.einsetzen(art, id, dx, dz, y);
   for (const [id, dx, dz, y, h, d] of [[tn, -1, 0, a + 38, 20, 2], [ts, -1, 0, a + 24, 18, 2], [tn, 0, -1, a + 38, 20, 2], [ts, 0, 1, a + 24, 18, 2], [vier, 0, 1, a + 54, 16, 2], [vier, 0, -1, a + 54, 16, 2], [quer[0], 0, -1, a + 27, 14, 1], [quer[quer.length - 1], 0, 1, a + 27, 14, 1]]) b.banner(id, dx, dz, y, h, d);
   b.nimm(lang[lang.length - 1]); stelle(b, 'altar', 24, a + 1, -1, true); b.teil('Wächter', 'deko', 0); for (const z of [-9, 5]) stelle(b, 'riese', -44, a, z);
+  b.vorburg(oval(63, 46, 10, 16), a - 13, 12, { luecken: [9], nadel: 1.1, helm: 20 });
   b.geschuetze([[-15, 28], [-15, -29], [38, 17], [38, -18], [15, 30], [15, -30], [-34, 13]]); b.wehr('dornen', west, -1, 0, a + 26);
   quadern(w, b, a); verstecke(w, b); hof(w, b, [[-10, -24, 34, 7], [-10, 24, 34, 7], [26, 18, 12, 7], [26, -18, 12, 7]], ['grab', 'baum', 'stein', 'statue', 'grab', 'stein', 'becken', 'grab', 'karren', 'brunnen'], 34, 'Friedhof');
 }
 
 // Brückenburg: fünf Felsnadeln, verbunden durch hohe Viadukte und Stege
-const NADELN = [[4, 0, 18, 60], [-42, -25, 13, 48], [-40, 27, 12.5, 44], [36, -31, 12, 54], [38, 27, 12.5, 46]];
+const NADELN = [[4, 0, 18, 60], [-42, -25, 13, 48], [-40, 27, 12.5, 44], [36, -31, 12, 54], [38, 27, 12.5, 46], [0, 47, 9.5, 40], [2, -48, 9.5, 48]];
 function brueckenburg(w) {
   const b = bauer(w), h = { hurde: true };
   const hoch = b.turm('Hochburg', 4, 0, 9, 60, 54, { ...h, eckig: true, helm: 27, dick: 3, soll: 0.34, kammer: 4, prunk: true, stein: M.prunk, nadel: 1.15 });
@@ -267,6 +296,7 @@ function brueckenburg(w) {
   for (const [art, id, dx, dz, y] of [['pulver', west, -1, 0, 64], ['pulver', nadel, 1, 0, 72], ['pulver', nadel, 0, -1, 84], ['pulver', hoch, 0, 1, 78], ['pulver', hoch, 1, 0, 74], ['pulver', ost, 1, 0, 60], ['pulver', tor1, -1, 0, 56], ['pulver', halle[0], 0, 1, 56],
     ['schluss', saal[0], 0, 1, 56], ['schluss', halle[1], 0, 1, 58], ['platte', hoch, 0, 1, 102], ['platte', hoch, -1, 0, 102], ['platte', west, 0, -1, 83], ['platte', nadel, 1, 0, 105]]) b.einsetzen(art, id, dx, dz, y);
   for (const [id, dx, dz, y, h, d] of [[hoch, 0, 1, 90, 18, 2], [hoch, 0, -1, 90, 18, 2], [west, -1, 0, 70, 13, 1], [west, 0, -1, 70, 13, 1], [nadel, 1, 0, 100, 16, 1], [nadel, 0, -1, 100, 16, 1], [ost, 0, 1, 68, 12, 1], [ost, 1, 0, 68, 12, 1]]) b.banner(id, dx, dz, y, h, d);
+  b.turm('Südnadel', 0, 47, 6, 40, 40, { ...h, helm: 24, kammer: 2, ab: 5 }); b.turm('Nordnadel', 2, -48, 5.6, 48, 46, { helm: 26, nadel: 1.05, kammer: 3, ab: 5 }); b.viadukt(0, 42, 3, 9, 62, { ab: 5 }); b.viadukt(2, -43, 4, -9, 66, { ab: 5 });
   b.geschuetze([[-26, -16], [24, 16], [-26, 21], [-44, 4], [37, -6], [22, -18]]); b.wehr('sturm', hoch, 1, 0, 94);
   quadern(w, b, 0); verstecke(w, b); hof(w, b, NADELN.map(([x, z, r]) => [x, z, r * 0.95, r * 0.95]), ['baum', 'statue', 'faesser', 'becken', 'stand', 'baum', 'puppe', 'karren', 'brunnen'], 26);
 }
@@ -288,6 +318,7 @@ function stromwacht(w) {
   for (const [art, id, dx, dz, y] of [['pulver', T[2], 0, 1, a + 12], ['pulver', T[4], 0, 1, a + 13], ['pulver', leucht, 0, 1, a + 30], ['pulver', bf, 0, 1, o + 18], ['pulver', bf, -1, 0, o + 30], ['pulver', schatz, 0, 1, m + 26], ['pulver', pal[1], 0, 1, m + 11], ['pulver', west, 0, 1, m + 28],
     ['schluss', pal[0], 0, 1, m + 14], ['schluss', kap[0], 0, 1, m + 10], ['platte', bf, 0, 1, o + 48], ['platte', leucht, 0, 1, a + 51], ['platte', west, 0, 1, m + 43], ['platte', schatz, 0, 1, m + 36]]) b.einsetzen(art, id, dx, dz, y);
   for (const [id, dx, dz, y, h, d] of [[bf, 0, 1, o + 42, 20, 2], [leucht, 0, 1, a + 44, 14, 1], [west, 0, 1, m + 40, 13, 1], [T[3], 0, 1, a + 22, 10, 1], [schatz, 0, 1, m + 33, 10, 1]]) b.banner(id, dx, dz, y, h, d);
+  for (const s of [-1, 1]) b.vorburg([[s * 52, 17], [s * 66, 22], [s * 64, -2], [s * 54, -20]], a + 3, 14, { rund: false, hoch: s < 0 ? 24 : 27, kammer: i => (s > 0 && !i ? 1 : -1) });
   b.geschuetze([[13, 43], [-32, 39], [32, 39], [3, 18], [-24, 14], [-13, 43]]); b.wehr('flut', tor[0], 0, 1, a + 3);
   quadern(w, b, a); verstecke(w, b); hof(w, b, [[-28, 28, 18, 8], [28, 28, 18, 8], [-8, 9, 26, 6], [30, 6, 8, 8], [-36, -14, 6, 8], [22, -34, 10, 6]], ['stand', 'faesser', 'karren', 'baum', 'brunnen', 'zelt', 'statue', 'faesser', 'baum', 'stand'], 30, 'Hafen');
 }
@@ -305,6 +336,7 @@ function sonnenhorn(w) {
   for (const [art, id, dx, dz, y] of [['pulver', TA[1], -1, 0, a + 12], ['pulver', TA[6], 0, 1, a + 12], ['pulver', TB[2], 0, 1, m + 14], ['pulver', TB[4], 0, 1, m + 14], ['pulver', TC[3], 0, 1, o + 18], ['pulver', horn, -1, 0, s + 20], ['pulver', horn, 1, 0, s + 28], ['pulver', tor[0], 0, 1, a + 14],
     ['schluss', tor[0], -1, 0, a + 10], ['platte', horn, -1, 0, s + 36], ['platte', horn, 1, 0, s + 36], ['platte', TC[1], 0, 1, o + 29], ['platte', TB[5], 1, 0, m + 21]]) if (id) b.einsetzen(art, id, dx, dz, y);
   for (const [id, dx, dz, y, h, d] of [[horn, 0, 1, s + 27, 16, 2], [TC[1], 0, 1, o + 26, 12, 1], [TC[3], 0, 1, o + 34, 12, 1], [TB[1], -1, 0, m + 20, 9, 1], [TB[5], 1, 0, m + 18, 9, 1], [TB[3], 0, 1, m + 23, 10, 1]]) b.banner(id, dx, dz, y, h, d);
+  b.vorburg(bogen(59, 116, 10), a - 9, 13, { rund: false, luecken: [4], hoch: 26, kammer: i => (i === 6 ? 1 : -1) });
   b.geschuetze([[A, 1], [A, 6], [B, 2], [B, 3], [C, 1], [C, 2]].map(([P, i]) => [(P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2])); b.wehr('spiegel', horn, 0, 1, s + 38);
   quadern(w, b, a); verstecke(w, b); hof(w, b, [[-28, 16, 22, 9], [26, 16, 22, 9], [-44, -14, 6, 16], [44, -14, 6, 16], [-14, 17, 12, 4], [14, 17, 12, 4], [0, 4, 14, 4]], ['stand', 'baum', 'brunnen', 'karren', 'faesser', 'baum', 'statue', 'stand', 'puppe', 'baum'], 40, 'Marktplatz');
 }
@@ -315,9 +347,9 @@ function klammtor(w) {
   const b = bauer(w), [a, m] = KL;
   b.mauer(-34, -37, -34, -6, a, 14, 2); b.mauer(-34, 6, -34, 37, a, 14, 2); b.mauer(-20, -38, -20, -9, a, 25); b.mauer(-20, 9, -20, 38, a, 25);
   const damm = b.viadukt(-7, -46, -7, 46, 76, { breit: 4.4, abstand: 15.4, name: 'Bogendamm', ab: 4 });
-  const tor = b.halle('Klammpforte', -38, -6, 12, 12, a, 19, { ab: 2 }), T = [[-34, -34], [-34, -16], [-34, 16], [-34, 34]].map(([x, z], i) => b.turm('Vorwerk', x, z, 4.2, a, 21 + i % 2 * 5, { helm: 14, fenster: 5, kammer: i === 1 || i === 3 ? 1 : -1, dreh: i, ab: i === 1 || i === 2 ? 2 : 3 })), M2 = [[-20, -26], [-20, -9], [-20, 9], [-20, 26]].map(([x, z], i) => b.turm('Mittelturm', x, z, 4.4, a, 40 + i * 5 % 9, { helm: 18, fenster: 5, kammer: i === 0 ? 3 : i === 2 ? 4 : -1, hurde: i % 3 === 0 }));
+  const tor = b.halle('Klammpforte', -38, -6, 12, 12, a, 19, { ab: 2 }), T = [[-34, -34], [-34, -16], [-34, 16], [-34, 34]].map(([x, z], i) => b.turm('Vorwerk', x, z, 4.2, a, 21 + i % 2 * 5, { helm: 14, fenster: 5, kammer: w.stufe < 5 && i % 2 ? 1 : -1, dreh: i, ab: i === 1 || i === 2 ? 2 : 3 })), M2 = [[-20, -26], [-20, -9], [-20, 9], [-20, 26]].map(([x, z], i) => b.turm('Mittelturm', x, z, 4.4, a, 40 + i * 5 % 9, { helm: 18, fenster: 5, kammer: i === 0 ? 3 : i === 2 ? 4 : -1, hurde: i % 3 === 0 }));
   const nord = b.turm('Nordwacht', -8, -33, 7, a, 86, { helm: 27, kammer: 8, dick: 2.4, nadel: 1.15, hurde: true, ab: 3 }), sued = b.turm('Südwacht', -8, 33, 7, a, 80, { helm: 25, kammer: 7, dick: 2.4, nadel: 1.15, glocke: true, ab: 3 });
-  const kern = b.turm('Klammturm', 4, 0, 9, a, 104, { eckig: true, helm: 33, dick: 3, soll: 0.34, kammer: 7, prunk: true, st: 9, nadel: 1.05, fialen: 14, speier: true, stein: M.prunk });
+  const kern = b.turm('Klammturm', 4, 0, 9, a, 104, { eckig: true, helm: 33, dick: 3, soll: 0.34, kammer: w.stufe > 4 ? 10 : 7, prunk: true, st: 9, nadel: 1.05, fialen: 14, speier: true, stein: M.prunk });
   for (const [x, z, h] of [[-6, -10, 74], [-6, 10, 84]]) b.turm('Pfeilerturm', x, z, 3.6, a, h, { helm: 17, dick: 1.6, fenster: 4, nadel: 1.1, soll: 0.26, ab: 5 });
   const pal = b.halle('Quellhaus', 16, -27, 26, 13, m, 21), quell = b.turm('Quellturm', 38, 20, 5.4, m, 58, { helm: 22, kammer: 5, ab: 4 }), hint = b.turm('Ostturm', 42, -20, 4.6, m, 50, { helm: 20, ab: 4 });
   const S = [b.steg(-6, -27, 2, -7, 92, 'Hochsteg'), b.steg(-6, 27, 2, 7, 88, 'Hochsteg'), b.steg(-20, -23, -20, -12, 47, 'Wehrsteg')];
@@ -325,6 +357,7 @@ function klammtor(w) {
   for (const [art, id, dx, dz, y] of [['pulver', T[0], -1, 0, a + 12], ['pulver', T[2], -1, 0, a + 10], ['pulver', M2[1], -1, 0, a + 21], ['pulver', M2[3], -1, 0, a + 24], ['pulver', nord, -1, 0, a + 38], ['pulver', sued, -1, 0, a + 30], ['pulver', kern, -1, 0, a + 46], ['pulver', kern, -1, 0, a + 26], ['pulver', quell, -1, 0, m + 27],
     ['schluss', tor[0], -1, 0, a + 13], ['platte', nord, -1, 0, a + 67], ['platte', sued, -1, 0, a + 59], ['platte', kern, -1, 0, a + 89], ['platte', M2[2], -1, 0, a + 35]]) b.einsetzen(art, id, dx, dz, y);
   for (const [id, dx, dz, y, h, d] of [[nord, -1, 0, a + 60, 20, 2], [sued, -1, 0, a + 54, 20, 2], [M2[1], -1, 0, a + 36, 11, 1], [M2[2], -1, 0, a + 32, 11, 1], [T[1], -1, 0, a + 18, 9, 1]]) b.banner(id, dx, dz, y, h, d);
+  b.vorburg([[-49, -38], [-49, -12], [-49, 12], [-49, 38]], a, 12, { rund: false, luecken: [1], hoch: 20, r: 4.6, helm: 12 });
   b.geschuetze([[-20, -17], [-34, -25], [-20, 18], [-34, 25], [-20, 32]]); b.wehr('riese', kern, -1, 0, a + 70);
   quadern(w, b, a); verstecke(w, b); hof(w, b, [[-27, -22, 3, 14], [-27, 22, 3, 14], [-13, 0, 4, 10], [26, 6, 12, 14], [30, -34, 14, 5]], ['faesser', 'becken', 'karren', 'statue', 'puppe', 'zelt', 'stand', 'baum'], 24);
 }
@@ -332,7 +365,7 @@ function mitte(w, id) { if (!id) return []; let n = 0, X = 0, Z = 0, top = 0; fo
 
 // ---- Verzeichnis: Gelände, Aussichtspunkte (Winkel ab Norden im Uhrzeigersinn, Abstand, Höhe), Sperrgebiet -----------
 export const HOF = [36, 45, 52];
-const rauh = (e, x, z, r) => e + (r(x * 0.06 + 9, z * 0.06) - 0.5) * 0.16, sporn = (x, z, r) => rauh(Math.hypot(x / 52, z / 42), x, z, r), tafel = (x, z, r) => rauh(Math.hypot(x / 57, z / 40), x, z, r);
+const rauh = (e, x, z, r) => e + (r(x * 0.06 + 9, z * 0.06) - 0.5) * 0.16, sporn = (x, z, r) => rauh(Math.hypot(x / 52, z / 42), x, z, r), tafel = (x, z, r) => rauh(Math.hypot(x / 57, z / 40), x, z, r), werk = (x, z, r) => rauh(Math.hypot((x / 49) ** 2, (z / 38) ** 2) ** 0.5, x, z, r);
 export const BURGEN = {
   sporn: {
     name: 'Bergsporn', pulver: 40, text: 'Ritterburg mit steinerner Brücke.', land: 'alpen', waffe: 'drache', frei: 58, sperr: sporn, baue: bergsporn, huegel: [HOF[0], [0, 1.9, 1.7, 1.45, 1.2]],
@@ -365,6 +398,11 @@ export const BURGEN = {
     name: 'Sonnenhorn', pulver: 52, text: 'Terrassenstadt am Ende einer Bergkette, ringsum Felder.', land: 'ebene', waffe: 'spiegel', blick: [180, 65], frei: 74, baue: sonnenhorn, sperr: (x, z, r) => rauh(Math.hypot(x / 1.12, z - HZ) / 52, x, z, r),
     form(x, z, y, r) { const D = Math.hypot(x / 1.12, z - HZ), e = rauh(D / 52, x, z, r), [a, m, o, s] = HORN, kamm = z < -22 ? mix(0, y, stufe(-22, -36, z)) : 0; if (e >= 1.02) return Math.max(kamm, mix(y, a, stufe(1.42, 1.02, e) ** 1.3)); return Math.max(kamm, a + (m - a) * stufe(40.5, 38.5, D) + (o - m) * stufe(27.5, 25.5, D) + (s - o) * stufe(14.5, 12.5, Math.max(Math.abs(x), Math.abs(z - HZ)) * 1.05)); },
     plaetze: [{ name: 'Südfeld', a: 178, d: 126, y: 14 }, { name: 'Lerchenhügel', a: 152, d: 148, y: 31 }, { name: 'Ostacker', a: 113, d: 132, y: 16 }, { name: 'Hohlweg', a: 84, d: 148, y: 35 }, { name: 'Mühlenhöhe', a: 206, d: 150, y: 34 }, { name: 'Westanger', a: 244, d: 130, y: 15 }, { name: 'Grenzstein', a: 276, d: 148, y: 37 }, { name: 'Krähenhain', a: 226, d: 122, y: 13 }],
+  },
+  eisen: {
+    name: 'Eisenwacht', pulver: 60, text: 'Gepanzerte Schmiedefestung im Aschenkessel.', land: 'asche', waffe: 'schmiede', frei: 78, sperr: werk, baue: eisenwacht, huegel: [WERK[0], [0, 1.9, 1.7, 1.4, 1.15]],
+    form(x, z, y, r) { const e = werk(x, z, r), [a, m] = WERK; if (e >= 1.02) return mix(y, a, stufe(1.36, 1.02, e) * (0.92 + 0.08 * stufe(1.1, 1, e))); return a + (m - a) * stufe(1.14, 1, Math.max(Math.abs(x - 2) / 29, Math.abs(z + 4) / 21)); },
+    plaetze: [{ name: 'Schlackenfeld', a: 184, d: 126, y: 18 }, { name: 'Rußkanzel', a: 146, d: 146, y: 46 }, { name: 'Glutufer', a: 104, d: 124, y: 16 }, { name: 'Amboss', a: 66, d: 148, y: 58 }, { name: 'Aschental', a: 18, d: 130, y: 22 }, { name: 'Schwefelzinne', a: 330, d: 148, y: 62 }, { name: 'Köhlerplatz', a: 274, d: 128, y: 30 }, { name: 'Basalthöhe', a: 226, d: 146, y: 44 }],
   },
   klamm: {
     name: 'Klammtor', pulver: 60, text: 'Sperrburg in der Schlucht. Beschuss nur von Westen.', land: 'schlucht', waffe: 'riese', blick: [268, 15], frei: 66, baue: klammtor, sperr: x => 1 + Math.max(0, -46 - x) / 25,

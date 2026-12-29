@@ -72,7 +72,7 @@ export function boden(w, x, z) {
 export const flaeche = (w, x, z) => Math.max(w.wasser, boden(w, x, z));      // was man sieht und trifft: Boden oder Wasserspiegel
 
 // ---- Blockraster der Burg ------------------------------------------------
-export const X0 = -108, Y0 = 0, Z0 = -52, NX = 164, NY = 168, NZ = 104, CH = 16;
+export const X0 = -108, Y0 = 0, Z0 = -60, NX = 184, NY = 216, NZ = 120, CH = 16;
 export const idx = (x, y, z) => ((y - Y0) * NZ + (z - Z0)) * NX + (x - X0);
 export const drin = (x, y, z) => x >= X0 && y >= Y0 && z >= Z0 && x < X0 + NX && y < Y0 + NY && z < Z0 + NZ;
 export const ort = i => [i % NX + X0, Math.floor(i / (NX * NZ)) + Y0, Math.floor(i / NX) % NZ + Z0];
@@ -82,7 +82,7 @@ export const SONDER = { quader: [2, 2], pulver: [2, 1], schluss: [2, 1], platte:
 export const fest = (w, x, y, z) => { x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); return drin(x, y, z) && w.m[idx(x, y, z)] > 0; };
 
 function leereWelt(seed, art, ausbau, gel) {
-  const plan = BURGEN[art], land = LAND[plan.land]; return { seed, art, stufe: ausbau, plan, land, wasser: land.wasser ?? -99, pegel: land.wasser ?? -99, roh: gel.roh, zu: new Uint8Array(NF * NF), narben: [], plaetze: plan.plaetze, start: um(plan.plaetze[0].a, plan.plaetze[0].d), h: gel.h, pfad: gel.pfad, m: new Uint8Array(NX * NY * NZ), p: new Uint8Array(NX * NY * NZ), s: new Uint16Array(NX * NY * NZ), sonder: [null], skills: {}, zuender: [], teile: [{ id: 0, name: '', art: '' }], herzen: [], verstecke: [], kammern: [], fahnen: [], koerper: [], schmutz: new Set(), wund: new Set(), winde: [0, 0, 0, 0, 0], roll: seed * 7919 >>> 0 };
+  const plan = BURGEN[art], land = LAND[plan.land]; return { seed, art, stufe: ausbau, plan, land, wasser: land.wasser ?? -99, pegel: land.wasser ?? -99, roh: gel.roh, zu: new Uint8Array(NF * NF), narben: [], plaetze: plan.plaetze, start: um(plan.plaetze[0].a, plan.plaetze[0].d), h: gel.h, pfad: gel.pfad, m: new Uint8Array(NX * NY * NZ), p: new Uint16Array(NX * NY * NZ), s: new Uint16Array(NX * NY * NZ), sonder: [null], skills: {}, zuender: [], teile: [{ id: 0, name: '', art: '' }], herzen: [], verstecke: [], kammern: [], fahnen: [], koerper: [], schmutz: new Set(), wund: new Set(), winde: [0, 0, 0, 0, 0], roll: seed * 7919 >>> 0 };
 }
 export function neueWelt(seed = 7, art = 'sporn', ausbau = 5) {
   const plan = BURGEN[art], riss = ausbau < 5 ? grundriss(seed, art, ausbau) : null, w = leereWelt(seed, art, ausbau, gelaende(seed, plan, riss, ausbau)); w.riss = riss;
@@ -162,7 +162,7 @@ export function spreng(w, x, y, z, R, ev, wucht = 1, bricht = false, leise = fal
   for (const h of w.herzen) if (h.hp > 0 && !h.k) { const d = Math.hypot(h.x - x, h.y - y, h.z - z); if (d < (h.entdeckt || wucht > 1 ? R + 2.2 : 2.8)) wunde(w, h, ev); }
   return weg.length + gross.size;
 }
-function schlage(w, q, n, ev, x, y, z) {   // Treffer auf einen Sonderbaustein
+export function schlage(w, q, n, ev, x, y, z) {   // Treffer auf einen Sonderbaustein
   if (q?.art === 'waffe') { n = Math.min(2, n); if (w.schuss && q.salve === w.schuss) return; if (w.wehr) w.wehr.ladung = Math.max(0, w.wehr.ladung - 2); }
   if (!q?.da || (n < 2 && w.schuss && q.salve === w.schuss)) return; q.salve = w.schuss; q.hp -= n; if (q.art === 'glocke') ev.push({ t: 'glocke', q, x: q.x, y: q.y, z: q.z });
   if (q.hp > 0) { if (q.art !== 'glocke') ev.push({ t: 'riss', q, x: q.x, y: q.y, z: q.z }); else laeute(w, q, ev); return; }
@@ -217,7 +217,8 @@ function fliehe(w, ev, warum, x, y, z) {
   ev.push({ t: 'flieht', warum, h, x: von[0], y: von[1], z: von[2], dx: v.x - von[0], dz: v.z - von[2], rest: l.length }); return true;
 }
 // Nach jeder Runde: getroffen flieht das Herz sofort, entdeckt nach drei Schüssen, sonst zieht es ab und zu um
-export function wandere(w, ev) { const h = w.herzen[0]; if (!h || h.hp <= 0 || h.k) return; h.seit++; if (h.flucht) { h.flucht = false; fliehe(w, ev, 'treffer'); } else if (h.seit > (h.entdeckt ? 3 : 7)) { const v = h.entdeckt; if (!fliehe(w, ev, v ? 'geduld' : 'wandert')) h.seit = 0; } }
+const zufall = w => (w.zufall ??= rng(w.seed + 77))();
+export function wandere(w, ev) { const h = w.herzen[0]; if (!h || h.hp <= 0 || h.k) return; if (!h.entdeckt || zufall(w) >= WERT.seher(rang(w, 'seher'))) h.seit++; if (h.flucht) { h.flucht = false; fliehe(w, ev, 'treffer'); } else if (h.seit > (h.entdeckt ? 3 : 7)) { const v = h.entdeckt; if (!fliehe(w, ev, v ? 'geduld' : 'wandert')) h.seit = 0; } }
 
 // ---- Statik --------------------------------------------------------------------
 // Jedes Bauteil wird Schicht für Schicht geprüft: Wie viel Mauer ist noch da, und liegt die Last darüber noch auf?
@@ -360,6 +361,24 @@ function zerschelle(w, k, ev) {
   }
   ev.push({ t: 'zerschellt', k, stuecke, schutt });
 }
+// Panzerung: legt Eisenplatten bündig auf die Außenseiten. Fenster bleiben frei, Löcher bleiben Löcher.
+// nur = Bauteil, nach = Stellung, zu der die Fläche zeigen soll, max = so viele höchstens
+export function panzere(w, { arten = ['turm', 'mauer'], nur = 0, anteil = 1, nach = null, max = Infinity, hp = 3 } = {}) {
+  const l = [], neu = [], mauer = k => k === M.stein || k === M.hell || k === M.prunk;
+  for (let y = Y0 + 1; y < Y0 + NY - 2; y += 3) for (let z = Z0 + 1; z < Z0 + NZ - 1; z++) for (let x = X0 + 1; x < X0 + NX - 1; x++) {
+    const i = idx(x, y, z), id = w.p[i]; if (!id || nur && id !== nur || !mauer(w.m[i]) || w.s[i] || !arten.includes(w.teile[id].art)) continue;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if ((((dx ? z : x) % 3) + 3) % 3 !== 1 || w.m[idx(x + dx, y, z + dz)] || nach && dx * (nach.x - x) + dz * (nach.z - z) <= 0 || hash(x + dx * 7, y, z + dz * 7) > anteil || boden(w, x + dx * 2, z + dz * 2) > y - 1) continue;
+      const vox = []; let vorn = 0, ok = true; for (let a = -1; a < 2 && ok; a++) for (let h = -1; h < 2 && ok; h++) for (let t = 0; t < 2; t++) { const X = x - dx * t + (dx ? 0 : a), Z = z - dz * t + (dx ? a : 0), Y = y + h; if (!drin(X, Y, Z)) continue; const j = idx(X, Y, Z), k = w.m[j]; if (!t && (k === M.licht || k === M.dunkel || w.s[j])) { ok = false; break; } if (mauer(k) && w.p[j] === id && !w.s[j]) { vox.push(j); if (!t) vorn++; } }
+      if (ok && vorn > 6) l.push([hash(x, y, z + 31), id, vox]);
+    }
+  }
+  l.sort((a, b) => a[0] - b[0]); for (const [, id, vox] of l) {
+    if (neu.length >= max) break; if (vox.some(j => w.s[j])) continue; const q = { id: w.sonder.length, art: 'platte', teil: id, hp, da: true, vox, x: 0, y: 0, z: 0, x0: 999, y0: 999, z0: 999 }, n = vox.length;
+    for (const j of vox) { const [x, y, z] = ort(j); w.m[j] = M.platte; w.s[j] = q.id; beruehrt(w, x, y, z); q.x += (x + 0.5) / n; q.y += (y + 0.5) / n; q.z += (z + 0.5) / n; q.x0 = Math.min(q.x0, x); q.y0 = Math.min(q.y0, y); q.z0 = Math.min(q.z0, z); } w.sonder.push(q); neu.push(q);
+  }
+  return neu;
+}
 // Während eines Lagerwechsels mauert die Besatzung Breschen zu, solange das Bauteil noch steht
 const FLICK = new Set([M.stein, M.hell, M.dach, M.holz, M.licht, M.dunkel, M.prunk, M.quader, M.platte, M.schluss, M.eisen]);
 // Wie viele Steine ein Marsch kostet: höchstens ein Siebtel des Schadens und nie mehr als 40, also etwa ein Einschussloch
@@ -396,15 +415,16 @@ export function flug(w, b, dt, ev) {
       b.bohrt -= v * h; b.weg = (b.weg || 0) + v * h; if (b.weg > 1) { b.weg = 0; spreng(w, x, y, z, 1.35, ev, 1, true, true); } if (b.bohrt <= 0) { b.fertig = true; const r = (3 + 1.2 * b.kraft) * grob; treffer(r); spreng(w, x, y, z, r, ev, 1, true); statik(w, ev); } continue;
     }
     if (fest(w, x, y, z) || amHerz(w, b)) {
+      { const id = drin(Math.floor(x), Math.floor(y), Math.floor(z)) && w.p[idx(Math.floor(x), Math.floor(y), Math.floor(z))]; if (id) w.zuletzt = id; }
       const q = drin(Math.floor(x), Math.floor(y), Math.floor(z)) ? w.sonder[w.s[idx(Math.floor(x), Math.floor(y), Math.floor(z))]] : null, durch = b.art === 'bombe' || b.art === 'lanze' || b.art === 'bohrer';
-      if (q?.art === 'platte' && !durch) { b.x -= u[0] * 0.8; b.y -= u[1] * 0.8; b.z -= u[2] * 0.8; ev.push({ t: 'abprall', x, y, z }); schlage(w, q, 1, ev, x, y, z); if (b.art !== 'kugel' && b.art !== 'kette') { b.fertig = true; continue; } const nx = Math.abs(x - q.x), nz = Math.abs(z - q.z), ny = Math.abs(y - q.y); if (ny > nx && ny > nz) b.vy *= -1; else if (nx > nz) b.vx *= -1; else b.vz *= -1; b.vx *= 0.35; b.vy = b.vy * 0.35 + 5; b.vz *= 0.35; b.art = 'kugel'; b.kraft *= 0.3; if ((b.prall = (b.prall || 0) + 1) > 3) { b.fertig = true; statik(w, ev); } continue; }
+      if (q?.art === 'platte' && !durch) { b.x -= u[0] * 0.8; b.y -= u[1] * 0.8; b.z -= u[2] * 0.8; ev.push({ t: 'abprall', x, y, z }); if (!durch) for (const o of w.sonder) if (o?.da && o !== q && o.art === 'platte' && Math.hypot(o.x - x, o.y - y, o.z - z) < 4.6) schlage(w, o, 1, ev, o.x, o.y, o.z);      /* verbeult die Nachbarn mit */ schlage(w, q, zufall(w) < WERT.stahl(rang(w, 'stahl')) ? 2 : 1, ev, x, y, z); if (b.art !== 'kugel' && b.art !== 'kette') { b.fertig = true; continue; } const nx = Math.abs(x - q.x), nz = Math.abs(z - q.z), ny = Math.abs(y - q.y); if (ny > nx && ny > nz) b.vy *= -1; else if (nx > nz) b.vx *= -1; else b.vz *= -1; b.vx *= 0.35; b.vy = b.vy * 0.35 + 5; b.vz *= 0.35; b.art = 'kugel'; b.kraft *= 0.3; if ((b.prall = (b.prall || 0) + 1) > 3) { b.fertig = true; statik(w, ev); } continue; }
       if (b.art === 'lanze') { if (!b.drin) { b.drin = true; treffer(1.6); } b.tief -= v * h; b.weg = (b.weg || 0) + v * h; if (b.weg > 1.1) { b.weg = 0; spreng(w, x, y, z, 1.7 * grob, ev, 1, true, true); } if (b.tief <= 0) { b.fertig = true; statik(w, ev); } continue; }
       if (b.art === 'bohrer') { b.bohrt = (4 + 5 * b.kraft) * WERT.bohrer(max1(w, 'bohrer')) + WERT.werk(rang(w, 'werk')); b.vx = u[0] * 16; b.vy = u[1] * 16; b.vz = u[2] * 16; ev.push({ t: 'bohrt', x, y, z }); continue; }
       b.fertig = true;
       if (b.art === 'kette') { const l = Math.hypot(u[0], u[2]) || 1, g = WERT.kette(max1(w, 'kette')) * WERT.lang(rang(w, 'lang')); treffer(R); saege(w, x, y, z, u[0] / l, u[2] / l, (2.7 + 1.5 * b.kraft) * g, (0.8 + 0.75 * b.kraft) * g, ev); }
       else if (b.art === 'ranke') { treffer(1.4); spreng(w, x, y, z, 1.5, ev); const id = naechstes(w, x, y, z), l = Math.hypot(u[0], u[2]) || 1; if (id) { ranke(w, w.teile[id], x, Math.max(y, w.teile[id].y0 + 4), z, -u[0] / l, -u[2] / l); ev.push({ t: 'wurzelt', name: w.teile[id].name, x, y, z }); } }
       else if (b.art === 'bombe') { const r = R * WERT.bombe(max1(w, 'bombe')); treffer(r); spreng(w, x + u[0], y + u[1], z + u[2], r, ev, 1, true); spreng(w, x + u[0] * r, y + u[1] * r, z + u[2] * r, r * 0.8, ev, 1, true); if (rang(w, 'brand')) w.zuender.push({ t: 0.45, x: x + u[0] * 3, y: y + u[1] * 3, z: z + u[2] * 3, R: WERT.brand(rang(w, 'brand')), n: 1 }); }
-      else { const r = R * (b.art === 'kraehe' ? 1.15 : WERT.schwer(rang(w, 'schwer'))), l = 2.2 + 2.2 * b.kraft, hart = rang(w, 'schwer') > 2 && b.art === 'kugel'; treffer(r); if (hart) feld(w, x, y, z, 3, 3, 3, i => { const q = w.sonder[w.s[i]]; if (q?.art === 'quader') q.hp = 1; }); spreng(w, x + u[0], y + u[1], z + u[2], r, ev); spreng(w, x + u[0] * l, y + u[1] * l, z + u[2] * l, r * 0.7, ev); }
+      else { const r = R * (b.art === 'kraehe' ? 1.15 : WERT.schwer(rang(w, 'schwer')) * WERT.guss(w.guss || 0)), l = 2.2 + 2.2 * b.kraft, hart = rang(w, 'schwer') > 2 && b.art === 'kugel'; treffer(r); if (hart) feld(w, x, y, z, 3, 3, 3, i => { const q = w.sonder[w.s[i]]; if (q?.art === 'quader') q.hp = 1; }); spreng(w, x + u[0], y + u[1], z + u[2], r, ev); spreng(w, x + u[0] * l, y + u[1] * l, z + u[2] * l, r * 0.7, ev); }
       statik(w, ev);
     } else if (y < flaeche(w, x, z)) { b.fertig = true; ev.push({ t: y > boden(w, x, z) ? 'platsch' : 'boden', x, y: flaeche(w, x, z), z }); if (b.drin) statik(w, ev); } else if (b.t > 14 || Math.hypot(x, z) > 330) { b.fertig = true; if (b.drin) statik(w, ev); else ev.push({ t: 'vorbei' }); }
   }

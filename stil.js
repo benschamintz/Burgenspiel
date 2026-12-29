@@ -1,4 +1,4 @@
-// Stil: sechs Stimmungen mit streng begrenzten Farbrampen (dunkel → hell) und das Werkzeug dafür.
+// Stil: sieben Stimmungen mit streng begrenzten Farbrampen (dunkel → hell) und das Werkzeug dafür.
 // Alles wird als Helligkeitswert gezeichnet und erst zum Schluss mit Filmkorn auf die Rampe gerastert.
 
 export const MOODS = [
@@ -33,6 +33,12 @@ export const MOODS = [
     fels: ['#080707', '#171412', '#2c2620', '#4a3f33', '#75644d', '#a8926c', '#dfca9c'],
     wiese: ['#080b05', '#161d0c', '#2a3515', '#475220', '#747a32', '#a9a750', '#dcd586'], schnee: ['#3a3440', '#6c5f68', '#a99a98', '#d9cdbf', '#f4ebd9', '#fffaf0'],
     nebel: ['#5a4a52', '#94807c', '#cdb59c', '#f3e2c0'], licht: ['#8a2f12', '#f5922e', '#ffe9a0'], herz: ['#7a1238', '#ff3f6a', '#ffd6d0'], ui: '#e4a24e' },
+  { id: 'asche', name: 'Aschenglut',
+    sky: ['#08090b', '#141518', '#232427', '#3a3935', '#595144', '#83704c', '#b3904f', '#dcb866', '#f6e3a6'],
+    stein: ['#070504', '#130d0a', '#231813', '#3a271d', '#573c2b', '#80593f', '#b98a66'],
+    akzent: ['#0c0605', '#241009', '#46200f', '#74371a', '#a5572a', '#cf8647', '#efc28a'],
+    fels: ['#040405', '#0b0b0d', '#171719', '#292829', '#433f3e', '#675f57', '#988b75'],
+    nebel: ['#26241f', '#4b463b', '#7d7460', '#b8ab8a'], licht: ['#8a1c08', '#ff6a1a', '#ffd27a'], herz: ['#0e3f9a', '#2fb0ff', '#d4f4ff'], wiese: ['#060605', '#11100c', '#211e15', '#3a3423', '#5b5339', '#887e57', '#bdb081'], schnee: ['#1c1c1e', '#3a3a3b', '#64625e', '#97928a', '#c9c2b2', '#efe8d4'], ui: '#e0a83a' },
   { id: 'blau', name: 'Blaue Stunde',
     sky: ['#0a1230', '#152350', '#27407a', '#41659f', '#6b90bd', '#9db9d0', '#cbd9dc', '#ebeada', '#fbf6e2'],
     stein: ['#0d0f1c', '#1c2236', '#364056', '#616b7c', '#979c9f', '#cfcabb', '#f8f2dc'],
