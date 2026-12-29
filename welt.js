@@ -167,7 +167,7 @@ export function schlage(w, q, n, ev, x, y, z) {   // Treffer auf einen Sonderbau
   if (!q?.da || (n < 2 && w.schuss && q.salve === w.schuss)) return; q.salve = w.schuss; q.hp -= n; if (q.art === 'glocke') ev.push({ t: 'glocke', q, x: q.x, y: q.y, z: q.z });
   if (q.hp > 0) { if (q.art !== 'glocke') ev.push({ t: 'riss', q, x: q.x, y: q.y, z: q.z }); else laeute(w, q, ev); return; }
   q.da = false; for (const i of q.vox) if (w.s[i] === q.id) nimmWeg(w, i); ev.push({ t: 'sonder', q, x: q.x, y: q.y, z: q.z, vx: q.x - x, vy: q.y - y, vz: q.z - z });
-  if (q.art === 'pulver') w.zuender.push({ t: 0.1 + chance(w) * 0.16, x: q.x, y: q.y, z: q.z, R: q.R || 5.6 }); else if (q.art === 'schluss') (w.herzlos ||= []).push(q.teil); else if (q.art === 'glocke') laeute(w, q, ev);
+  if (q.art === 'pulver') w.zuender.push({ t: 0.1 + chance(w) * 0.16, x: q.x, y: q.y, z: q.z, R: q.R || FASS, fass: true }); else if (q.art === 'schluss') (w.herzlos ||= []).push(q.teil); else if (q.art === 'glocke') laeute(w, q, ev);
 }
 function laeute(w, q, ev) { const weg = []; feld(w, q.x, q.y, q.z, 40, 40, 40, (i, a, b, c) => { if (w.m[i] === M.licht && Math.hypot(a, b, c) < 40) weg.push(nimmWeg(w, i)); }); if (weg.length) ev.push({ t: 'bloecke', x: q.x, y: q.y, z: q.z, weg, leise: true }); }
 // Kettenkugel: waagerechter Schlitz quer zur Flugrichtung. Weiches gibt tiefer nach als Stein.
@@ -313,12 +313,12 @@ export function lage(k, x, y, z) {         // Drehung um die Fußkante, danach V
   const c = Math.cos(k.th), s = Math.sin(k.th), a = x - k.px, b = y - k.py, d = z - k.pz, l = a * k.dx + d * k.dz, l2 = l * c + b * s, b2 = b * c - l * s;
   return [k.px + a + (l2 - l) * k.dx + k.x, k.py + b2 + k.y, k.pz + d + (l2 - l) * k.dz + k.z];
 }
-export const FALL = 26, unruhig = w => w.koerper.length > 0 || w.zuender.length > 0;
+export const FASS = 8.2, FALL = 26, unruhig = w => w.koerper.length > 0 || w.zuender.length > 0;
 const schwung = (k, x, y, z) => { const [a, b, c] = lage(k, k.px, k.py, k.pz), l = (x - a) * k.dx + (z - c) * k.dz; return [k.vx + k.dx * k.om * (y - b), k.vy - k.om * l, k.vz + k.dz * k.om * (y - b)]; };      // Geschwindigkeit eines Punktes am Körper
 const brocken = (k, v) => { const [x, y, z] = lage(k, v[0] + 0.5, v[1] + 0.5, v[2] + 0.5), [vx, vy, vz] = schwung(k, x, y, z); return { x, y, z, vx, vy, vz, m: v[3] }; };
 export function takt(w, dt) {
   const ev = []; if (!unruhig(w)) return ev;
-  for (const z of [...w.zuender]) if ((z.t -= dt) <= 0) { w.zuender.splice(w.zuender.indexOf(z), 1); ev.push({ t: 'zuend', x: z.x, y: z.y, z: z.z, R: z.R }); spreng(w, z.x, z.y, z.z, z.R * WERT.grob(rang(w, 'grob')), ev, z.n || 2, true); w.faellig = true; w.uhr = 1; }
+  for (const z of [...w.zuender]) if ((z.t -= dt) <= 0) { w.zuender.splice(w.zuender.indexOf(z), 1); ev.push({ t: 'zuend', x: z.x, y: z.y, z: z.z, R: z.R, fass: z.fass }); spreng(w, z.x, z.y, z.z, z.R * WERT.grob(rang(w, 'grob')), ev, z.n || 2, true); w.faellig = true; w.uhr = 1; }
   for (const k of [...w.koerper]) {
     if (k.warte > 0) { k.warte -= dt; continue; }
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
@@ -349,7 +349,7 @@ export function takt(w, dt) {
 }
 function zerschelle(w, k, ev) {
   if (!w.koerper.includes(k)) return; w.koerper.splice(w.koerper.indexOf(k), 1); const stuecke = []; let schutt = 0;
-  for (const f of k.fass) { const [x, y, z] = lage(k, ...f); w.zuender.push({ t: 0.05 + chance(w) * 0.2, x, y, z, R: 5 }); }
+  for (const f of k.fass) { const [x, y, z] = lage(k, ...f); w.zuender.push({ t: 0.05 + chance(w) * 0.2, x, y, z, R: FASS * 0.9, fass: true }); }
   for (const h of w.herzen) if (h.k === k.id) { heimatlos(w, h, ev, ...lage(k, h.x, h.y, h.z)); }
   for (const v of k.vox) {
     const s = brocken(k, v), { x, y, z } = s; stuecke.push(s);
@@ -385,8 +385,8 @@ const FLICK = new Set([M.stein, M.hell, M.dach, M.holz, M.licht, M.dunkel, M.pru
 export function nachbau(w, kosten) { let fehlt = 0; for (let i = 0; i < w.m.length; i++) if (!w.m[i] && FLICK.has(w.ur[i])) fehlt++; return Math.round(Math.min(40, kosten * 0.2, fehlt / 7) * WERT.graeber(rang(w, 'graeber'))); }
 export function flicke(w, n) {
   const offen = w.verstecke.filter(v => v.offen);      // einmal geöffnete Kammern bleiben offen
-  let da = 0; for (let r = 0; r < 6 && da < n; r++) { const l = []; for (let i = 0; i < w.m.length; i++) if (!w.m[i] && FLICK.has(w.ur[i])) { const [x, y, z] = ort(i); if (!offen.some(v => Math.hypot(v.x - x, v.y - y, v.z - z) < 11) && fest(w, x, y - 1, z) && w.m[idx(x, y - 1, z)] !== M.schutt && (fest(w, x + 1, y, z) || fest(w, x - 1, y, z) || fest(w, x, y, z + 1) || fest(w, x, y, z - 1))) l.push(i); } if (!l.length) break; for (const i of l) { if (da >= n) break; w.m[i] = [M.dach, M.holz, M.hell].includes(w.ur[i]) ? w.ur[i] : M.stein; w.p[i] = w.urp[i]; const [x, y, z] = ort(i); beruehrt(w, x, y, z); da++; } }
-  return da;
+  w.geflickt = []; let da = 0; for (let r = 0; r < 6 && da < n; r++) { const l = []; for (let i = 0; i < w.m.length; i++) if (!w.m[i] && FLICK.has(w.ur[i])) { const [x, y, z] = ort(i); if (!offen.some(v => Math.hypot(v.x - x, v.y - y, v.z - z) < 11) && fest(w, x, y - 1, z) && w.m[idx(x, y - 1, z)] !== M.schutt && (fest(w, x + 1, y, z) || fest(w, x - 1, y, z) || fest(w, x, y, z + 1) || fest(w, x, y, z - 1))) l.push(i); } if (!l.length) break; for (const i of l) { if (da >= n) break; w.m[i] = [M.dach, M.holz, M.hell].includes(w.ur[i]) ? w.ur[i] : M.stein; w.p[i] = w.urp[i]; const [x, y, z] = ort(i); beruehrt(w, x, y, z); w.geflickt.push(i); da++; } }
+  return da;      // w.geflickt: welche Steine neu sind, für die Anzeige
 }
 
 // ---- Kanone und Kugel ------------------------------------------------------------------

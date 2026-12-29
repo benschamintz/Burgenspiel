@@ -18,7 +18,7 @@ const szene = new T.Scene(), boeden = new T.Group(), burg = new T.Group(), stuec
 const lichtKam = new T.OrthographicCamera(-150, 150, 120, -120, 10, 620);
 
 // ---- Gemeinsame Werte aller Materialien -------------------------------------------
-const U = { zeit: { value: 0 }, licht: { value: new T.Vector3(0.5, 0.6, 0.6) }, schatten: { value: null }, zuLicht: { value: new T.Matrix4() }, karte: { value: 0 }, felder: { value: null }, lagerort: { value: new T.Vector3(0, -99, 0) }, blitz: { value: 0 }, land: { value: new T.Vector4(60, 0.7, 0, -99) }, strom: { value: 0 }, lava: { value: 0 }, wehr: { value: new T.Vector3(5, 0, 0) }, wolken: { value: null } };
+const U = { zeit: { value: 0 }, licht: { value: new T.Vector3(0.5, 0.6, 0.6) }, schatten: { value: null }, zuLicht: { value: new T.Matrix4() }, karte: { value: 0 }, felder: { value: null }, lagerort: { value: new T.Vector3(0, -99, 0) }, blitz: { value: 0 }, land: { value: new T.Vector4(60, 0.7, 0, -99) }, strom: { value: 0 }, lava: { value: 0 }, wehr: { value: new T.Vector3(5, 0, 0) }, wolken: { value: null }, neubau: { value: new T.Vector4(99, 0, 0, 1) }, neuart: { value: new T.Vector4(0, 1, 0, 0) } };      // neubau: Zeit, Fuß, 1/Höhe, Dauer; neuart: Kennung, Glühzeit, Flugweite, 0
 const LICHT = `
 uniform vec3 licht; uniform sampler2D schatten; uniform mat4 zuLicht; uniform float zeit, karte, blitz; uniform vec4 land;
 float h1(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -30,13 +30,23 @@ float hell(vec3 p, vec3 n){ float d = max(dot(n, licht), 0.), s = d > 0. ? imLic
 `;
 const mat = (vs, fs, uni = {}, o = {}) => new T.ShaderMaterial({ uniforms: { ...U, ...uni }, vertexShader: vs, fragmentShader: LICHT + fs, blending: T.NoBlending, ...o });
 
-const steinMat = mat(`
-attribute vec4 d; varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
+const ECK = [[[1, 0, 1], [1, 0, 0], [1, 1, 1], [1, 1, 0]], [[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1]], [[0, 1, 1], [1, 1, 1], [0, 1, 0], [1, 1, 0]], [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1]], [[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], [[1, 0, 0], [0, 0, 0], [1, 1, 0], [0, 1, 0]]];
+// Neu gesetzte Steine tragen im Netz eine Kennung (d.x / 8). Solange gebaut wird, fliegt jeder einzeln an seinen Platz und glüht dann aus.
+const NEUBAU = `uniform vec4 neubau, neuart; const vec3 EC[24] = vec3[24](${ECK.flat().map(e => `vec3(${e.map(v => v + '.').join(',')})`).join(',')});
+float nh(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+vec3 setze(vec3 p, float dx, out float seit){      // seit: Sekunden nach dem Einsetzen, unter 0 noch im Flug, unter -1 noch nicht da
+  seit = 99.; float g = floor(dx / 8.); if (g < .5 || abs(g - neuart.x) > .5 || neubau.x > neubau.w + neuart.y + 2.) return p;
+  int f = int(mod(dx, 8.)); vec3 v = floor(p - EC[f * 4 + (gl_VertexID & 3)] + .5); float r = nh(v), h = clamp((v.y - neubau.y) * neubau.z, 0., 1.), q = (neubau.x - (h * .72 + r * .28) * neubau.w) / .8;
+  if (q <= 0.) { seit = -2.; return p; } seit = (q - 1.) * .8; if (q >= 1.) return p; float a = (1. - q) * (1. - q), w = nh(v + 7.) * 6.28;
+  vec3 weg = vec3(normalize(v.xz + .01) + vec2(cos(w), sin(w)) * .7, 0.).xzy * neuart.z; weg.y = -.55 * neuart.z + sin(q * 3.14) * neuart.z * .5; return v + .5 + (p - v - .5) * (.4 + .6 * q) + weg * a;
+}`;
+const steinMat = mat(NEUBAU + `
+attribute vec4 d; varying vec3 lok, nor, wo, eig; varying float ao, neu; flat varying float art; flat varying vec3 off;
 void main(){
-  int f = int(d.x); vec3 n = f == 0 ? vec3(1,0,0) : f == 1 ? vec3(-1,0,0) : f == 2 ? vec3(0,1,0) : f == 3 ? vec3(0,-1,0) : f == 4 ? vec3(0,0,1) : vec3(0,0,-1);
-  eig = n; off = vec3(mod(d.w, 4.), mod(floor(d.w / 4.), 4.), floor(d.w / 16.)); lok = position - n * .01; nor = mat3(modelMatrix) * n; vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; ao = d.y / 3.; art = d.z; gl_Position = projectionMatrix * viewMatrix * w;
+  int f = int(mod(d.x, 8.)); vec3 n = f == 0 ? vec3(1,0,0) : f == 1 ? vec3(-1,0,0) : f == 2 ? vec3(0,1,0) : f == 3 ? vec3(0,-1,0) : f == 4 ? vec3(0,0,1) : vec3(0,0,-1);
+  eig = n; off = vec3(mod(d.w, 4.), mod(floor(d.w / 4.), 4.), floor(d.w / 16.)); lok = position - n * .01; nor = mat3(modelMatrix) * n; vec4 w = modelMatrix * vec4(setze(position, d.x, neu), 1.); wo = w.xyz; ao = d.y / 3.; art = d.z; gl_Position = neu < -1. ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * w;
 }`, `
-uniform vec3 wehr; varying vec3 lok, nor, wo, eig; varying float ao; flat varying float art; flat varying vec3 off;
+uniform vec3 wehr; uniform vec4 neuart; varying vec3 lok, nor, wo, eig; varying float ao, neu; flat varying float art; flat varying vec3 off;
 void main(){
   vec3 b = floor(lok), n = normalize(nor); float r = h1(b), t = hell(wo, n) * (.5 + .5 * ao), ramp = 1., glut = 0.;
   float nah = 1. - smoothstep(.12, .5, max(length(dFdx(lok)), length(dFdy(lok))));
@@ -72,6 +82,8 @@ void main(){
     float reihe = floor(uv.y * 1.), fuge = max(step(.86, fract(uv.y)), step(.88, fract(uv.x * .5 + .5 * mod(reihe, 2.))));
     t += (r - .5) * .1 - fuge * nah * .13 + (h1(floor(lok / 4.)) - .5) * .06;
   }
+  if (neu < neuart.y) {      // frisch gemauert: glüht, dann kühlt der Stein aus
+    float k = neu < 0. ? 1. : 1. - neu / neuart.y; vec2 q = abs(fract(uv) - .5); if (k > .1) { ramp = 5.; glut = 1.; t = t * .45 + k * (.42 + .1 * sin(zeit * 5. + r * 6.)) + step(.4, max(q.x, q.y)) * nah * .25 * k; } }
   gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., glut, 1.);
 }`);
 
@@ -154,7 +166,7 @@ const fahnenMat = mat(`attribute vec3 wind; uniform float zeit; varying float s;
 void main(){ vec3 o = instanceMatrix[3].xyz; float k = length(wind.xz), l = position.x * (2.5 + 7. * k), haengt = 1. - smoothstep(0., .55, k); vec2 r = wind.xz / max(k, .001); float w = sin(position.x * 7. - zeit * (5. + 9. * k) + o.x) * position.x;
   vec3 p = o + vec3(r.x * l * (1. - haengt * .7), position.y - haengt * l * .8 * position.x + w * .3, r.y * l * (1. - haengt * .7)) + vec3(-r.y, 0., r.x) * w * .9; s = w; vec4 v = modelMatrix * vec4(p, 1.); wo = v.xyz; gl_Position = projectionMatrix * viewMatrix * v; }`,
 `varying float s; varying vec3 wo; void main(){ gl_FragColor = vec4(clamp(.62 + s * .28, 0., 1.), 9. / 15., 0., 1.); }`, {}, { side: T.DoubleSide });
-const schattenMat = new T.ShaderMaterial({ vertexShader: `void main(){ vec4 w = vec4(position, 1.);
+const schattenMat = new T.ShaderMaterial({ uniforms: { neubau: U.neubau, neuart: U.neuart }, vertexShader: NEUBAU + `attribute vec4 d; void main(){ float neu; vec4 w = vec4(setze(position, d.x, neu), 1.); if (neu < -1.) { gl_Position = vec4(2., 2., 2., 1.); return; }
 #ifdef USE_INSTANCING
  w = instanceMatrix * w;
 #endif
@@ -217,34 +229,46 @@ export function setzeStimmung(i) {
 }
 
 // ---- Blöcke zu Netzen ---------------------------------------------------------------------
-const ECK = [[[1, 0, 1], [1, 0, 0], [1, 1, 1], [1, 1, 0]], [[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1]], [[0, 1, 1], [1, 1, 1], [0, 1, 0], [1, 1, 0]], [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1]], [[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], [[1, 0, 0], [0, 0, 0], [1, 1, 0], [0, 1, 0]]];
 const NORM = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 let quadIdx = null; const quads = n => { if (!quadIdx || quadIdx.count < n * 6) { const m = max(n, 30000), a = new Uint32Array(m * 6); for (let i = 0; i < m; i++) a.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6); quadIdx = new T.BufferAttribute(a, 1); } return quadIdx; };
-function flaechen(P, D, x, y, z, k, da, off = 0) {
+function flaechen(P, D, x, y, z, k, da, off = 0, neu = 0) {
   for (let f = 0; f < 6; f++) {
     const [a, b, c] = NORM[f]; if (da(x + a, y + b, z + c)) continue;
     for (const [u, v, w] of ECK[f]) {      // Ecken dunkler, wo Nachbarn stehen
       const ax = a || (u ? 1 : -1), ay = b || (v ? 1 : -1), az = c || (w ? 1 : -1);
       const s1 = a ? da(x + a, y + ay, z) : b ? da(x + ax, y + b, z) : da(x + ax, y, z + c), s2 = a ? da(x + a, y, z + az) : b ? da(x, y + b, z + az) : da(x, y + ay, z + c), e = da(x + ax, y + ay, z + az);
-      P.push(x + u, y + v, z + w); D.push(f, s1 && s2 ? 0 : 3 - s1 - s2 - e, k, off);
+      P.push(x + u, y + v, z + w); D.push(f + neu, s1 && s2 ? 0 : 3 - s1 - s2 - e, k, off);
     }
   }
 }
 function netz(P, D) { const g = new T.BufferGeometry(), n = P.length / 12; g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('d', new T.BufferAttribute(new Uint8Array(D), 4)); g.setIndex(quads(n)); g.setDrawRange(0, n * 6); g.computeBoundingSphere(); return g; }
 let grund = null; const stein = (x, y, z) => { let i = x - X0; const j = y - Y0, k = z - Z0; return i >= 0 && j >= 0 && k >= 0 && i < NX && j < NY && k < NZ && (i = welt.m[(j * NZ + k) * NX + i]) > 0 && i !== M.balliste ? 1 : 0; };
+// Neubau: neuM merkt sich, welche Steine gerade gesetzt werden; kennung unterscheidet sie von früheren im selben Netz
+let neuM = null, kennung = 0, bauAlt = 9, landung = []; const steinAlt = (x, y, z) => { const i = ((y - Y0) * NZ + z - Z0) * NX + x - X0; return stein(x, y, z) && !neuM[i] ? 1 : 0; };
+function baueNeu(i, dauer, glut, weit) {      // i: Liste der neuen Steine
+  let a = 999, b = -999; for (const j of i) { const y = floor(j / (NX * NZ)) + Y0; a = min(a, y); b = max(b, y); } kennung = kennung % 30 + 1; U.neubau.value.set(0, a, 1 / max(1, b - a), dauer); U.neuart.value.set(kennung, glut, weit, 0);
+  landung = []; for (let n = 0; n < min(i.length, 260); n++) { const j = i[i.length <= 260 ? n : floor(Math.random() * i.length)], y = floor(j / (NX * NZ)) + Y0; landung.push([j % NX + X0 + 0.5, y + 0.5, floor(j / NX) % NZ + Z0 + 0.5, ((y - a) / max(1, b - a) * 0.72 + Math.random() * 0.28) * dauer + 0.8]); } landung.sort((p, q) => p[3] - q[3]);
+}
+export const baut = () => !!neuM && U.neubau.value.x < U.neubau.value.w + 0.8;
+// Mitte der dichtesten Stelle, damit die Kamera hinsieht
+export function haeufung(l) { const o = l.map(i => [i % NX + X0 + 0.5, floor(i / (NX * NZ)) + Y0 + 0.5, floor(i / NX) % NZ + Z0 + 0.5]), n = o.map(a => o.filter(b => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 9)); return n.sort((a, b) => b.length - a.length)[0].reduce((s, b, _, q) => s.map((v, k) => v + b[k] / q.length), [0, 0, 0]); }
 const bloecke = new Map();
 function baueBlock(id) {
   const cy = id >> 12, cz = id >> 6 & 63, cx = id & 63, P = [], D = [], x0 = cx * CH + X0, y0 = cy * CH + Y0, z0 = cz * CH + Z0;
-  for (let y = y0; y < min(y0 + CH, Y0 + NY); y++) for (let z = z0; z < min(z0 + CH, Z0 + NZ); z++) for (let x = x0; x < min(x0 + CH, X0 + NX); x++) { const k = welt.m[((y - Y0) * NZ + z - Z0) * NX + x - X0]; if (k && k !== M.balliste && y + 1 > grund[(z - Z0) * NX + x - X0]) { const i = ((y - Y0) * NZ + z - Z0) * NX + x - X0; flaechen(P, D, x, y, z, k, stein, welt.s[i] ? W.versatz(welt, i) : 0); } }
+  for (let y = y0; y < min(y0 + CH, Y0 + NY); y++) for (let z = z0; z < min(z0 + CH, Z0 + NZ); z++) for (let x = x0; x < min(x0 + CH, X0 + NX); x++) { const k = welt.m[((y - Y0) * NZ + z - Z0) * NX + x - X0]; if (k && k !== M.balliste && y + 1 > grund[(z - Z0) * NX + x - X0]) { const i = ((y - Y0) * NZ + z - Z0) * NX + x - X0, neu = neuM && neuM[i]; flaechen(P, D, x, y, z, k, neuM && !neu ? steinAlt : stein, welt.s[i] ? W.versatz(welt, i) : 0, neu ? kennung * 8 : 0); } }
   let m = bloecke.get(id); if (!P.length) { if (m) { m.geometry.dispose(); burg.remove(m); bloecke.delete(id); } return; }
   if (!m) { m = new T.Mesh(undefined, steinMat); m.matrixAutoUpdate = false; burg.add(m); bloecke.set(id, m); } else m.geometry.dispose(); m.geometry = netz(P, D);
 }
 let schattenAlt = true, dreiecke = 0;
-export function auffrischen() { if (!welt.schmutz.size) return; for (const id of welt.schmutz) baueBlock(id); welt.schmutz.clear(); schattenAlt = true; }
+export function auffrischen(neu) {
+  if (neu?.length) { neuM = new Uint8Array(welt.m.length); for (const i of neu) neuM[i] = 1; baueNeu(neu, 1.6, 9, 9); }
+  if (!welt.schmutz.size) return; for (const id of welt.schmutz) baueBlock(id); welt.schmutz.clear(); schattenAlt = true; }
 
 // ---- Welt aufbauen ---------------------------------------------------------------------------
 let fahnen = null;
-export function zeige(w) {
+// ruine: Blöcke der vorigen Burg. Was dort fehlt, fliegt neu herbei. Gibt zurück, wie viele Sekunden der Aufbau dauert.
+export function zeige(w, ruine = null, ruhig = false) {
+  neuM = null; U.neubau.value.x = 999; let bauzeit = 0;
   welt = w; for (const m of bloecke.values()) { m.geometry.dispose(); burg.remove(m); } bloecke.clear(); stuecke.clear(); boeden.clear(); koerper.clear(); tr.length = 0; ra.length = 0;
   grund = new Float32Array(NX * NZ); for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) grund[z * NX + x] = min(W.boden(w, x + X0, z + Z0), W.boden(w, x + X0 + 1, z + Z0), W.boden(w, x + X0, z + Z0 + 1), W.boden(w, x + X0 + 1, z + Z0 + 1));
   const g = new T.BufferGeometry(), P = new Float32Array(NF * NF * 3), I = new Uint32Array((NF - 1) ** 2 * 6); let q = 0;
@@ -255,8 +279,9 @@ export function zeige(w) {
   boeden.add(...N.streue(w, naturMat, sparsam)); G.stelleAuf(w, boeden, geraetMat);
   // Fahnen auf den Turmspitzen
   const fg = new T.PlaneGeometry(1, 1.9, 6, 1); fg.translate(0.5, -1, 0); fahnen = new T.InstancedMesh(fg, fahnenMat, w.fahnen.length + 1); fg.setAttribute('wind', new T.InstancedBufferAttribute(new Float32Array((w.fahnen.length + 1) * 3), 3)); fahnen.frustumCulled = false; fahnen.userData.ohneSchatten = true; boeden.add(fahnen);
+  if (ruine && !ruhig) { const l = []; for (let i = 0; i < w.m.length; i++) if (w.m[i] && w.m[i] !== M.balliste && (!ruine[i] || ruine[i] === M.schutt)) l.push(i); if (l.length > 60) { neuM = new Uint8Array(w.m.length); for (const i of l) neuM[i] = 1; bauzeit = 1.6 + 1.8 * min(1, l.length / 9000); baueNeu(l, bauzeit, 1.1, 20); } }
   for (let i = 0; i < w.m.length; i++) if (w.m[i]) { const x = i % NX, z = floor(i / NX) % NZ, y = floor(i / (NX * NZ)); w.schmutz.add((y >> 4) << 12 | (z >> 4) << 6 | x >> 4); }
-  setzeFahnen(); auffrischen();
+  setzeFahnen(); auffrischen(); return bauzeit;
 }
 function ferne(w) {                        // Fernes Gelände bis zum Horizont, nach außen immer gröber
   const a = []; for (let v = -RAND + 6; v < RAND - 1; v += 12) a.push(v); let s = 13, v = a.at(-1); while (v < 1250) { v += s; s *= 1.13; a.push(v); a.unshift(-v); } const n = a.length, P = new Float32Array(n * n * 3), I = [], g = new T.BufferGeometry(), in_ = v => abs(v) < RAND - 5;
@@ -391,6 +416,10 @@ export const auf2D = (x, y, z) => { _v.set(x, y, z).project(kamera); return { x:
 export const strahl = (nx, ny) => { _v.set(nx, ny, 0.5).unproject(kamera).sub(kamera.position).normalize(); return [_v.x, _v.y, _v.z]; };
 export function setze({ zeit, karte, blitz = 0, hell = 0 }) { U.zeit.value = zeit; U.karte.value = karte; U.blitz.value = blitz; schirmU.schuss.value = hell; }
 export function zeichne(dt) {
+  if (neuM) {      // Aufbau läuft: Staub, wo ein Stein landet, Schatten wächst mit
+    const v = U.neubau.value; v.x += dt; while (landung.length && landung[0][3] < v.x) { const [x, y, z] = landung.shift(); qualm(x, y, z, zuf(0.7, 1.5), zuf(0.4, 1), zuf(0.35, 0.7), R.nebel, zuf(-3, 3), zuf(0, 3), zuf(-3, 3)); }
+    if ((bauAlt += dt) > 0.12) { bauAlt = 0; schattenAlt = true; } if (fahnen) fahnen.visible = !baut() || U.neuart.value.y > 5; if (v.x > v.w + U.neuart.value.y + 2) { neuM = null; schattenAlt = true; fahnen.visible = true; }
+  }
   lageKoerper(); schattenT -= dt; if (abs(stand - welt.wasser) > 0.01) { stand += max(-1, min(1, welt.wasser - stand)) * min(1, dt * 4); wasser.position.y = stand; U.land.value.w = stand; }
   if (schattenAlt || (koerper.size && schattenT < 0)) {
     schattenAlt = false; schattenT = 0.05; const l = U.licht.value; lichtKam.position.set(l.x * 300, 40 + l.y * 300, l.z * 300); lichtKam.lookAt(0, 40, 0); lichtKam.updateMatrixWorld(); lichtKam.updateProjectionMatrix(); U.zuLicht.value.multiplyMatrices(lichtKam.projectionMatrix, lichtKam.matrixWorldInverse);

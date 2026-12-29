@@ -62,6 +62,7 @@ Ihre Kraft steckt in den Herzen.
 
 Freigegebenes kostet weiterhin Punkte. Was in einem älteren Spielstand schon gelernt war, bleibt. Neue Magier: Eintrag in `MAGIER` mit Kopfbild in `KOPF` (16 × 8 Zeichen, gespiegelt).
 **Eisenkugel:** wird nach 1, 3, 6, 10, 15, 21 und 28 Siegen schwerer, je 3 % größere Löcher (`guss`).
+**Schwere Kugel** (Punkte im Arsenal): eine Verbesserung je Ausbaustufe, die bei allen sieben Burgen offen ist (`offeneStufe`, `grenze` in `feldzug.js`). Ältere Spielstände darüber werden zurückgestuft und bekommen die Punkte zurück.
 **Einführung:** sieben Schritte mit Kanonenmeisterin Grimma (`LEHRE` in `spiel.js`), startet bei der ersten Belagerung von selbst, sonst über „Einführung“ auf dem Startbild.
 
 ## Gegenwehr (`wehr.js`)
@@ -107,10 +108,16 @@ Fels hat Schichten, Risse und Grate, dazu Wiesen, Äcker, Uferstreifen, Schnee u
 - **Einrichtung (`deko.js`):** möblierte Turmzimmer und Säle, Banner, Feuerschalen, Wasserspeier, Höfe mit Brunnen, Marktständen, Bäumen,
   Statuen und Karren, am Dom ein Friedhof. Alles zerstörbar, trägt aber nichts.
 
+## Sichtbarer Aufbau (`bild.js`)
+
+Neue Steine tragen im Netz eine Kennung (`neuM`, `baueNeu`), der Shader (`NEUBAU`) lässt sie einzeln an ihren Platz fliegen und ausglühen.
+- **Lagerwechsel:** Die Kamera zeigt zuerst, wo die Besatzung mauert (`baustelle` in `spiel.js`), die neuen Steine glühen noch neun Sekunden.
+- **Neustart, nächste Stufe, andere Ausbaustufe auf dem Startbild:** Was in der alten Ruine fehlt, setzt sich neu zusammen. Bei „weniger Bewegung“ steht die Burg sofort.
+
 ## Sonderbausteine
 
 Mehrere Felder groß, brechen immer am Stück (`SONDER` in `welt.js`): Großer Quader (2×2×2, zwei Treffer), Pulverfass
-(nur in Innenräumen; Explosion, Kettenreaktion, auch in fallenden Türmen), Schlussstein (Abschnitt stürzt ein), Eisenblock (3×3×3, an der Eisenwacht als 3×3×2-Platte; Kugeln prallen ab, erst die dritte löst ihn),
+(nur in Innenräumen; Explosion mit Radius `FASS`, Kettenreaktion, auch in fallenden Türmen), Schlussstein (Abschnitt stürzt ein), Eisenblock (3×3×3, an der Eisenwacht als 3×3×2-Platte; Kugeln prallen ab, erst die dritte löst ihn),
 Sturmglocke (Fenster ringsum zerspringen).
 
 ## Arsenal (`arsenal.js`)

@@ -21,7 +21,7 @@ export const KNOTEN = [
   N('seher', 1, 'Herzbann', 'Ein entdecktes Herz bleibt länger, wo es ist: Manche Schüsse zählen für seine Geduld nicht mit.', '6699bdffbd5a2418'),
   N('kette', 2, 'Kettenkugel', 'Zwei Kugeln an einer Kette reißen einen breiten, flachen Schlitz in die Außenmauer. Mehrmals auf dieselbe Höhe, und der Turm kippt.', '60f0f8100c1f0f06', 'kette'),
   N('lang', 2, 'Lange Kette', 'Der Schlitz wird breiter und tiefer.', 'c0e0733f3f73e0c0'),
-  N('schwer', 2, 'Schwere Kugel', 'Die Eisenkugel schlägt größere Löcher.', '3c7efffbf7ff7e3c'),
+  N('schwer', 2, 'Schwere Kugel', 'Die Eisenkugel schlägt größere Löcher. Jede Ausbaustufe, die bei allen Burgen offen ist, erlaubt eine Verbesserung.', '3c7efffbf7ff7e3c'),
   N('stahl', 2, 'Stahlmantel', 'Eisenkugel und Kettenkugel schlagen Eisenplatten und Quader schneller los.', '3c66c3a5a5c3663c'),
   N('ranke', 3, 'Rankenanker', 'Wurzelt in der Mauer und arbeitet bis zum Ende der Belagerung weiter: Jede Runde sprengt sie mehr einzelne Steine heraus. Allein fällt sie lange keinen Turm, aber angeschlagene Mauern geben früher nach.', '0c1e3e3c7c783020', 'ranke'),
   N('tief', 3, 'Tiefe Wurzeln', 'Die Mauer wird schneller und stärker zermürbt.', '18181818183c5a99'),
