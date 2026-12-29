@@ -202,19 +202,28 @@ function entdecke(w, ev) {
   const e = w.einschlag, h = w.herzen[0]; w.einschlag = null;
   w.verstecke.forEach((v, i) => {
     const hier = h.ort === i && h.hp > 0; if (v.offen && !hier || hier && h.k) return;
-    if (mauern(w, v) < 30) { v.offen = v.weg = true; if (hier) heimatlos(w, h, ev); else ev.push({ t: 'leer', v, x: v.x, y: v.y, z: v.z }); return; }
+    if (mauern(w, v) < 30) { v.offen = v.weg = true; if (hier) heimatlos(w, h, ev, w.koerper.some(k => k.teil === h.teil && brocke(w, k)) && gestuerzt(w, h.teil)); else ev.push({ t: 'leer', v, x: v.x, y: v.y, z: v.z }); return; }
     if (!v.offen && offenesHerz(w, v)) { v.offen = true; if (!hier) ev.push({ t: 'leer', v, x: v.x, y: v.y, z: v.z }); }
     if (!hier || h.entdeckt) return; if (v.offen) { h.entdeckt = true; h.seit = 0; ev.push({ t: 'entdeckt', h, name: h.name, x: h.x, y: h.y, z: h.z }); } else if (e && Math.hypot(e[0] - h.x, e[1] - h.y, e[2] - h.z) < 13) { h.nah = [...e]; ev.push({ t: 'pocht', x: h.x, y: h.y, z: h.z, e }); }
   });
 }
-function erlischt(w, h, ev, x, y, z) { h.hp = 0; h.entdeckt = true; ev.push({ t: 'herz', h, name: h.name, x, y, z }); }
-// Ein Schuss kostet das Herz höchstens einen Treffer, egal wie viel dabei explodiert
-function wunde(w, h, ev) { if (w.schuss && h.salve === w.schuss) return; h.salve = w.schuss; h.hp--; if (!h.hp) { (w.herzlos ||= []).push(h.teil); return erlischt(w, h, ev, h.x, h.y, h.z); } h.entdeckt = h.flucht = true; w.verstecke[h.ort].offen = true; ev.push({ t: 'angeschlagen', h, name: h.name, x: h.x, y: h.y, z: h.z }); }
+function erlischt(w, h, ev, x, y, z, turm) { h.hp = 0; h.entdeckt = true; ev.push({ t: 'herz', turm, h, name: h.name, x, y, z }); }
+// Ein Schuss kostet das Herz höchstens einen Treffer, egal wie viel dabei explodiert. vor = Stand vor diesem Schuss
+const schonGetroffen = (w, h) => !!w.schuss && h.salve === w.schuss;
+function wunde(w, h, ev) { if (schonGetroffen(w, h)) return; h.vor = h.hp; h.salve = w.schuss; h.hp--; if (!h.hp) { (w.herzlos ||= []).push(h.teil); return erlischt(w, h, ev, h.x, h.y, h.z); } h.entdeckt = h.flucht = true; w.verstecke[h.ort].offen = true; ev.push({ t: 'angeschlagen', h, name: h.name, x: h.x, y: h.y, z: h.z }); }
 // Der Turm um das Herz ist gefallen: Es verliert einen Treffer und flieht. Ohne Zuflucht erlischt es.
-function heimatlos(w, h, ev, x = h.x, y = h.y, z = h.z) { w.verstecke[h.ort].offen = w.verstecke[h.ort].weg = true; h.k = 0; if (!w.schuss || h.salve !== w.schuss) h.hp--; h.salve = w.schuss; if (h.hp < 1 || !fliehe(w, ev, 'sturz', x, y, z)) erlischt(w, h, ev, x, y, z); }
-function fliehe(w, ev, warum, x, y, z) {
-  const h = w.herzen[0], l = zuflucht(w); if (!l.length) return false; const v = l[Math.floor(chance(w) * l.length)], von = [x ?? h.x, y ?? h.y, z ?? h.z]; Object.assign(h, { ort: w.verstecke.indexOf(v), name: v.name, teil: v.teil, x: v.x, y: v.y, z: v.z, entdeckt: false, flucht: false, seit: 0, k: 0, nah: null });
-  ev.push({ t: 'flieht', warum, h, x: von[0], y: von[1], z: von[2], dx: v.x - von[0], dz: v.z - von[2], rest: l.length }); return true;
+// Stürzt sein Turm, bleibt einem unverletzten Herzen ein einziger Treffer; war es schon verletzt, erlischt es. Ist nur die Kammer zerstört, kostet das einen Treffer
+function heimatlos(w, h, ev, turm, x = h.x, y = h.y, z = h.z) {
+  w.verstecke[h.ort].offen = w.verstecke[h.ort].weg = true; h.k = 0; if (!schonGetroffen(w, h)) { h.vor = h.hp; if (!turm) h.hp--; } if (turm) h.hp = h.vor < h.voll ? 0 : 1; h.salve = w.schuss;
+  if (h.hp < 1 || !fliehe(w, ev, 'sturz', x, y, z, turm)) erlischt(w, h, ev, x, y, z, turm);
+}
+// Ein Turm gilt als gestürzt, wenn ein großes Stück fällt und weniger als die Hälfte stehen bleibt
+const GEFALLEN = 0.5, brocke = (w, k) => k.n0 > w.teile[k.teil].n * 0.12;
+function gestuerzt(w, id) { const t = w.teile[id]; if (t?.art !== 'turm') return false; let n = 0; for (let y = t.y0; y <= t.y1; y++) for (let z = t.z0; z <= t.z1; z++) { let i = idx(t.x0, y, z); for (let x = t.x0; x <= t.x1; x++, i++) if (w.p[i] === id && w.m[i]) n++; } return n < t.n * GEFALLEN; }
+// Aus einem gestürzten Turm rettet es sich zur Not auch in eine offene Kammer
+function fliehe(w, ev, warum, x, y, z, turm) {
+  const h = w.herzen[0], zu = zuflucht(w), l = zu.length || !turm ? zu : w.verstecke.filter((v, i) => i !== h.ort && !v.weg && mauern(w, v) > 29 && !w.koerper.some(k => k.teil === v.teil)); if (!l.length) return false; const v = l[Math.floor(chance(w) * l.length)], von = [x ?? h.x, y ?? h.y, z ?? h.z]; Object.assign(h, { ort: w.verstecke.indexOf(v), name: v.name, teil: v.teil, x: v.x, y: v.y, z: v.z, entdeckt: v.offen, flucht: false, seit: 0, k: 0, nah: null });
+  ev.push({ t: 'flieht', warum, turm, h, x: von[0], y: von[1], z: von[2], dx: v.x - von[0], dz: v.z - von[2], rest: zu.length }); return true;
 }
 // Nach jeder Runde: getroffen flieht das Herz sofort, entdeckt nach drei Schüssen, sonst zieht es ab und zu um
 const zufall = w => (w.zufall ??= rng(w.seed + 77))();
@@ -350,7 +359,7 @@ export function takt(w, dt) {
 function zerschelle(w, k, ev) {
   if (!w.koerper.includes(k)) return; w.koerper.splice(w.koerper.indexOf(k), 1); const stuecke = []; let schutt = 0;
   for (const f of k.fass) { const [x, y, z] = lage(k, ...f); w.zuender.push({ t: 0.05 + chance(w) * 0.2, x, y, z, R: FASS * 0.9, fass: true }); }
-  for (const h of w.herzen) if (h.k === k.id) { heimatlos(w, h, ev, ...lage(k, h.x, h.y, h.z)); }
+  for (const h of w.herzen) if (h.hp > 0) { if (h.k === k.id) heimatlos(w, h, ev, true, ...lage(k, h.x, h.y, h.z)); else if (!h.k && h.teil === k.teil && brocke(w, k) && gestuerzt(w, h.teil)) heimatlos(w, h, ev, true); }
   for (const v of k.vox) {
     const s = brocken(k, v), { x, y, z } = s; stuecke.push(s);
     if (chance(w) < 0.3) {                 // ein Teil bleibt als Schutthaufen liegen

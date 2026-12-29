@@ -54,7 +54,7 @@ export const SAGT = {
   wagen: n => `+${pz(WERT.wagen(n) - 1)} Pulver`, seher: n => `${pz(WERT.seher(n))} der Schüsse zählen nicht mit`, stahl: n => `${pz(WERT.stahl(n))} der Treffer zählen doppelt`, laub: n => `${pz(WERT.laub(n))} der Bolzen und Pfeile gehen zusätzlich fehl`, rosse: n => `${pz(WERT.rosse(n) - 1)} weiter je Nacht`, hemm: n => `setzt in ${pz(WERT.hemm(n))} der Runden aus`,
 };
 export const BAUSTEINE = [
-  ['kammer', 'Fensterlose Kammer', 'Drei davon sind Verstecke des Herzens, in den anderen lagert Pulver. Es wandert zwischen ihnen und meidet jedes, das einmal offen war.'],
+  ['kammer', 'Fensterlose Kammer', 'Drei davon sind Verstecke des Herzens, in den anderen lagert Pulver. Es wandert zwischen ihnen und meidet jedes, das einmal offen war. Stürzt der Turm mit dem Herzen, bleibt ihm nur noch ein Treffer. War es schon verletzt, erlischt es.'],
   ['weich', 'Dach, Holz, Stein', 'Dächer, Holz und Stoff reißen leicht ab. Mauern halten umso besser, je näher sie am Fels stehen.'],
   ['balliste', 'Balliste', 'Schießt auf deine Kisten und zerstört Spezialgeschosse, wenn sie dich sehen kann. Ein Treffer genügt.'],
   ['schuetze', 'Meisterschütze', 'Ab Stufe II. Steht im Holzerker an einem Turm. Trifft er, pendelt die Ladung deines nächsten Schusses schneller.'],

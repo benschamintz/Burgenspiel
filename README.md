@@ -14,8 +14,9 @@ Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln.
 
 - **Ziel:** Das eine Herz der Burg löschen. Drei zufällige Kammern ohne Fenster sind seine Verstecke, in den übrigen lagert Pulver.
   Es zieht etwa alle acht Runden um. Getroffen flieht es sofort in ein geschlossenes Versteck, entdeckt und in Ruhe gelassen nach drei
-  Schüssen. Offene Verstecke meidet es; ist keines mehr übrig, sitzt es fest. Fällt sein Turm, verliert es einen Treffer und flieht.
-  Es hält je nach Ausbaustufe zwei bis vier Treffer aus, ein Schuss kostet höchstens einen. Einschläge in der Nähe verraten es („pocht“).
+  Schüssen. Offene Verstecke meidet es; ist keines mehr übrig, sitzt es fest. Stürzt sein Turm, bleibt ihm
+  nur noch ein Treffer und es flieht; war es schon verletzt, erlischt es. Als gestürzt gilt ein Turm, von dem weniger als die Hälfte steht (`gestuerzt` in `welt.js`).
+  Es hält je nach Ausbaustufe zwei bis vier Treffer aus, ein Schuss kostet höchstens einen (Turmsturz ausgenommen). Einschläge in der Nähe verraten es („pocht“).
 - **Karte:** freie Platzwahl auf allem, was eben genug und zu Fuß erreichbar ist (gepunktet, orange = eine Nacht). Acht benannte
   Aussichtspunkte. Vorab sieht man freie Sichtlinien zu entdeckten Herzen, Entfernung, Höhe und Marschdauer.
 - **Chronik:** steht nur auf der Karte: der letzte Hinweis aufs Herz und die letzte Nachricht, auf breiten Bildschirmen gleich der ganze Verlauf, sonst per Antippen. Beim Zielen erscheinen Nachrichten kurz und verschwinden (`sag` = Nachricht mit Eintrag, `tipp` = flüchtiger Hinweis, `notiz` = nur Eintrag).
