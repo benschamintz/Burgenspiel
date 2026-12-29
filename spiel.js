@@ -326,7 +326,7 @@ function takt(real) {
 let titelbild = false, stumm = false, alt = 0, last = 16, zaehl = 0, fein = 1, angehalten = false;
 function schleife(n) { requestAnimationFrame(schleife); const d = n - alt; alt = n; if (angehalten || titelbild || document.hidden) return; takt(min(0.05, d / 1000));
   last = mix(last, min(d, 100), 0.03); if (++zaehl > 150) { zaehl = 0; if (last > 26 && fein > 0.45) { fein *= 0.72; messe(); } } }      // zu langsam: gröbere Pixel
-function messe() { const r = $('spiel').getBoundingClientRect(); B.groesse(r.width, r.height, fein); spur.style.width = $('bild').style.width; spur.style.height = $('bild').style.height; }
+function messe() { const r = $('spiel').getBoundingClientRect(), d = devicePixelRatio || 1; $('start').style.setProperty('--pz', max(1, Math.floor(min(r.width * 0.88 / 400, max(r.height * 0.15, 57) / 84) * d)) / d); B.groesse(r.width, r.height, fein); spur.style.width = $('bild').style.width; spur.style.height = $('bild').style.height; }
 
 // ---- Eingabe ---------------------------------------------------------------------------------------------
 const zeiger = new Map(); let weg = 0, abstand = 0; const flaeche = $('bild');

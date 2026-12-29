@@ -1,8 +1,8 @@
-# Burgenspiel
+# Mage Raze
 
 Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln. Privates Projekt.
 
-- **`/` – Burgenspiel in 3D:** sieben Burgen mit sieben Magiern, jede in einer eigenen Landschaft, von rund 30 000 Blöcken (Stufe I) bis über 200 000 (Stufe V). Alle wehren sich.
+- **`/` – Mage Raze (Arbeitstitel war Burgenspiel):** sieben Burgen mit sieben Magiern, jede in einer eigenen Landschaft, von rund 30 000 Blöcken (Stufe I) bis über 200 000 (Stufe V). Alle wehren sich.
 - **`/schussprobe` – Schussprobe:** der frühere 2D-Prototyp mit Skillbaum, Geschossarten und Titanenburg (eigene README).
 
 ## Starten und testen
@@ -44,6 +44,7 @@ Ihre Kraft steckt in den Herzen.
 - **Stufe I bis IV:** Es spricht der Burgherr im Wahn (`herr` je Burg, gemeinsame Sätze in `WAHN`), mit Kopfbild und ohne das Spiel anzuhalten.
 - **Stufe V:** Der Magier selbst schwebt über dem höchsten Turm (`setzeMagier` in `bild.js`, Gestalt aus `KOPF`, `LEIB` und `ARME`). Zu Beginn und vor dem letzten Treffer
   gibt es ein Zwiegespräch mit dem Ritter (`auftakt`, `wende`; `zwieAuf` in `spiel.js`), überspringbar. Mit dem letzten Treffer löst er sich auf und ist verbannt.
+- **Schriftzug:** `bilder/schriftzug.png` (248 × 168, freigestellt) und die Runen als zweite Ebene `bilder/runen.png`, die langsam glimmt. Groß im Vorspann, einzeilig auf dem Startbild (Ausschnitte per CSS, `.zeile`).
 - **Titelbild (`vorspann.js`):** Der Ritter sitzt in der Wiese vor der Burg. Links ziehen die Wolken nach links oben, rechts nach rechts oben, Gras und Blumen neigen sich in Böen.
   Beim ersten Start erzählen fünf Sätze die Geschichte und das Bild fährt vom Turm zum Ritter, danach erscheint nur noch das Schlussbild. Auf dem Startbild über „Geschichte“, im Testmodus mit `?vorspann`.
   `bilder/vorspann.png` enthält die Ebenen untereinander, 384 breit: Grundbild ohne Blumen, Wiese ohne Ritter, Wiese mit Blumen, Maske, Himmel.
