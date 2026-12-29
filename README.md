@@ -19,6 +19,7 @@ Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln.
   Es hält je nach Ausbaustufe zwei bis vier Treffer aus, ein Schuss kostet höchstens einen (Turmsturz ausgenommen). Einschläge in der Nähe verraten es („pocht“).
 - **Karte:** freie Platzwahl auf allem, was eben genug und zu Fuß erreichbar ist (gepunktet, orange = eine Nacht). Acht benannte
   Aussichtspunkte. Vorab sieht man freie Sichtlinien zu entdeckten Herzen, Entfernung, Höhe und Marschdauer.
+- **Nach dem Sieg:** „Weiter auf die Burg schießen“ auf der Siegtafel (`tobe` in `spiel.js`): alle eigenen Geschosse und Pulver ohne Ende, keine Gegenwehr, Umziehen ohne Marsch und ohne Reparatur, nichts wird gewertet. „Fertig“ führt zurück zur Bilanz (`ausgetobt`).
 - **Chronik:** steht nur auf der Karte: der letzte Hinweis aufs Herz und die letzte Nachricht, auf breiten Bildschirmen gleich der ganze Verlauf, sonst per Antippen. Beim Zielen erscheinen Nachrichten kurz und verschwinden (`sag` = Nachricht mit Eintrag, `tipp` = flüchtiger Hinweis, `notiz` = nur Eintrag).
 - **Himmelsrichtungen:** Kompassband beim Zielen und Zuschauen, auf der Karte N, O, S, W auf dem runden Kartenrand (`KRANZ`). Holst du die Karte heran, rücken sie ins Bild nach. Floh das Herz aus einem offenen Versteck, zeigt dort ein Pfeil die Richtung.
 - **Marsch:** je weiter, desto mehr Steine mauert die Besatzung nach, höchstens 40 und ein Siebtel des Schadens (`nachbau` in `welt.js`). Geöffnete Kammern bleiben offen, Eingestürztes bleibt liegen.
