@@ -147,12 +147,16 @@ Drei Waffen für das Ende des Spiels: auf dem Übungsplatz frei und unbegrenzt, 
 Stufe V besiegt sind (jede einmal je Belagerung, beim Weiterschießen nach dem Sieg unbegrenzt). Knopf „Urgewalt“ oder
 Taste U öffnet die Karte; dort Waffe wählen, Zone antippen, entfesseln. Sie kosten kein Pulver.
 
-- **Kolosskatapult:** steht hinter dem Lager und schleudert eine gewaltige Steinkugel in hohem Bogen, sie fällt mindestens 65° steil in
+- **Kolosskatapult:** Eine gewaltige Steinkugel fliegt von hinten über das Lager hinweg in hohem Bogen und fällt mindestens 65° steil in
   die Zone. Im Mauerwerk verliert sie die seitliche Fahrt und schlägt sich bis zum Boden durch, danach trifft eine Druckwelle die Nachbarn.
 - **Meteorit:** kommt von links oder rechts, vom Angreifer aus gesehen (steht er im Süden, also aus Westen oder Osten, umschaltbar), mit 40° Einfallswinkel.
   Nur wenn ein Berg im Weg steht, fällt er steiler. Er pflügt sich bis zur Zone durch, explodiert und lässt Glut zurück.
 - **Erdbeben:** sechs Stöße ohne Ziel. Heile Bauteile halten stand; an Breschen lösen sich Randsteine, je größer der Schaden, desto
   mehr, und Angeschlagenes trägt weniger. Die Karte zeigt vorher, wie stark jedes Teil beschädigt ist.
+
+Der Ring auf der Karte zeigt die Einschlagstelle: antippen, ziehen oder mit Pfeiltasten schieben. Im Flug lässt sie sich noch bis zu 35 Blöcke
+weit verschieben (`lenke` in `urgewalt.js`), die Ankunftszeit bleibt gleich. Gezeigt wird alles mit Weitwinkel vom Belagerungsort aus
+(`fernblick` in `spiel.js`), beim Meteoriten steht die Kamera still.
 
 Für das Herz gelten die üblichen Regeln: höchstens ein Treffer je Einsatz, außer beim Turmsturz.
 

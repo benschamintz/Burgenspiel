@@ -18,7 +18,7 @@ const szene = new T.Scene(), boeden = new T.Group(), burg = new T.Group(), stuec
 const lichtKam = new T.OrthographicCamera(-150, 150, 120, -120, 10, 620);
 
 // ---- Gemeinsame Werte aller Materialien -------------------------------------------
-const U = { zeit: { value: 0 }, licht: { value: new T.Vector3(0.5, 0.6, 0.6) }, schatten: { value: null }, zuLicht: { value: new T.Matrix4() }, karte: { value: 0 }, felder: { value: null }, lagerort: { value: new T.Vector3(0, -99, 0) }, blitz: { value: 0 }, land: { value: new T.Vector4(60, 0.7, 0, -99) }, strom: { value: 0 }, lava: { value: 0 }, wehr: { value: new T.Vector3(5, 0, 0) }, wolken: { value: null }, neubau: { value: new T.Vector4(99, 0, 0, 1) }, neuart: { value: new T.Vector4(0, 1, 0, 0) } };      // neubau: Zeit, Fuß, 1/Höhe, Dauer; neuart: Kennung, Glühzeit, Flugweite, 0
+const U = { zeit: { value: 0 }, licht: { value: new T.Vector3(0.5, 0.6, 0.6) }, schatten: { value: null }, zuLicht: { value: new T.Matrix4() }, karte: { value: 0 }, felder: { value: null }, lagerort: { value: new T.Vector3(0, -99, 0) }, blickort: { value: new T.Vector3(1e5, 0, 1e5) }, blitz: { value: 0 }, land: { value: new T.Vector4(60, 0.7, 0, -99) }, strom: { value: 0 }, lava: { value: 0 }, wehr: { value: new T.Vector3(5, 0, 0) }, wolken: { value: null }, neubau: { value: new T.Vector4(99, 0, 0, 1) }, neuart: { value: new T.Vector4(0, 1, 0, 0) } };      // neubau: Zeit, Fuß, 1/Höhe, Dauer; neuart: Kennung, Glühzeit, Flugweite, 0
 const LICHT = `
 uniform vec3 licht; uniform sampler2D schatten; uniform mat4 zuLicht; uniform float zeit, karte, blitz; uniform vec4 land;
 float h1(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -124,12 +124,12 @@ void main(){
 }`);
 // Bewuchs, Häuser und Kleinkram: Rampe und Grundhelligkeit je Ecke, Streuung je Instanz
 const naturMat = mat(`
-attribute vec2 farbe; uniform vec3 lagerort; uniform float karte; varying vec3 wo; varying vec3 rm;
+attribute vec2 farbe; uniform vec3 lagerort, blickort; uniform float karte; varying vec3 wo; varying vec3 rm;
 void main(){ mat4 m = modelMatrix;
   #ifdef USE_INSTANCING
   m = modelMatrix * instanceMatrix;
   #endif
-  vec4 w = m * vec4(position, 1.); vec3 o = m[3].xyz; if (distance(o.xz, lagerort.xz) < 15. || karte > .5 && length(o.xz) > 180.) w.xyz = o - vec3(0., 40., 0.); wo = w.xyz; rm = vec3(farbe, fract(sin(dot(o.xz, vec2(12.99, 78.23))) * 43758.5)); gl_Position = projectionMatrix * viewMatrix * w; }`, `
+  vec4 w = m * vec4(position, 1.); vec3 o = m[3].xyz; if (distance(o.xz, lagerort.xz) < 15. || distance(o.xz, blickort.xz) < 48. || karte > .5 && length(o.xz) > 180.) w.xyz = o - vec3(0., 40., 0.); wo = w.xyz; rm = vec3(farbe, fract(sin(dot(o.xz, vec2(12.99, 78.23))) * 43758.5)); gl_Position = projectionMatrix * viewMatrix * w; }`, `
 varying vec3 wo, rm;
 void main(){ vec3 n = normalize(cross(dFdx(wo), dFdy(wo))); float ramp = floor(rm.x + .5), t = hell(wo, n) * .88 + rm.y + (rm.z - .5) * .14 + (h1(floor(wo * 1.6)) - .5) * .13, glut = 0.; if (ramp == 5.) { glut = 1.; t = rm.y + .12 * sin(zeit * 3. + rm.z * 40.); } else if (wo.y > land.x - 4. + rm.z * 12. && n.y > .3) { ramp = 14.; t = t * .7 + .28; }
   gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., glut, 1.); }`);
@@ -386,22 +386,16 @@ export function setzeKugel(b, zeit) {      // Form und Flugrichtung des Geschoss
   if (b.art === 'kraehe') for (const f of formen.kraehe.children) if (f.name) f.rotation.z = sin(zeit * 13) * 0.7 * (f.name === 'l' ? -1 : 1);
 }
 
-// ---- Urgewalten: Steinkugel, Meteorit und das Kolosskatapult hinter dem Lager ------------------------------
-const gewalt = new T.Group(), wurfwerk = new T.Group(), wurfarm = new T.Group(), ARM = 15.2; let steinkugel = null, komet = null;
+// ---- Urgewalten: Steinkugel und Meteorit ------------------------------
+const gewalt = new T.Group(); let steinkugel = null, komet = null;
 function gewaltAn() {
   if (steinkugel) return; const rund = (r, n, k = 7) => new T.LatheGeometry(Array.from({ length: k }, (_, i) => new T.Vector2(sin(i / (k - 1) * PI) * r, -cos(i / (k - 1) * PI) * r)), n);
   steinkugel = new T.Group(); steinkugel.add(teil(rund(6.5, 12, 9), R.stein, 0.34)); for (const [rx, ry] of [[0, 0], [PI / 2, 0], [0, PI / 2]]) steinkugel.add(teil(new T.TorusGeometry(6.45, 0.55, 5, 18), R.eisen, 0.12, 0, 0, 0, rx, ry));
   komet = new T.Group(); komet.add(teil(rund(4.6, 7, 6), R.fels, 0.06)); for (let i = 0; i < 16; i++) { const y = 1 - (i + 0.5) / 8, r = Math.sqrt(1 - y * y), a = i * 2.4; komet.add(teil(new T.BoxGeometry(2.2, 2.2, 2.2), i % 3 ? R.licht : R.akzent, i % 3 ? 0.75 : 0.6, cos(a) * r * 3.7, y * 3.7, sin(a) * r * 3.7, a, a * 2)); }
   gewalt.add(steinkugel, komet); gewalt.visible = false; szene.add(gewalt);
-  const balken = (l, d, x, y, z, rx = 0, ry = 0, p = 0.1) => teil(new T.BoxGeometry(d, d, l), R.holz, p, x, y, z, rx, ry); for (const s of [-1, 1]) { wurfwerk.add(balken(30, 1.8, s * 8, 1, 0), balken(24, 1.5, s * 8, 10.5, 5.6, 1.08, 0, 0.18), balken(24, 1.5, s * 8, 10.5, -5.6, -1.08, 0, 0.05), balken(14, 1, s * 8, 8, 0, 0, 0, 0.14)); for (const z of [-13, 13]) wurfwerk.add(teil(new T.CylinderGeometry(2.6, 2.6, 1.4, 10), R.holz, 0.2, s * 9.8, 2.4, z, 0, 0, PI / 2), teil(new T.CylinderGeometry(0.8, 0.8, 1.8, 7), R.bronze, 0.3, s * 9.9, 2.4, z, 0, 0, PI / 2)); }
-  for (const z of [-13, 0, 13]) wurfwerk.add(balken(18, 1.6, 0, 1, z, 0, PI / 2)); wurfwerk.add(teil(new T.CylinderGeometry(0.9, 0.9, 19, 8), R.eisen, 0.2, 0, 20, 0, 0, 0, PI / 2));
-  wurfarm.position.y = 20; wurfarm.add(balken(ARM + 9, 1.7, 0, 0, ARM / 2 - 4.5, 0, 0, 0.22), teil(new T.BoxGeometry(8, 8, 7), R.eisen, 0.08, 0, -3.5, -9), teil(new T.BoxGeometry(8.6, 1.2, 7.6), R.bronze, 0.3, 0, -1, -9)); for (const z of [3, 8, 13]) wurfarm.add(teil(new T.BoxGeometry(2.2, 2.2, 0.8), R.bronze, 0.25, 0, 0, z)); wurfwerk.add(wurfarm); wurfwerk.visible = false; szene.add(wurfwerk);
 }
-// t = Sekunden seit dem Lösen der Sperre, dauer = bis die Kugel fliegt. Gibt die Spitze des Arms zurück, dort liegt sie so lange.
-export function setzeKoloss(o, t = 0, dauer = 1) {
-  if (!o) { wurfwerk.visible = false; return null; } gewaltAn(); const k = min(1, t / dauer), los = 1.166, a = k < 1 ? -0.9 + (los + 0.9) * k * k * k : los + 0.75 * (1 - Math.exp(-(t - dauer) * 5) * cos((t - dauer) * 4));
-  wurfwerk.visible = true; wurfwerk.position.set(o.x, o.y, o.z); wurfwerk.rotation.y = -o.yaw; wurfarm.rotation.x = -a; const h = cos(a) * ARM; return [o.x - sin(o.yaw) * h, o.y + 20 + sin(a) * ARM, o.z + cos(o.yaw) * h];
-}
+// Rund um die feste Kamera der Urgewalten verschwinden Bäume und Felsnadeln, damit die Burg frei zu sehen ist
+export function freiUm(p) { U.blickort.value.set(p ? p[0] : 1e5, 0, p ? p[2] : 1e5); }
 export function setzeGewalt(b, zeit) { if (!b || b.art === 'beben') { gewalt.visible = false; return; } gewaltAn(); gewalt.visible = true; steinkugel.visible = b.art === 'koloss'; komet.visible = b.art === 'meteor'; gewalt.position.set(b.x, b.y, b.z); gewalt.rotation.set(zeit * (b.art === 'koloss' ? 1.6 : 5), zeit * 0.7, 0); }
 
 // ---- Gegenwehr: Bolzen, Blitz, Strahl, steigendes Wasser -----------------------------------------------

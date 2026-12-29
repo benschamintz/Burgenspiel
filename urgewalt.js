@@ -2,35 +2,33 @@
 import * as W from './welt.js';
 
 export const URGEWALT = {
-  koloss: { name: 'Kolosskatapult', kurz: 'Koloss', icon: '3c7effffffff7e3c', farbe: '#e0b25a', text: 'Eine Steinkugel, größer als deine Kanone, steigt hinter dir auf und stürzt steil von oben auf die Zone. Sie schlägt sich durch alle Stockwerke.' },
+  koloss: { name: 'Kolosskatapult', kurz: 'Koloss', icon: '3c7effffffff7e3c', farbe: '#e0b25a', text: 'Eine Steinkugel, viel größer als deine Kanone, fliegt über dich hinweg und stürzt steil von oben auf die Zone. Sie schlägt sich durch alle Stockwerke.' },
   meteor: { name: 'Meteorit', icon: '030f3c7cfefe7c38', farbe: '#f0906a', text: 'Kommt flach von der Seite, pflügt sich durch alles auf seinem Weg und explodiert in der Zone.' },
   beben: { name: 'Erdbeben', icon: '0810207f04081010', farbe: '#c28d57', text: 'Erschüttert die ganze Burg. Heile Mauern halten stand, aber jede Bresche reißt weiter auf, und was schon wankt, stürzt ein.' },
 };
-export const WINKEL = 40, AUSHOLEN = 1.5, ZONE = { koloss: 10, meteor: 11 };
+export const WINKEL = 40, AUSHOLEN = 0.8, LENKBAR = 35, ZONE = { koloss: 10, meteor: 11 };
 const STEIL = 2.25, RAD = Math.PI / 180, lang = (x, z) => Math.hypot(x, z) || 1;
 
 // Höchster fester Punkt über x, z
 export function oben(w, x, z) { const g = W.flaeche(w, x, z); for (let y = W.Y0 + W.NY - 1; y > g; y--) if (W.fest(w, x, y, z)) return y + 1; return g; }
-// Wo das Kolosskatapult steht: hinter dem Lager, von der Burg aus gesehen
-export function kolossOrt(w, s) {          // möglichst eben und auf Höhe des Lagers
-  const a0 = Math.atan2(s.x, s.z), h0 = W.boden(w, s.x, s.z); let best = null; for (const r of [28, 34, 42]) for (const d of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
-    const x = s.x + Math.sin(a0 + d) * r, z = s.z + Math.cos(a0 + d) * r, y = W.flaeche(w, x, z); let rau = 0; for (let i = 0; i < 8; i++) rau = Math.max(rau, Math.abs(W.flaeche(w, x + Math.sin(i * 0.785) * 13, z + Math.cos(i * 0.785) * 13) - y));
-    const n = Math.abs(y - h0) * 0.6 + Math.max(0, h0 - y) * 0.6 + rau + Math.abs(d) * 3 + r * 0.1; if (!best || n < best.n) best = { n, x, y, z };
-  } const { x, y, z } = best; return { x, y, z, yaw: Math.atan2(-x, z) };
-}
-
 // Steinkugel: hoher Bogen von der Angreiferseite, fällt mindestens 65° steil in die Zone
 export function koloss(w, s, x, z) {
-  const o = kolossOrt(w, s), von = [o.x - Math.sin(o.yaw) * 6, o.y + 34, o.z + Math.cos(o.yaw) * 6], y = oben(w, x, z), T = 3.7, D = Math.hypot(x - von[0], z - von[2]), v = D / T, g = 2 * (y - von[1] + STEIL * D) / (T * T);
-  return { gewalt: true, art: 'koloss', x: von[0], y: von[1], z: von[2], vx: (x - von[0]) / T, vz: (z - von[2]) / T, vy: g * T - STEIL * v, g, r: 6.5, druck: 10.5, kraft: 1, wucht: 16000, ziel: [x, y, z], warte: AUSHOLEN, t: 0, fertig: false };
+  const k = 1 + 42 / lang(s.x, s.z), von = [s.x * k, W.boden(w, s.x, s.z) + 18, s.z * k], y = oben(w, x, z), T = 3.7, D = Math.hypot(x - von[0], z - von[2]), v = D / T, g = 2 * (y - von[1] + STEIL * D) / (T * T);
+  return { gewalt: true, art: 'koloss', x: von[0], y: von[1], z: von[2], vx: (x - von[0]) / T, vz: (z - von[2]) / T, vy: g * T - STEIL * v, g, r: 6.5, druck: 10.5, kraft: 1, wucht: 16000, ziel: [x, y, z], mitte: [x, z], dauer: T, warte: AUSHOLEN, t: 0, fertig: false };
 }
+const tief = (w, x, z) => Math.min(oben(w, x, z), W.boden(w, x, z) + 30);      // der Meteorit zielt in die Burg hinein, nicht auf die Turmspitze
 // Meteorit: seite 1 = von rechts, -1 = von links, vom Angreifer aus gesehen. Nur wenn ein Berg im Weg steht, fällt er steiler.
 export function meteor(w, s, x, z, seite = 1) {
-  const l = lang(s.x, s.z), dx = -s.z / l * -seite, dz = s.x / l * -seite, y = Math.min(oben(w, x, z), W.boden(w, x, z) + 30), weit = 250; let a = WINKEL;      // dx, dz = Flugrichtung
+  const l = lang(s.x, s.z), dx = -s.z / l * -seite, dz = s.x / l * -seite, y = tief(w, x, z), weit = 250; let a = WINKEL;      // dx, dz = Flugrichtung
   const frei = a => { for (let t = 70; t < weit; t += 5) if (y + t * Math.tan(a * RAD) < W.flaeche(w, x - dx * t, z - dz * t) + 6) return false; return true; }; while (a < 60 && !frei(a)) a += 2;
-  const v = 125, h = weit * Math.tan(a * RAD); return { gewalt: true, art: 'meteor', winkel: a, x: x - dx * weit, y: y + h, z: z - dz * weit, vx: dx * v * Math.cos(a * RAD), vy: -v * Math.sin(a * RAD), vz: dz * v * Math.cos(a * RAD), g: 0, r: 4.4, kraft: 1, wucht: 3600, ziel: [x, y, z], t: 0, fertig: false };
+  const v = 105, h = weit * Math.tan(a * RAD); return { gewalt: true, art: 'meteor', winkel: a, x: x - dx * weit, y: y + h, z: z - dz * weit, vx: dx * v * Math.cos(a * RAD), vy: -v * Math.sin(a * RAD), vz: dz * v * Math.cos(a * RAD), g: 0, r: 4.4, kraft: 1, wucht: 3600, ziel: [x, y, z], mitte: [x, z], dauer: weit / (v * Math.cos(a * RAD)), t: 0, fertig: false };
 }
 export const himmelsrichtung = (s, seite) => { const l = lang(s.x, s.z); return Math.atan2(-s.z / l * seite, -s.x / l * seite); };      // woher er kommt, 0 = Norden
+// Im Flug nachlenken: Die Zone wandert um dx, dz (höchstens LENKBAR weit), die Bahn biegt sich so, dass die Ankunftszeit bleibt
+export function lenke(w, b, dx, dz) {
+  const rest = b.dauer - b.t; if (!b.ziel || b.drin || b.fertig || rest < 0.3) return false; let x = b.ziel[0] + dx, z = b.ziel[2] + dz; const l = Math.hypot(x - b.mitte[0], z - b.mitte[1]); if (l > LENKBAR) { x = b.mitte[0] + (x - b.mitte[0]) / l * LENKBAR; z = b.mitte[1] + (z - b.mitte[1]) / l * LENKBAR; }
+  const y = b.art === 'meteor' ? tief(w, x, z) : oben(w, x, z); b.ziel = [x, y, z]; b.vx = (x - b.x) / rest; b.vz = (z - b.z) / rest; b.vy = (y - b.y) / rest + b.g * rest / 2; return true;
+}
 export const beben = () => ({ gewalt: true, art: 'beben', x: 0, y: 40, z: 0, vx: 0, vy: 0, vz: 0, puls: 0, kraft: 1, t: 0, fertig: false });
 
 export const HEIL = 0.06, PULSE = 6;
@@ -58,7 +56,7 @@ export function flieg(w, b, dt, ev) {
     if (b.drin && b.druck) { const q = Math.exp(-h * 5); b.vx *= q; b.vz *= q; }      // Mauerwerk nimmt dem Koloss die seitliche Fahrt, das Gewicht zieht ihn weiter nach unten
     if (b.drin) { b.weg = (b.weg || 0) + v * h; if (b.weg > (b.druck ? 3 : 1.6)) { b.weg = 0; const m = W.spreng(w, b.x, b.y, b.z, b.druck || b.r, ev, 2, true, true); b.wucht -= m; if (m) ev.push({ t: 'pfluegt', art: b.art, x: b.x, y: b.y, z: b.z }); } }
     const vorbei = b.art === 'meteor' && b.drin && (b.x - b.ziel[0]) * b.vx + (b.z - b.ziel[2]) * b.vz > 0; if (!grund && b.wucht > 0 && !vorbei && b.y > -60) continue;
-    b.fertig = true; const met = b.art === 'meteor', R = met ? 10.5 : 15; w.einschlag ||= [b.x, b.y, b.z]; ev.push({ t: 'einschlag', art: b.art, x: b.x, y: b.y, z: b.z, R }); W.spreng(w, b.x, b.y, b.z, R, ev, 2, true); if (met) { const u = [b.vx / v, b.vz / v]; for (const [q, s] of [[7, 5], [7, -5], [13, 0]]) w.zuender.push({ t: 0.18 + W.chance(w) * 0.4, x: b.x + u[0] * q - u[1] * s, y: b.y + 2, z: b.z + u[1] * q + u[0] * s, R: 5 }); glut(w, b, R); } else welle(w, b); W.statik(w, ev);
+    b.fertig = true; const met = b.art === 'meteor', R = met ? 14 : 15; w.einschlag ||= [b.x, b.y, b.z]; ev.push({ t: 'einschlag', art: b.art, x: b.x, y: b.y, z: b.z, R }); W.spreng(w, b.x, b.y, b.z, R, ev, 2, true); if (met) { const u = [b.vx / v, b.vz / v]; for (const [q, s] of [[8, 8], [8, -8], [16, 0], [2, 13], [2, -13]]) w.zuender.push({ t: 0.18 + W.chance(w) * 0.4, x: b.x + u[0] * q - u[1] * s, y: b.y + 2, z: b.z + u[1] * q + u[0] * s, R: 7 }); glut(w, b, R); } else welle(w, b); W.statik(w, ev);
   }
 }
 const FUEHLER = [[0, 0, 0], [0, -1, 0], [0.7, -0.7, 0], [-0.7, -0.7, 0], [0, -0.7, 0.7], [0, -0.7, -0.7], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
