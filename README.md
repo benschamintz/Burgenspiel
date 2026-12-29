@@ -18,7 +18,7 @@ Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln.
   Es hält je nach Ausbaustufe zwei bis vier Treffer aus, ein Schuss kostet höchstens einen. Einschläge in der Nähe verraten es („pocht“).
 - **Karte:** freie Platzwahl auf allem, was eben genug und zu Fuß erreichbar ist (gepunktet, orange = eine Nacht). Acht benannte
   Aussichtspunkte. Vorab sieht man freie Sichtlinien zu entdeckten Herzen, Entfernung, Höhe und Marschdauer.
-- **Marsch:** je weiter, desto mehr Steine mauert die Besatzung nach. Eingestürztes bleibt liegen.
+- **Marsch:** je weiter, desto mehr Steine mauert die Besatzung nach, höchstens 40 und ein Siebtel des Schadens (`nachbau` in `welt.js`). Geöffnete Kammern bleiben offen, Eingestürztes bleibt liegen.
 - **Schuss:** Feuer halten lädt Pulver (Pegel steigt und fällt), loslassen schießt. Das Kreuz zeigt den
   Einschlag bei voller Ladung, die drei Striche darunter ¾, ½ und ¼ (ohne Wind gerechnet), dazu der letzte Einschlag. Der Wind weht überall gleich und dreht nur langsam (Pfeil und Stärke in der Kopfzeile, auch an Fahnen und Rauch zu sehen).
 - **Statik:** Jedes Bauteil wird Schicht für Schicht geprüft: Restmauer und Lage des Schwerpunkts. Zu schwach heißt Bruch,
@@ -88,10 +88,10 @@ kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 - **Burgen in fünf Ausbaustufen:** Stufe I ist ein kleiner Kern mit einer Balliste. Nach jedem Sieg steht die Burg größer wieder da: neue Türme und
   Mauern, höhere Türme, mehr Quader und Ballisten, ab Stufe III die Spezialwaffe. Baustellen und Palisaden zeigen, was als Nächstes kommt
   (`ab` an den Bauteilen in `burgen.js`). Alle sechs Burgen sind von Anfang an auf Stufe I offen.
-- **Das Herz verrät sich durch Nebel:** Ist seine Kammer offen, quillt Nebel in der Farbe des Herzens durch jedes Loch nach draußen (`lichtwege` in
+- **Das Herz verrät sich durch Nebel:** Ist seine Kammer offen, steigt aus jedem Loch eine dünne Nebelfahne in der Farbe des Herzens auf (`lichtwege` in
   `welt.js`, `nebelAus` in `bild.js`). Knapp daneben kommen nur dünne Schwaden, eine leere Kammer stößt grauen Staub aus.
 - **Grundausstattung:** Bombarde, Lichtlanze und Kettenkugel gibt es von Beginn an, dazu zwei freie Punkte (`ANFANG` in `arsenal.js`).
-- **Ballisten** (`balliste.js`) sind bewegliche Modelle auf einem Podest, keine Blöcke: Sie drehen sich zur Stellung, spannen bis zum Schuss (glühende
+- **Ballisten** (`balliste.js`) sind kleine bewegliche Modelle aus wenigen groben Formen: Sie drehen sich zur Stellung, spannen bis zum Schuss (glühende
   Spitze = schießt als Nächstes) und zerspringen bei einem Treffer. Wo keine Mauer frei ist, steht eine eigene Bastion (`b.bastion` in `burgen.js`).
 - **Der Burghügel wächst mit:** Auf kleinen Stufen fällt das Gelände rund um das Mauerwerk zu einem bewachsenen Hang ab (`grundriss` in `welt.js`,
   `huegel` in `burgen.js`). Erst Stufe V hat die volle Plattform.
@@ -115,7 +115,7 @@ kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 | `bild.js` | Three.js-Darstellung. Zwischenbild aus Helligkeit + Farbrampe, zum Schluss auf die Palette gerastert. |
 | `spiel.js` | Ablauf, Kamera, Karte, Eingabe. |
 | `stil.js` | Farbstimmungen, Filmkorn. |
-| `sound.js`, `musik/` | Effekte und ruhiger Grundklang im Code erzeugt, dazu fünf Musikstücke als MP3. Knopf „Musik“: ruhig (Stücke nur auf Startbild und am Ende), Stücke (überall, je nach Lage), aus. Die MP3s liegen nicht im Repo, solange es öffentlich ist; fehlen sie, bleibt nur der Grundklang. |
+| `sound.js`, `musik/` | Effekte und ruhiger Grundklang im Code erzeugt, dazu fünf Musikstücke als MP3. Knopf „Musik“: ruhig (Stücke nur auf Startbild und am Ende), Stücke (überall, je nach Lage), aus. Die Stücke sind KI-generiert; fehlen sie, bleibt nur der Grundklang. |
 | `lib/three.js` | Three.js r188, zusammengepackt (MIT, siehe `lib/three-LICENSE.txt`). |
 | `test.mjs` | Regeln über mehrere Gelände, danach Bots mit verschiedener Zielgenauigkeit. |
 

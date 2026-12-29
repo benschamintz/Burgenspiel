@@ -193,7 +193,8 @@ const schwund = (t, y) => (t.ranke ? 1 - t.ranke.k * Math.max(0, 1 - Math.abs(y 
 // Das Herz: Es gibt nur eines. Es wandert zwischen drei Verstecken und meidet jedes, das einmal offen war.
 const STRAHLEN = Array.from({ length: 260 }, (_, i) => { const y = 1 - (i + 0.5) / 130, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
 // Lichtstrahlen des Herzens: jede Richtung, die durch ein Loch nach draußen führt, mit ihrer freien Länge
-export function lichtwege(w, h, weit = 44) { const l = []; for (const [a, b, c] of STRAHLEN) { let t = 1.4; while (t < weit && !fest(w, h.x + a * t, h.y + b * t, h.z + c * t) && h.y + b * t > boden(w, h.x + a * t, h.z + c * t)) t += 0.6; if (t >= 12) l.push([a, b, c, t]); } return l; }
+export function lichtwege(w, h, weit = 44) { const l = []; for (const [a, b, c] of STRAHLEN) { let t = 1.4; while (t < weit && !fest(w, h.x + a * t, h.y + b * t, h.z + c * t) && h.y + b * t > boden(w, h.x + a * t, h.z + c * t)) t += 0.6; if (t < 12) continue;
+  let aus = 5; for (let s = 5; s < 15; s++) for (const [u, v, q] of [[2.5, 0, 0], [-2.5, 0, 0], [0, 2.5, 0], [0, -2.5, 0], [0, 0, 2.5], [0, 0, -2.5]]) if (fest(w, h.x + a * s + u, h.y + b * s + v, h.z + c * s + q)) aus = s + 1; l.push([a, b, c, t, aus]); } return l; }      // aus = Abstand, ab dem der Strahl die Mauer hinter sich hat
 export function offenesHerz(w, h) { let n = 0; for (const [a, b, c] of STRAHLEN) { let frei = true; for (let t = 1.4; t < 12; t += 0.6) if (fest(w, h.x + a * t, h.y + b * t, h.z + c * t)) { frei = false; break; } if (frei) n++; } return n > 3; }
 const mauern = (w, h) => { let n = 0; feld(w, h.x, h.y, h.z, 7, 7, 7, () => { n++; }); return n; };
 export const zuflucht = w => { const h = w.herzen[0]; return h ? w.verstecke.filter((v, i) => i !== h.ort && !v.offen) : []; };
@@ -361,8 +362,11 @@ function zerschelle(w, k, ev) {
 }
 // Während eines Lagerwechsels mauert die Besatzung Breschen zu, solange das Bauteil noch steht
 const FLICK = new Set([M.stein, M.hell, M.dach, M.holz, M.licht, M.dunkel, M.prunk, M.quader, M.platte, M.schluss, M.eisen]);
+// Wie viele Steine ein Marsch kostet: höchstens ein Siebtel des Schadens und nie mehr als 40, also etwa ein Einschussloch
+export function nachbau(w, kosten) { let fehlt = 0; for (let i = 0; i < w.m.length; i++) if (!w.m[i] && FLICK.has(w.ur[i])) fehlt++; return Math.round(Math.min(40, kosten * 0.2, fehlt / 7) * WERT.graeber(rang(w, 'graeber'))); }
 export function flicke(w, n) {
-  let da = 0; for (let r = 0; r < 6 && da < n; r++) { const l = []; for (let i = 0; i < w.m.length; i++) if (!w.m[i] && FLICK.has(w.ur[i])) { const [x, y, z] = ort(i); if (fest(w, x, y - 1, z) && w.m[idx(x, y - 1, z)] !== M.schutt && (fest(w, x + 1, y, z) || fest(w, x - 1, y, z) || fest(w, x, y, z + 1) || fest(w, x, y, z - 1))) l.push(i); } if (!l.length) break; for (const i of l) { if (da >= n) break; w.m[i] = [M.dach, M.holz, M.hell].includes(w.ur[i]) ? w.ur[i] : M.stein; w.p[i] = w.urp[i]; const [x, y, z] = ort(i); beruehrt(w, x, y, z); da++; } }
+  const offen = w.verstecke.filter(v => v.offen);      // einmal geöffnete Kammern bleiben offen
+  let da = 0; for (let r = 0; r < 6 && da < n; r++) { const l = []; for (let i = 0; i < w.m.length; i++) if (!w.m[i] && FLICK.has(w.ur[i])) { const [x, y, z] = ort(i); if (!offen.some(v => Math.hypot(v.x - x, v.y - y, v.z - z) < 11) && fest(w, x, y - 1, z) && w.m[idx(x, y - 1, z)] !== M.schutt && (fest(w, x + 1, y, z) || fest(w, x - 1, y, z) || fest(w, x, y, z + 1) || fest(w, x, y, z - 1))) l.push(i); } if (!l.length) break; for (const i of l) { if (da >= n) break; w.m[i] = [M.dach, M.holz, M.hell].includes(w.ur[i]) ? w.ur[i] : M.stein; w.p[i] = w.urp[i]; const [x, y, z] = ort(i); beruehrt(w, x, y, z); da++; } }
   return da;
 }
 

@@ -317,13 +317,13 @@ const scheibe = new T.PlaneGeometry(2, 2); scheibe.setAttribute('q', new T.Insta
 const zuf = (a, b) => a + Math.random() * (b - a);
 export function stueck(x, y, z, vx, vy, vz, k, g = 1, leben = 5) { if (tr.length >= TRN) tr.splice(floor(Math.random() * 300), 1); tr.push({ x, y, z, vx, vy, vz, r: RAMPE[k] ?? k, p: k === M.licht || k === M.herz ? 0.8 : zuf(-0.05, 0.12), g, l: zuf(0.5, 1) * leben, a: zuf(0, 6), w: zuf(-7, 7), ax: zuf(-1, 1), az: zuf(-1, 1) }); }
 // Nebelschwaden des Herzens auf einem Weg [Richtung, Länge] durch ein Loch nach draußen
-export function nebelAus(h, [a, b, c], wucht = 1) { const t = zuf(5, 13), v = zuf(4, 11) * wucht; qualm(h.x + a * t, h.y + b * t, h.z + c * t, zuf(1.5, 3), zuf(3, 6), zuf(0.55, 0.95), R.herz, a * v + zuf(-1.6, 1.6), b * v + zuf(-1.8, 1.4), c * v + zuf(-1.6, 1.6), 2.2, zuf(0.4, 0.75)); }
+export function nebelAus(h, [a, b, c, , aus = 6], wucht = 1) { const t = aus + zuf(0, 2.5), v = zuf(5, 9) * wucht; qualm(h.x + a * t, h.y + b * t + 0.8, h.z + c * t, zuf(0.6, 1.2), zuf(3.4, 5.4), zuf(0.6, 0.95), R.herz, a * v + zuf(-0.7, 0.7), b * v + zuf(4.5, 7.5), c * v + zuf(-0.7, 0.7), 1.9, zuf(0.32, 0.5)); }
 export function qualm(x, y, z, r, leben, ton = 0.5, ramp = R.nebel, vx = 0, vy = 2, vz = 0, wachs = 1.2, dicht = 1) { if (ra.length >= RAN) ra.shift(); ra.push({ x, y, z, r, l: leben, L: leben, ton, ramp, vx, vy, vz, wachs, dicht }); }
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3();
 export function teilchen(dt) {
   for (let i = tr.length - 1; i >= 0; i--) { const p = tr[i]; p.l -= dt; p.vy -= 26 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.a += p.w * dt; const g = W.boden(welt, p.x, p.z) + p.g * 0.4; if (p.y < g) { p.y = g; if (p.vy < -6) { p.vy *= -0.28; p.vx *= 0.55; p.vz *= 0.55; p.w *= 0.5; } else { p.vx = p.vz = p.vy = p.w = 0; } } if (p.l < 0) { tr[i] = tr.at(-1); tr.pop(); } }
   const a = wuerfel.attributes.rampe; tr.forEach((p, i) => { _q.setFromAxisAngle(_p.set(p.ax, 0.5, p.az).normalize(), p.a); _m.compose(_p.set(p.x, p.y, p.z), _q, _s.setScalar(p.g * min(1, p.l * 2.5))); truemmer.setMatrixAt(i, _m); a.setXY(i, p.r, p.p); }); truemmer.count = tr.length; truemmer.instanceMatrix.needsUpdate = a.needsUpdate = true;
-  for (let i = ra.length - 1; i >= 0; i--) { const p = ra[i], w = W.windBei(welt, p.y); p.l -= dt; p.x += (p.vx + w.x * 9) * dt; p.y += p.vy * dt; p.z += (p.vz + w.z * 9) * dt; p.vx *= 1 - dt * 1.6; p.vz *= 1 - dt * 1.6; p.vy *= 1 - dt * 0.9; if (p.l < 0) ra.splice(i, 1); }
+  for (let i = ra.length - 1; i >= 0; i--) { const p = ra[i], w = W.windBei(welt, p.y); p.l -= dt; const f = p.ramp === R.herz ? 2 : 9; p.x += (p.vx + w.x * f) * dt; p.y += p.vy * dt; p.z += (p.vz + w.z * f) * dt; p.vx *= 1 - dt * 1.6; p.vz *= 1 - dt * 1.6; p.vy *= 1 - dt * 0.9; if (p.l < 0) ra.splice(i, 1); }
   const q = scheibe.attributes.q; ra.forEach((p, i) => { const t = 1 - p.l / p.L; _m.makeTranslation(p.x, p.y, p.z); rauch.setMatrixAt(i, _m); q.setXYZW(i, p.r * (0.5 + p.wachs * Math.sqrt(t)), min(1, (1 - t) * 1.6) * p.dicht, p.ton * (1 - t * 0.35), p.ramp); }); rauch.count = ra.length; rauch.instanceMatrix.needsUpdate = q.needsUpdate = true;
 }
 // Herzen: schweben pochend in ihrer Kammer. Zu sehen sind sie erst, wenn die Mauer offen ist.
@@ -333,8 +333,8 @@ function baueHerz() { const g = new T.Group(), u = 0.44, bau = (r, h, s, d) => {
 export function setzeHerzen(zeit, dt = 0.016) {
   // Farbiger Nebel quillt im Herzschlag durch die Löcher der offenen Kammer, sinkt ab und zieht mit dem Wind davon. Die Steine behalten ihre Farbe.
   const h0 = welt.herzen[0], lebt = h0 && h0.hp > 0 && !h0.k; if (!lebt || !h0.entdeckt) { wege = []; wegeAlt = -1; } else if (abs(zeit - wegeAlt) > 0.25) { wegeAlt = zeit; wege = W.lichtwege(welt, h0); }
-  if (wege.length) for (schwall = min(5, schwall + dt * (22 + 30 * max(0, sin(zeit * 5.2)))); schwall > 1; schwall--) nebelAus(h0, wege[floor(Math.random() * wege.length)]);
-  else if (lebt && h0.nah && Math.random() < dt * 3) qualm(h0.nah[0], h0.nah[1], h0.nah[2], zuf(0.8, 1.6), zuf(1.6, 2.8), 0.55, R.herz, zuf(-1.5, 1.5), zuf(0, 1.6), zuf(-1.5, 1.5), 1.6, 0.35);
+  if (wege.length) for (schwall = min(5, schwall + dt * (7 + 9 * max(0, sin(zeit * 5.2)))); schwall > 1; schwall--) nebelAus(h0, wege[floor(Math.random() * wege.length)]);
+  else if (lebt && h0.nah && Math.random() < dt * 2) qualm(h0.nah[0], h0.nah[1], h0.nah[2], zuf(0.6, 1.2), zuf(1.4, 2.4), 0.55, R.herz, zuf(-1.5, 1.5), zuf(0, 1.6), zuf(-1.5, 1.5), 1.6, 0.35);
   while (herzNetze.length < 3) { const g = baueHerz(); szene.add(g); herzNetze.push(g); }
   herzNetze.forEach((g, i) => {
     const h = welt.herzen[i], k = h?.k && welt.koerper.find(k => k.id === h.k), an = h && h.hp > 0 && (!h.k || k); g.visible = !!an; if (!an) return; const [x, y, z] = k ? W.lage(k, h.x, h.y, h.z) : [h.x, h.y, h.z], p = 1 + 0.14 * Math.max(0, sin(zeit * 5.2)) ** 3;
@@ -357,13 +357,13 @@ export function setzeKugel(b, zeit) {      // Form und Flugrichtung des Geschoss
 const bolzen = new T.Group(), strahler = new T.Group(); const LADUNG = { drache: 5, dornen: 11, sturm: 12, flut: 0, spiegel: 5, riese: 5 };
 // Ballisten bewegen; fällt eine, fliegen Arme, Bretter und Beschläge davon
 export function setzeBallisten(ort, dt, zeit, wartet, scharf) {
-  if (G.bewege(welt, ort, dt, zeit, wartet, scharf, a => { const [x, y, z] = a.b.q.fuss; for (let i = 0; i < 34; i++) stueck(x + zuf(-4, 4), y + zuf(3, 8), z + zuf(-4, 4), zuf(-13, 13), zuf(3, 17), zuf(-13, 13), i % 3 ? M.holz : i % 2 ? M.gold : M.stoff, zuf(0.4, 1.3), 6); for (let i = 0; i < 6; i++) qualm(x, y + 5, z, zuf(1.5, 3), zuf(0.8, 1.6), 0.5, R.nebel, zuf(-6, 6), zuf(1, 5), zuf(-6, 6)); })) schattenAlt = true;
+  if (G.bewege(welt, ort, dt, zeit, wartet, scharf, a => { const [x, y, z] = a.b.q.fuss; for (let i = 0; i < 18; i++) stueck(x + zuf(-2, 2), y + zuf(2, 5), z + zuf(-2, 2), zuf(-11, 11), zuf(3, 15), zuf(-11, 11), i % 4 ? M.holz : M.stoff, zuf(0.35, 0.9), 6); for (let i = 0; i < 4; i++) qualm(x, y + 3, z, zuf(1, 2), zuf(0.8, 1.6), 0.5, R.nebel, zuf(-6, 6), zuf(1, 5), zuf(-6, 6)); })) schattenAlt = true;
 }
 export const ballisteSchiesst = G.schuss;
 export function setzeWehr(art, ladung, warnt) { U.wehr.value.set(LADUNG[art] ?? 5, ladung, warnt ? 1 : 0); }
 export function setzeBolzen(p, d) {
   if (!bolzen.parent) { bolzen.add(teil(new T.CylinderGeometry(0.22, 0.22, 7, 6), R.holz, 0.25, 0, 0, 0, PI / 2), teil(new T.ConeGeometry(0.7, 2, 5), R.eisen, 0.3, 0, 0, -4.2, -PI / 2), teil(new T.BoxGeometry(1.8, 0.14, 1.6), R.robe, 0.3, 0, 0, 3), teil(new T.BoxGeometry(0.14, 1.8, 1.6), R.robe, 0.3, 0, 0, 3)); szene.add(bolzen); }
-  bolzen.visible = !!p; if (!p) return; bolzen.position.set(...p); bolzen.rotation.order = 'YXZ'; bolzen.rotation.set(Math.atan2(d[1], hypot(d[0], d[2])), Math.atan2(-d[0], -d[2]), 0);
+  bolzen.visible = !!p; if (!p) return; bolzen.scale.setScalar(0.65); bolzen.position.set(...p); bolzen.rotation.order = 'YXZ'; bolzen.rotation.set(Math.atan2(d[1], hypot(d[0], d[2])), Math.atan2(-d[0], -d[2]), 0);
 }
 export function setzeStrahl(von, bis, dick, ramp, zacken = 0) {      // gerader Strahl oder gezackter Blitz aus Stäben
   while (strahler.children.length < 12) strahler.add(teil(new T.CylinderGeometry(1, 1, 1, 5), ramp, 0.9)); if (!strahler.parent) { strahler.userData.ohneSchatten = true; szene.add(strahler); } strahler.visible = !!von; if (!von) return; const n = zacken ? 12 : 1, p = i => von.map((v, k) => v + (bis[k] - v) * i / n + (i && i < n ? (Math.random() - 0.5) * zacken : 0)), hoch = new T.Vector3(0, 1, 0); let a = p(0);
