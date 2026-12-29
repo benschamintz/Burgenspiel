@@ -22,7 +22,7 @@ const LICHT = { sporn: 0, dom: 2, nadeln: 1, strom: 6, horn: 4, klamm: 3, eisen:
 // toben = nach dem Sieg weiterschießen: Pulver und Kisten ohne Ende, keine Gegenwehr, nichts wird gewertet
 const endlos = () => uebung || toben;
 // Urgewalten: auf dem Übungsplatz und wenn alle Magier verbannt sind; in einer Belagerung jede einmal
-const gewaltig = () => uebung || Zug.ueberall(stand) >= Zug.STUFEN; let urzahl = {}, fern = null, lenkt = false, zieht = false;
+const gewaltig = () => uebung || Zug.ueberall(stand) >= Zug.STUFEN; let urzahl = {}, fern = null, lenkt = false, schub = 0;
 const merke = () => { if (!uebung) try { localStorage.setItem(SPEICHER, JSON.stringify(stand)); } catch { /* kein Speicher */ } }, alle = () => Object.fromEntries(KNOTEN.map(k => [k.id, 5]));
 const kam = { p: [0, 0, 0], z: [0, 0, 0], fov: 40 }, tasten = new Set();
 
@@ -276,20 +276,13 @@ function zoneNeu() { karte.letzte = karte.gewalt;      // Ring auf den Dächern 
 function ringNeu() {
   const [x, z] = karte.zone, R = U.ZONE[karte.letzte]; karte.ring = Array.from({ length: 48 }, (_, i) => { const q = i / 48 * 2 * PI, X = x + cos(q) * R, Z = z + sin(q) * R; return [X, U.oben(w, X, Z) + 0.5, Z]; }); { const h = karte.ring.map(p => p[1]).sort((a, b) => a - b)[36]; karte.ring.forEach(p => p[1] = h); } karte.mitte = [x, U.oben(w, x, z) + 0.5, z];
 }
-// Punkt der Burg unter dem Zeiger; Ziehen von dort verschiebt den Ring, Ziehen daneben dreht die Karte
-function trifftBurg(px, py) {
-  if (karte.gewalt === 'beben') return null; const d = B.strahl(px, py), o = B.kamera.position; for (let t = 300; t < 1300; t += 1) { const x = o.x + d[0] * t, y = o.y + d[1] * t, z = o.z + d[2] * t; if (W.fest(w, x, y, z) || y <= W.flaeche(w, x, z)) return hypot(x, z) > 95 ? null : [x, z]; } return null;
-}
-function waehleZone(px, py, still) {
-  const p = trifftBurg(px, py); if (p) { karte.zone = p; zoneNeu(); if (!still) Ton.play('knacks'); } else if (!still && karte.gewalt !== 'beben') tipp('Tipp auf die Burg, um die Zone festzulegen.');
-}
 function zeigeGewalt() {
   const a = karte.gewalt, g = U.URGEWALT[a], leer = !endlos() && !urzahl[a]; karte.letzte = a;
   $('urarten').replaceChildren(...Object.entries(U.URGEWALT).map(([id, q]) => { const b = document.createElement('button'); b.append(bild8(q.icon, q.farbe), q.kurz || q.name); b.style.setProperty('--reich', q.farbe); b.setAttribute('aria-pressed', id === a); b.onclick = () => { karte.gewalt = id; zoneNeu(); zeigeGewalt(); }; return b; }));
-  $('gewalttext').textContent = g.text + (a === 'beben' ? '' : ' Ring auf der Karte ziehen oder antippen, im Flug nachlenken.') + (a === 'beben' ? (karte.wankt.length ? ` ${karte.wankt.length} ${karte.wankt.length === 1 ? 'Bauteil ist' : 'Bauteile sind'} beschädigt.` : ' Noch ist nichts beschädigt, es würde nur Staub aufwirbeln.') : '') + (endlos() ? '' : leer ? ' Für diese Belagerung verbraucht.' : ' Einmal je Belagerung.');
-  $('seite').hidden = a !== 'meteor'; $('seite').textContent = `Aus ${himmel(U.himmelsrichtung(ort, karte.seite))}`; $('seite').title = 'Seite wechseln'; $('entfessle').textContent = a === 'beben' ? 'Beben auslösen' : 'Entfesseln'; $('entfessle').disabled = leer; hud();
+  $('gewalttext').textContent = g.knapp + (a === 'beben' ? '' : ' Pfeile schieben den Ring, auch im Flug. Ziehen dreht die Burg.') + (a === 'beben' ? (karte.wankt.length ? ` ${karte.wankt.length} ${karte.wankt.length === 1 ? 'Bauteil ist' : 'Bauteile sind'} beschädigt.` : ' Noch ist nichts beschädigt, es würde nur Staub aufwirbeln.') : '') + (endlos() ? '' : leer ? ' Für diese Belagerung verbraucht.' : ' Einmal je Belagerung.');
+  $('gewalt').toggleAttribute('data-beben', a === 'beben'); $('seite').hidden = a !== 'meteor'; $('seite').textContent = `Aus ${himmel(U.himmelsrichtung(ort, karte.seite))}`; $('seite').title = 'Seite wechseln'; $('entfessle').textContent = a === 'beben' ? 'Beben auslösen' : 'Entfesseln'; $('entfessle').disabled = leer; hud();
 }
-const LENKEN = matchMedia('(pointer: coarse)').matches ? 'Wischen lenkt ihn.' : 'Ziehen oder Pfeiltasten lenken ihn.';
+const LENKEN = matchMedia('(pointer: coarse)').matches ? 'Das Steuerkreuz lenkt ihn.' : 'Die Pfeiltasten lenken ihn.';
 function entfessle() {
   const a = karte.gewalt; if (modus !== 'karte' || !a || !endlos() && !urzahl[a]) return; const b = geschoss(); if (!endlos()) urzahl[a]--; karte.gewalt = null; w.schuss = (w.schuss || 0) + 1; w.einschlag = null; summe = 0; gewachsen = gewandert = false; baelle = [b]; ball = b; marke = null; fokus = null; blick = null; fern = b.ziel ? fernblick(b) : null; B.freiUm(fern?.p); lenkt = false; if (b.ziel) ringNeu(); setz('flug');
   if (a === 'koloss') { Ton.play('knarren'); tipp('Der Koloss kommt! ' + LENKEN, 2.6); } else if (a === 'meteor') { Ton.play('meteor'); tipp(`Aus ${himmel(U.himmelsrichtung(ort, karte.seite))} stürzt der Himmel herab! ${LENKEN}`, 2.6); } else { Ton.play('beben'); sag('Die Erde bebt!', 3); }
@@ -312,8 +305,12 @@ function gewaltKamera() {
   const b = ball; if (b.art === 'beben') { const hk = hoch(), a = Math.atan2(ort.x, ort.z) + 0.25 + b.t * 0.05, r = hk ? 175 : 135; return { p: bodenfrei([sin(a) * r, 78, cos(a) * r]), z: [0, 48, 0], fov: hk ? 58 : 48, weich: 3 }; }
   if (b.art !== 'koloss' || b.warte > 0) return fern; const { p, z } = fern, l = hypot(z[0] - p[0], z[2] - p[2]), v = ((b.x - p[0]) * (z[0] - p[0]) + (b.z - p[2]) * (z[2] - p[2])) / l, tief = Math.atan2(z[1] - p[1], l), n = b.drin ? tief : clamp(Math.atan2(b.y - p[1], max(1, v)) - 0.36, tief, 1); return { ...fern, z: [z[0], p[1] + Math.tan(n) * l, z[2]], weich: 8 };      // Der Blick hebt sich nur, um der Kugel zu folgen
 }
-// Ziehen oder Pfeiltasten verschieben die Zone, solange das Geschoss fliegt: rechts und weg von der Kamera
-function lenke(rechts, vor) { const a = Math.atan2(-ort.x, ort.z); if (ball?.gewalt && U.lenke(w, ball, cos(a) * rechts + sin(a) * vor, sin(a) * rechts - cos(a) * vor)) { karte.zone = [ball.ziel[0], ball.ziel[2]]; ringNeu(); } }
+// Pfeiltasten oder Steuerkreuz verschieben den Ring um n Blöcke, vom Betrachter aus gesehen: auf der Karte und solange das Geschoss fliegt
+function schiebe(rechts, vor, n) {
+  const l = hypot(rechts, vor) || 1, a = modus === 'karte' ? karte.yaw : Math.atan2(-ort.x, ort.z), dx = (cos(a) * rechts + sin(a) * vor) / l * n, dz = (sin(a) * rechts - cos(a) * vor) / l * n;
+  if (modus === 'karte' && karte.gewalt && karte.gewalt !== 'beben') { const x = karte.zone[0] + dx, z = karte.zone[1] + dz, q = min(1, 90 / hypot(x, z)); karte.zone = [x * q, z * q]; zoneNeu(); }
+  else if (modus === 'flug' && ball?.gewalt && !blick && U.lenke(w, ball, dx, dz)) { karte.zone = [ball.ziel[0], ball.ziel[2]]; ringNeu(); }
+}
 const lagePlatz = p => [sin(p.a * PI / 180) * p.d, -cos(p.a * PI / 180) * p.d];
 function marschiere() {
   const z = karte.wahl; if (!z || $('hin').disabled) return; const alt = { ...ort }, n = W.flicke(w, z.flick, alt); naechte += z.naechte; flucht = false; for (let i = 0; i < z.naechte; i++) { W.neuerWind(w, 2.5); if (wehrAn()) V.marschZug(w); } w.steht = W.stehtNoch(w); B.geist.visible = false; { const l = hypot(z.x, z.z); marsch = { t: 0, von: { p: [z.x / l * 215, 150, z.z / l * 215], z: [0, 50, 0], fov: 46 } }; } stelle(z.x, z.z); marke = null; B.auffrischen(w.geflickt); if (n) marsch = { t: 0, halt: 2.8, bogen: true, funkt: w.geflickt, von: rueckblick(alt, w.geflickt) }; B.setzeFahnen(); zoom = 1; karte.wahl = null; setz('marsch'); Ton.play('donner');
@@ -409,10 +406,12 @@ function takt(real) {
   zeit += real; let dt = real; if (halt > 0) { halt -= real; dt = 0; } else if (zeitlupe > 0) { zeitlupe -= real; dt *= 0.35; } if (blick?.eilig && baelle.every(b => b.fertig)) dt = real * 3;
   if (laden) { laden.t += real * laden.eile; const k = laden.t / HUB % 2; ladung = k < 1 ? k : 2 - k; $('pegel').style.setProperty('--ladung', ladung * 100 + '%'); }
   if (modus === 'zielen') { const v = real * (tasten.has('shift') ? 0.1 : 0.42) / zoom, l = (...k) => k.some(q => tasten.has(q)); ziel.yaw += v * (l('arrowright', 'd') - l('arrowleft', 'a')); ziel.pitch = clamp(ziel.pitch + v * 0.7 * (l('arrowup', 'w') - l('arrowdown', 's')), -0.6, 1.25); }
-  const quer = (tasten.has('arrowright') || tasten.has('d')) - (tasten.has('arrowleft') || tasten.has('a')), vor = (tasten.has('arrowup') || tasten.has('w')) - (tasten.has('arrowdown') || tasten.has('s')); if (lenkt && !zeiger.size && !quer && !vor) lenkt = false;
-  if (modus === 'karte' && karte.gewalt && karte.gewalt !== 'beben') { if (quer || vor) { const a = karte.yaw, k = real * 34, x = karte.zone[0] + (cos(a) * quer + sin(a) * vor) * k, z = karte.zone[1] + (sin(a) * quer - cos(a) * vor) * k; if (hypot(x, z) < 90) { karte.zone = [x, z]; zoneNeu(); } } } else if (modus === 'karte') karte.yaw -= real * 1.3 * quer;
+  const paar = (a, b) => tasten.has(a) - tasten.has(b), quer = paar('arrowright', 'arrowleft'), vor = paar('arrowup', 'arrowdown'), da = paar('d', 'a'), ws = paar('w', 's'); if (!quer && !vor) lenkt = false;
+  schub = quer || vor ? min(1, schub + real * 1.8) : 0;      // Antippen rückt fein, Halten wird schneller
+  if (modus === 'karte') { karte.yaw -= real * 1.3 * (karte.gewalt ? da : da || quer); if (karte.gewalt) karte.neig = clamp(karte.neig + ws * real * 0.8, 0.45, 1.3); if (karte.gewalt && (quer || vor)) schiebe(quer, vor, real * mix(9, 44, schub)); }
+  $('lenkrad').hidden = !(modus === 'flug' && ball?.gewalt && ball.ziel && !ball.drin && !blick);
   if (fern && modus !== 'flug') { fern = null; B.freiUm(null); }
-  if (modus === 'flug' && ball?.gewalt && !blick && (quer || vor)) { lenkt = true; lenke(quer * real * 34, vor * real * 34); }
+  if (modus === 'flug' && ball?.gewalt && !blick && (quer || vor)) { lenkt = true; schiebe(quer, vor, real * mix(16, 48, schub)); }
   if (modus === 'flug') {
     if (ball.art === 'kraehe' && !ball.fertig) { const v = dt * 1.5, l = (...k) => k.some(q => tasten.has(q)); ball.yaw += v * (l('arrowright', 'd') - l('arrowleft', 'a')); ball.pitch = clamp(ball.pitch + v * (l('arrowup', 'w') - l('arrowdown', 's')), -1.2, 1.2); }
     if (baelle.some(b => !b.fertig)) {
@@ -435,16 +434,15 @@ function messe() { const r = $('spiel').getBoundingClientRect(), d = devicePixel
 // ---- Eingabe ---------------------------------------------------------------------------------------------
 const zeiger = new Map(); let weg = 0, abstand = 0; const flaeche = $('bild');
 const norm = e => { const b = flaeche.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; };
-flaeche.addEventListener('pointerdown', e => { Ton.wake(); try { flaeche.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ } zeiger.set(e.pointerId, [e.clientX, e.clientY]); if (zeiger.size === 1) { weg = 0; zieht = modus === 'karte' && !!karte.gewalt && trifftBurg(...norm(e)); } else { weg = 99; abstand = 0; } });
+flaeche.addEventListener('pointerdown', e => { Ton.wake(); try { flaeche.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ } zeiger.set(e.pointerId, [e.clientX, e.clientY]); if (zeiger.size === 1) weg = 0; else { weg = 99; abstand = 0; } });
 flaeche.addEventListener('pointermove', e => {
   const p = zeiger.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; weg += abs(dx) + abs(dy);
   if (zeiger.size === 2) { const [a, b] = [...zeiger.values()], d = hypot(a[0] - b[0], a[1] - b[1]); if (abstand) zoome(d / abstand); abstand = d; return; } if (zeiger.size > 2 || weg < 6) return;
   if (modus === 'flug' && ball?.art === 'kraehe' && !ball.fertig) { ball.yaw += dx * 0.006; ball.pitch = clamp(ball.pitch - dy * 0.006, -1.2, 1.2); }
-  else if (modus === 'flug' && ball?.gewalt && !blick) { lenkt = true; const k = 270 / flaeche.clientHeight; lenke(dx * k, -dy * k * 1.3); }
-  else if (modus === 'flug' && blick) lenkt || schwenke(dx * 0.007, dy * 0.005); else if (modus === 'abwehr' || modus === 'ende') { schau.a += dx * 0.007; schau.h = clamp(schau.h + dy * 0.005, -0.6, 1.4); if (modus === 'ende' && w.plan.blick?.[1]) schau.a = clamp(schau.a, -1.1, 1.1); }
-  if (modus === 'zielen') { const k = kam.fov * PI / 180 / flaeche.clientHeight * 0.95; ziel.yaw += dx * k; ziel.pitch = clamp(ziel.pitch - dy * k, -0.6, 1.25); } else if (modus === 'karte' && karte.gewalt && zieht) waehleZone(...norm(e), true); else if (modus === 'karte') { karte.yaw -= dx * 0.006; karte.neig = clamp(karte.neig + dy * 0.004, 0.45, 1.3); }
+  else if (modus === 'flug' && blick) schwenke(dx * 0.007, dy * 0.005); else if (modus === 'abwehr' || modus === 'ende') { schau.a += dx * 0.007; schau.h = clamp(schau.h + dy * 0.005, -0.6, 1.4); if (modus === 'ende' && w.plan.blick?.[1]) schau.a = clamp(schau.a, -1.1, 1.1); }
+  if (modus === 'zielen') { const k = kam.fov * PI / 180 / flaeche.clientHeight * 0.95; ziel.yaw += dx * k; ziel.pitch = clamp(ziel.pitch - dy * k, -0.6, 1.25); } else if (modus === 'karte') { karte.yaw -= dx * 0.006; karte.neig = clamp(karte.neig + dy * 0.004, 0.45, 1.3); }
 });
-const hoch2 = e => { const da = zeiger.delete(e.pointerId); abstand = 0; if (da && e.type === 'pointerup' && weg < 8) { if (blick) blick.eilig = true; if (angriff) angriff.eilig = true; } if (da && e.type === 'pointerup' && weg < 8 && !zeiger.size && modus === 'karte') (karte.gewalt ? waehleZone : waehle)(...norm(e)); };
+const hoch2 = e => { const da = zeiger.delete(e.pointerId); abstand = 0; if (da && e.type === 'pointerup' && weg < 8) { if (blick) blick.eilig = true; if (angriff) angriff.eilig = true; } if (da && e.type === 'pointerup' && weg < 8 && !zeiger.size && modus === 'karte' && !karte.gewalt) waehle(...norm(e)); };
 flaeche.addEventListener('pointerup', hoch2); flaeche.addEventListener('pointercancel', hoch2); flaeche.addEventListener('contextmenu', e => e.preventDefault());
 function schwenke(a, h) { gewischt = blick.hand = true; blick.a += a; blick.h = clamp((blick.h ?? 0.3) + h, -0.25, 1.5); wart = max(wart, 0.7); }
 function zoome(k) { if (modus === 'flug' && blick) { blick.hand = true; blick.r = clamp(blick.r / k, 24, 170); blick.fest = true; } else if (modus === 'karte') karte.zoom = clamp(karte.zoom * k, 1, 3); else if (modus === 'zielen') zoom = clamp(zoom * k, 1, 3.2); }
@@ -483,6 +481,9 @@ $('aufbau').onclick = () => { if (modus !== 'zielen') return; const o = [ort.x, 
 $('wehrknopf').onclick = () => { gegenwehr = !gegenwehr; tipp(gegenwehr ? 'Die Burg schießt zurück.' : 'Die Burg wehrt sich nicht.'); hud(); };
 $('windknopf').onclick = () => { stille = !stille; w.windstill = stille; $('windknopf').setAttribute('aria-pressed', !stille); B.setzeFahnen(); tipp(stille ? 'Windstille.' : 'Der Wind weht wieder.'); };
 $('bausteine').replaceChildren(...BAUSTEINE.map(([id, n, t]) => { const d = document.createElement('div'), b = document.createElement('b'), c = bild8({ quader: 'ff818181818181ff', pulver: '7e81ff9999ff817e', schluss: 'ff8199bdbd9981ff', platte: 'ffc3a59999a5c3ff', glocke: '183c3c7e7effff18', kammer: 'ffa5dbffbd9981ff', weich: '183c7effff5a42ff', ...POSTENBILD, waffe: '993c7ee7e77e3c99' }[id], { quader: '#e6dcc0', pulver: '#d2503a', schluss: '#dcb163', platte: '#97adac', glocke: '#fbe6a8', kammer: '#d2503a', weich: '#c98a5a', ...POSTENFARBE, waffe: '#f0906a' }[id]); b.textContent = n; d.append(c, b, ' ' + t); return d; }));
+for (const id of ['kreuz', 'lenkrad']) $(id).replaceChildren(...[['arrowup', '▲', 'Ring weiter weg'], ['arrowleft', '◀', 'Ring nach links'], ['arrowright', '▶', 'Ring nach rechts'], ['arrowdown', '▼', 'Ring näher heran']].map(([t, z, name]) => {
+  const b = document.createElement('button'), aus = () => tasten.delete(t); b.textContent = z; b.dataset.t = t; b.setAttribute('aria-label', name); b.onpointerdown = e => { if (e.button) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ } tasten.add(t); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = aus; b.oncontextmenu = e => e.preventDefault(); b.onclick = () => schiebe((t === 'arrowright') - (t === 'arrowleft'), (t === 'arrowup') - (t === 'arrowdown'), 1); return b;
+}));
 $('urliste').replaceChildren(...Object.values(U.URGEWALT).map(q => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = q.name; d.append(bild8(q.icon, q.farbe), b, ' ' + q.text); return d; }));
 
 // Titelbild: beim ersten Mal mit der Geschichte, danach nur kurz; auf dem Startbild über „Geschichte“
@@ -490,4 +491,4 @@ function titel() { titelbild = true; vorspann({ ruhig, beruehrt: () => Ton.wake(
 $('geschichte').onclick = () => titel(); if (!frage.has('test') && !frage.has('ort') || frage.has('vorspann')) titel();
 try { B.start(); } catch (e) { $('start').innerHTML = '<h1>Kein 3D</h1><p>Dieser Browser kann die 3D-Darstellung (WebGL) nicht starten. Probier es in einem anderen Browser oder schalte die Hardwarebeschleunigung ein.</p>'; throw e; }
 ausbau = clamp(+frage.get('stufe') || Zug.erreicht(stand, burgArt), 1, 5); neu(); addEventListener('resize', messe); messe(); { const s = szenenKamera(0); kam.p = [...s.p]; kam.z = [...s.z]; kam.fov = s.fov; } requestAnimationFrame(schleife); $('ueben').disabled = false; zeigeBurgen();
-if (frage.has('test')) window.probe = { get zwie() { return zwie; }, zwieVor, zwieZu, gestalt, W, B, Ton, reagiere, Zug, get stand() { return stand; }, get ausbau() { return ausbau; }, get blick() { return blick; }, schluss, zumStart, get w() { return w; }, get modus() { return modus; }, get mode() { return modus; }, ziel, karte, get ort() { return ort; }, get ladung() { return ladung; }, get ball() { return ball; }, get kam() { return kam; }, setzOrt(x, z) { stelle(x, z); }, feuere, reagiere, takt, halten(v) { angehalten = v; }, stumm(v) { stumm = v; }, stimmung(i) { stimmung = i; B.setzeStimmung(i); document.documentElement.style.setProperty('--ton', MOODS[i].ui); }, oeffneKarte, waehle, marschiere, oeffneGewalt, waehleZone, entfessle, gewaltig, V, get kisten() { return kisten; }, get angriff() { return angriff; }, greifAn, get flucht() { return flucht; }, springe() { const s = szenenKamera(0); kam.p = [...s.p]; kam.z = [...s.z]; kam.fov = s.fov; }, waehleArt, arsenalAuf, get baelle() { return baelle; }, get art() { return art; }, beginne, get pulver() { return pulver; }, set pulver(v) { pulver = v; hud(); }, get last() { return last; }, get fein() { return fein; } };
+if (frage.has('test')) window.probe = { get zwie() { return zwie; }, zwieVor, zwieZu, gestalt, W, B, Ton, reagiere, Zug, get stand() { return stand; }, get ausbau() { return ausbau; }, get blick() { return blick; }, schluss, zumStart, get w() { return w; }, get modus() { return modus; }, get mode() { return modus; }, ziel, karte, get ort() { return ort; }, get ladung() { return ladung; }, get ball() { return ball; }, get kam() { return kam; }, setzOrt(x, z) { stelle(x, z); }, feuere, reagiere, takt, halten(v) { angehalten = v; }, stumm(v) { stumm = v; }, stimmung(i) { stimmung = i; B.setzeStimmung(i); document.documentElement.style.setProperty('--ton', MOODS[i].ui); }, oeffneKarte, waehle, marschiere, oeffneGewalt, entfessle, gewaltig, V, get kisten() { return kisten; }, get angriff() { return angriff; }, greifAn, get flucht() { return flucht; }, springe() { const s = szenenKamera(0); kam.p = [...s.p]; kam.z = [...s.z]; kam.fov = s.fov; }, waehleArt, arsenalAuf, get baelle() { return baelle; }, get art() { return art; }, beginne, get pulver() { return pulver; }, set pulver(v) { pulver = v; hud(); }, get last() { return last; }, get fein() { return fein; } };

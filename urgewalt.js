@@ -2,9 +2,9 @@
 import * as W from './welt.js';
 
 export const URGEWALT = {
-  koloss: { name: 'Kolosskatapult', kurz: 'Koloss', icon: '3c7effffffff7e3c', farbe: '#e0b25a', text: 'Eine Steinkugel, viel größer als deine Kanone, fliegt über dich hinweg und stürzt steil von oben auf die Zone. Sie schlägt sich durch alle Stockwerke.' },
-  meteor: { name: 'Meteorit', icon: '030f3c7cfefe7c38', farbe: '#f0906a', text: 'Kommt flach von der Seite, pflügt sich durch alles auf seinem Weg und explodiert in der Zone.' },
-  beben: { name: 'Erdbeben', icon: '0810207f04081010', farbe: '#c28d57', text: 'Erschüttert die ganze Burg. Heile Mauern halten stand, aber jede Bresche reißt weiter auf, und was schon wankt, stürzt ein.' },
+  koloss: { knapp: 'Schlägt von oben bis zum Boden durch.', name: 'Kolosskatapult', kurz: 'Koloss', icon: '3c7effffffff7e3c', farbe: '#e0b25a', text: 'Eine Steinkugel, viel größer als deine Kanone, fliegt über dich hinweg und stürzt steil von oben auf die Zone. Sie schlägt sich durch alle Stockwerke.' },
+  meteor: { knapp: 'Kommt flach von der Seite.', name: 'Meteorit', icon: '030f3c7cfefe7c38', farbe: '#f0906a', text: 'Kommt flach von der Seite, pflügt sich durch alles auf seinem Weg und explodiert in der Zone.' },
+  beben: { knapp: 'Heile Mauern halten stand, Breschen reißen weiter auf, Wankendes stürzt ein.', name: 'Erdbeben', icon: '0810207f04081010', farbe: '#c28d57', text: 'Erschüttert die ganze Burg. Heile Mauern halten stand, aber jede Bresche reißt weiter auf, und was schon wankt, stürzt ein.' },
 };
 export const WINKEL = 40, AUSHOLEN = 0.8, LENKBAR = 35, ZONE = { koloss: 10, meteor: 11 };
 const STEIL = 2.25, RAD = Math.PI / 180, lang = (x, z) => Math.hypot(x, z) || 1;

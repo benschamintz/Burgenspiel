@@ -145,7 +145,7 @@ kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 
 Drei Waffen für das Ende des Spiels: auf dem Übungsplatz frei und unbegrenzt, im Feldzug, sobald alle sieben Burgen auf
 Stufe V besiegt sind (jede einmal je Belagerung, beim Weiterschießen nach dem Sieg unbegrenzt). Knopf „Urgewalt“ oder
-Taste U öffnet die Karte; dort Waffe wählen, Zone antippen, entfesseln. Sie kosten kein Pulver.
+Taste U öffnet die Karte; dort Waffe wählen, Ring verschieben, entfesseln. Sie kosten kein Pulver.
 
 - **Kolosskatapult:** Eine gewaltige Steinkugel fliegt von hinten über das Lager hinweg in hohem Bogen und fällt mindestens 65° steil in
   die Zone. Im Mauerwerk verliert sie die seitliche Fahrt und schlägt sich bis zum Boden durch, danach trifft eine Druckwelle die Nachbarn.
@@ -154,7 +154,8 @@ Taste U öffnet die Karte; dort Waffe wählen, Zone antippen, entfesseln. Sie ko
 - **Erdbeben:** sechs Stöße ohne Ziel. Heile Bauteile halten stand; an Breschen lösen sich Randsteine, je größer der Schaden, desto
   mehr, und Angeschlagenes trägt weniger. Die Karte zeigt vorher, wie stark jedes Teil beschädigt ist.
 
-Der Ring auf der Karte zeigt die Einschlagstelle: antippen, ziehen oder mit Pfeiltasten schieben. Im Flug lässt sie sich noch bis zu 35 Blöcke
+Der Ring auf der Karte zeigt die Einschlagstelle. Ihn bewegen nur die Pfeiltasten oder das Steuerkreuz (`schiebe` in `spiel.js`), kurz getippt fein,
+gehalten schneller. Ziehen, ‹ › sowie A, D, W und S drehen und neigen die Karte. Im Flug lässt sich die Stelle noch bis zu 35 Blöcke
 weit verschieben (`lenke` in `urgewalt.js`), die Ankunftszeit bleibt gleich. Gezeigt wird alles mit Weitwinkel vom Belagerungsort aus
 (`fernblick` in `spiel.js`), beim Meteoriten steht die Kamera still.
 
