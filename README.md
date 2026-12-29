@@ -38,8 +38,15 @@ Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln.
 
 ## Magier und Geschichte (`magier.js`)
 
-Sieben Magier haben sich in den Burgen eingenistet, ihre Kraft steckt in den Herzen. Sie melden sich mit Kopfbild und kurzen Sätzen, ohne das Spiel anzuhalten
-(Beginn, Herz gefunden, Flucht, Treffer, Waffe geladen, Niederlage). Nach jedem Sieg fährt der Magier aus und baut größer wieder auf, nach Stufe V ist er verbannt.
+Sieben Magier haben sich in den Burgen eingenistet und halten Burgherren und Bewohner in einem Bauwahn: Was man einreißt, steht bald größer wieder da.
+Ihre Kraft steckt in den Herzen.
+
+- **Stufe I bis IV:** Es spricht der Burgherr im Wahn (`herr` je Burg, gemeinsame Sätze in `WAHN`), mit Kopfbild und ohne das Spiel anzuhalten.
+- **Stufe V:** Der Magier selbst schwebt über dem höchsten Turm (`setzeMagier` in `bild.js`, Gestalt aus `KOPF`, `LEIB` und `ARME`). Zu Beginn und vor dem letzten Treffer
+  gibt es ein Zwiegespräch mit dem Ritter (`auftakt`, `wende`; `zwieAuf` in `spiel.js`), überspringbar. Mit dem letzten Treffer löst er sich auf und ist verbannt.
+- **Titelbild (`vorspann.js`):** Der Ritter sitzt in der Wiese vor der Burg. Links ziehen die Wolken nach links oben, rechts nach rechts oben, Gras und Blumen neigen sich in Böen.
+  Beim ersten Start erzählen fünf Sätze die Geschichte und das Bild fährt vom Turm zum Ritter, danach erscheint nur noch das Schlussbild. Auf dem Startbild über „Geschichte“, im Testmodus mit `?vorspann`.
+  `bilder/vorspann.png` enthält die Ebenen untereinander, 384 breit: Grundbild ohne Blumen, Wiese ohne Ritter, Wiese mit Blumen, Maske, Himmel.
 
 | Burg | Magier | frei nach Stufe I | III | V |
 | --- | --- | --- | --- | --- |
@@ -137,7 +144,8 @@ kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 | `natur.js` | Bäume, Felsen, Häuser, Boote … als Instanzen. |
 | `wehr.js` | Gegenwehr: Ballisten und Spezialwaffen. Ohne Grafik. |
 | `feldzug.js` | Ausbaustufen, Erfahrung, Punkte, Spielstand. |
-| `magier.js` | Magier, Sätze, Kopfbilder, was ein Sieg freigibt. |
+| `vorspann.js` | Bewegtes Titelbild mit Geschichte. |
+| `magier.js` | Magier, Burgherren, Sätze, Kopfbilder, was ein Sieg freigibt. |
 | `deko.js` | Möbel und Hofschmuck als kleine Blockvorlagen. |
 | `arsenal.js` | Geschosse, Ausbauten und Bausteine als Daten. |
 | `welt.js` | Gelände, Wege, Statik, Geschosse, Sonderbausteine, fallende Körper, Wind, Flugbahn. Ohne Grafik, läuft in Node. |
