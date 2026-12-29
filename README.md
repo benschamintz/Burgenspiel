@@ -141,6 +141,21 @@ Eisenkugel und sechs Reiche mit je einem Geschoss und drei Ausbauten: Bombarde, 
 nicht, sie zermürben langsam: Die Mauer trägt mit der Zeit höchstens ein Drittel weniger (mit Tiefen Wurzeln 42 %) und verliert jede Runde mehr einzelne Steine. Allein fällen sie keinen Turm. Starke Geschosse kosten 2 bis 3 Pulver. **Übungsplatz:** Pulver unendlich, alles auf Stufe 5 und einzeln abschaltbar, jede Ausbaustufe wählbar, Marsch
 kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 
+## Urgewalten (`urgewalt.js`)
+
+Drei Waffen für das Ende des Spiels: auf dem Übungsplatz frei und unbegrenzt, im Feldzug, sobald alle sieben Burgen auf
+Stufe V besiegt sind (jede einmal je Belagerung, beim Weiterschießen nach dem Sieg unbegrenzt). Knopf „Urgewalt“ oder
+Taste U öffnet die Karte; dort Waffe wählen, Zone antippen, entfesseln. Sie kosten kein Pulver.
+
+- **Kolosskatapult:** steht hinter dem Lager und schleudert eine gewaltige Steinkugel in hohem Bogen, sie fällt mindestens 65° steil in
+  die Zone. Im Mauerwerk verliert sie die seitliche Fahrt und schlägt sich bis zum Boden durch, danach trifft eine Druckwelle die Nachbarn.
+- **Meteorit:** kommt von links oder rechts, vom Angreifer aus gesehen (steht er im Süden, also aus Westen oder Osten, umschaltbar), mit 40° Einfallswinkel.
+  Nur wenn ein Berg im Weg steht, fällt er steiler. Er pflügt sich bis zur Zone durch, explodiert und lässt Glut zurück.
+- **Erdbeben:** sechs Stöße ohne Ziel. Heile Bauteile halten stand; an Breschen lösen sich Randsteine, je größer der Schaden, desto
+  mehr, und Angeschlagenes trägt weniger. Die Karte zeigt vorher, wie stark jedes Teil beschädigt ist.
+
+Für das Herz gelten die üblichen Regeln: höchstens ein Treffer je Einsatz, außer beim Turmsturz.
+
 ## Feldzug (`feldzug.js`)
 
 - **Burgen in fünf Ausbaustufen:** Stufe I ist ein kleiner Kern mit einer Balliste. Nach jedem Sieg steht die Burg größer wieder da: neue Türme und
@@ -171,6 +186,7 @@ kostenlos, „Neu bauen“, Wind und Gegenwehr abschaltbar.
 | `magier.js` | Magier, Burgherren, Sätze, Kopfbilder, was ein Sieg freigibt. |
 | `deko.js` | Möbel und Hofschmuck als kleine Blockvorlagen. |
 | `arsenal.js` | Geschosse, Ausbauten und Bausteine als Daten. |
+| `urgewalt.js` | Kolosskatapult, Meteorit, Erdbeben. Ohne Grafik, läuft in Node. |
 | `welt.js` | Gelände, Wege, Statik, Geschosse, Sonderbausteine, fallende Körper, Wind, Flugbahn. Ohne Grafik, läuft in Node. |
 | `bild.js` | Three.js-Darstellung. Zwischenbild aus Helligkeit + Farbrampe, zum Schluss auf die Palette gerastert. |
 | `spiel.js` | Ablauf, Kamera, Karte, Eingabe. |

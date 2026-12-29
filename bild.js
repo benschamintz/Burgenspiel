@@ -386,6 +386,24 @@ export function setzeKugel(b, zeit) {      // Form und Flugrichtung des Geschoss
   if (b.art === 'kraehe') for (const f of formen.kraehe.children) if (f.name) f.rotation.z = sin(zeit * 13) * 0.7 * (f.name === 'l' ? -1 : 1);
 }
 
+// ---- Urgewalten: Steinkugel, Meteorit und das Kolosskatapult hinter dem Lager ------------------------------
+const gewalt = new T.Group(), wurfwerk = new T.Group(), wurfarm = new T.Group(), ARM = 15.2; let steinkugel = null, komet = null;
+function gewaltAn() {
+  if (steinkugel) return; const rund = (r, n, k = 7) => new T.LatheGeometry(Array.from({ length: k }, (_, i) => new T.Vector2(sin(i / (k - 1) * PI) * r, -cos(i / (k - 1) * PI) * r)), n);
+  steinkugel = new T.Group(); steinkugel.add(teil(rund(6.5, 12, 9), R.stein, 0.34)); for (const [rx, ry] of [[0, 0], [PI / 2, 0], [0, PI / 2]]) steinkugel.add(teil(new T.TorusGeometry(6.45, 0.55, 5, 18), R.eisen, 0.12, 0, 0, 0, rx, ry));
+  komet = new T.Group(); komet.add(teil(rund(4.6, 7, 6), R.fels, 0.06)); for (let i = 0; i < 16; i++) { const y = 1 - (i + 0.5) / 8, r = Math.sqrt(1 - y * y), a = i * 2.4; komet.add(teil(new T.BoxGeometry(2.2, 2.2, 2.2), i % 3 ? R.licht : R.akzent, i % 3 ? 0.75 : 0.6, cos(a) * r * 3.7, y * 3.7, sin(a) * r * 3.7, a, a * 2)); }
+  gewalt.add(steinkugel, komet); gewalt.visible = false; szene.add(gewalt);
+  const balken = (l, d, x, y, z, rx = 0, ry = 0, p = 0.1) => teil(new T.BoxGeometry(d, d, l), R.holz, p, x, y, z, rx, ry); for (const s of [-1, 1]) { wurfwerk.add(balken(30, 1.8, s * 8, 1, 0), balken(24, 1.5, s * 8, 10.5, 5.6, 1.08, 0, 0.18), balken(24, 1.5, s * 8, 10.5, -5.6, -1.08, 0, 0.05), balken(14, 1, s * 8, 8, 0, 0, 0, 0.14)); for (const z of [-13, 13]) wurfwerk.add(teil(new T.CylinderGeometry(2.6, 2.6, 1.4, 10), R.holz, 0.2, s * 9.8, 2.4, z, 0, 0, PI / 2), teil(new T.CylinderGeometry(0.8, 0.8, 1.8, 7), R.bronze, 0.3, s * 9.9, 2.4, z, 0, 0, PI / 2)); }
+  for (const z of [-13, 0, 13]) wurfwerk.add(balken(18, 1.6, 0, 1, z, 0, PI / 2)); wurfwerk.add(teil(new T.CylinderGeometry(0.9, 0.9, 19, 8), R.eisen, 0.2, 0, 20, 0, 0, 0, PI / 2));
+  wurfarm.position.y = 20; wurfarm.add(balken(ARM + 9, 1.7, 0, 0, ARM / 2 - 4.5, 0, 0, 0.22), teil(new T.BoxGeometry(8, 8, 7), R.eisen, 0.08, 0, -3.5, -9), teil(new T.BoxGeometry(8.6, 1.2, 7.6), R.bronze, 0.3, 0, -1, -9)); for (const z of [3, 8, 13]) wurfarm.add(teil(new T.BoxGeometry(2.2, 2.2, 0.8), R.bronze, 0.25, 0, 0, z)); wurfwerk.add(wurfarm); wurfwerk.visible = false; szene.add(wurfwerk);
+}
+// t = Sekunden seit dem Lösen der Sperre, dauer = bis die Kugel fliegt. Gibt die Spitze des Arms zurück, dort liegt sie so lange.
+export function setzeKoloss(o, t = 0, dauer = 1) {
+  if (!o) { wurfwerk.visible = false; return null; } gewaltAn(); const k = min(1, t / dauer), los = 1.166, a = k < 1 ? -0.9 + (los + 0.9) * k * k * k : los + 0.75 * (1 - Math.exp(-(t - dauer) * 5) * cos((t - dauer) * 4));
+  wurfwerk.visible = true; wurfwerk.position.set(o.x, o.y, o.z); wurfwerk.rotation.y = -o.yaw; wurfarm.rotation.x = -a; const h = cos(a) * ARM; return [o.x - sin(o.yaw) * h, o.y + 20 + sin(a) * ARM, o.z + cos(o.yaw) * h];
+}
+export function setzeGewalt(b, zeit) { if (!b || b.art === 'beben') { gewalt.visible = false; return; } gewaltAn(); gewalt.visible = true; steinkugel.visible = b.art === 'koloss'; komet.visible = b.art === 'meteor'; gewalt.position.set(b.x, b.y, b.z); gewalt.rotation.set(zeit * (b.art === 'koloss' ? 1.6 : 5), zeit * 0.7, 0); }
+
 // ---- Gegenwehr: Bolzen, Blitz, Strahl, steigendes Wasser -----------------------------------------------
 const bolzen = new T.Group(), brocken = new T.Group(), strahler = new T.Group(); const LADUNG = { drache: 5, dornen: 11, sturm: 12, flut: 0, spiegel: 5, schmiede: 5, riese: 5 };
 // Besatzung bewegen; fällt ein Posten, fliegen Bretter und Beschläge davon

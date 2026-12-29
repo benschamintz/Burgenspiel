@@ -141,7 +141,7 @@ export function sichtFrei(w, x, y, z, h) { // Sichtlinie zu einem Herzen; die W�
 
 // ---- Schaden ----------------------------------------------------------------
 export const beruehrt = (w, x, y, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const X = x + a, Y = y + b, Z = z + c; if (drin(X, Y, Z)) w.schmutz.add((((Y - Y0) >> 4) << 12) | (((Z - Z0) >> 4) << 6) | ((X - X0) >> 4)); } };
-function nimmWeg(w, i) { const [x, y, z] = ort(i), k = w.m[i]; if (w.p[i]) w.wund.add(w.p[i]); w.m[i] = 0; w.p[i] = 0; w.s[i] = 0; beruehrt(w, x, y, z); return { x: x + 0.5, y: y + 0.5, z: z + 0.5, m: k }; }
+export function nimmWeg(w, i) { const [x, y, z] = ort(i), k = w.m[i]; if (w.p[i]) w.wund.add(w.p[i]); w.m[i] = 0; w.p[i] = 0; w.s[i] = 0; beruehrt(w, x, y, z); return { x: x + 0.5, y: y + 0.5, z: z + 0.5, m: k }; }
 const feld = (w, x, y, z, rx, ry, rz, f) => { for (let a = Math.floor(x - rx); a <= x + rx; a++) for (let b = Math.floor(y - ry); b <= y + ry; b++) for (let c = Math.floor(z - rz); c <= z + rz; c++) if (drin(a, b, c)) { const i = idx(a, b, c); if (w.m[i]) f(i, a + 0.5 - x, b + 0.5 - y, c + 0.5 - z); } };
 // Wie leicht sich ein Block losreißen lässt: über 1 = weicher als Mauerwerk. Stein hält unten am Fuß besser als oben.
 const WEICH = { [M.dach]: 1.5, [M.licht]: 1.6, [M.holz]: 1.4, [M.eisen]: 0.7, [M.schutt]: 1.35, [M.dunkel]: 1.15, [M.hell]: 0.95, [M.ranke]: 1.35, [M.fels]: 0.8, [M.prunk]: 0.92, [M.stoff]: 1.8, [M.gold]: 1.3, [M.laub]: 1.8, [M.feuer]: 1.8 };
@@ -253,7 +253,7 @@ export function statik(w, ev) {
   }
   for (let runde = 0; runde < 12 && w.wund.size; runde++) {
     const liste = [...w.wund]; w.wund.clear();
-    for (const id of liste) { const t = w.teile[id]; if (!id) continue; const b = pruefe(w, t); if (b && b.halt < t.soll * ZAEH) brich(w, t, b, ev); }
+    for (const id of liste) { const t = w.teile[id]; if (!id) continue; const b = pruefe(w, t); if (b && b.halt < t.soll * ZAEH * (w.beben || 1)) brich(w, t, b, ev); }
     lose(w, ev);
     for (const t of w.teile) if (t.enden && !t.los && t.enden.some((e, i) => t.lager[i] > 4 && stuetze(w, t, e) < t.lager[i] * 0.3)) { t.los = true; const vox = []; for (let i = 0; i < w.m.length; i++) if (w.p[i] === t.id && w.m[i]) vox.push(i); if (vox.length) loese(w, vox, { art: 'faellt', name: t.name, teil: t.id, px: vox[0], py: t.y0, pz: 0, dx: 1, dz: 0, om: 0 }, ev); }
   }
@@ -327,7 +327,7 @@ const schwung = (k, x, y, z) => { const [a, b, c] = lage(k, k.px, k.py, k.pz), l
 const brocken = (k, v) => { const [x, y, z] = lage(k, v[0] + 0.5, v[1] + 0.5, v[2] + 0.5), [vx, vy, vz] = schwung(k, x, y, z); return { x, y, z, vx, vy, vz, m: v[3] }; };
 export function takt(w, dt) {
   const ev = []; if (!unruhig(w)) return ev;
-  for (const z of [...w.zuender]) if ((z.t -= dt) <= 0) { w.zuender.splice(w.zuender.indexOf(z), 1); ev.push({ t: 'zuend', x: z.x, y: z.y, z: z.z, R: z.R, fass: z.fass }); spreng(w, z.x, z.y, z.z, z.R * WERT.grob(rang(w, 'grob')), ev, z.n || 2, true); w.faellig = true; w.uhr = 1; }
+  for (const z of [...w.zuender]) if ((z.t -= dt) <= 0) { w.zuender.splice(w.zuender.indexOf(z), 1); ev.push({ t: 'zuend', x: z.x, y: z.y, z: z.z, R: z.R, fass: z.fass, welle: z.welle }); spreng(w, z.x, z.y, z.z, z.R * WERT.grob(rang(w, 'grob')), ev, z.n || 2, true); w.faellig = true; w.uhr = 1; }
   for (const k of [...w.koerper]) {
     if (k.warte > 0) { k.warte -= dt; continue; }
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;

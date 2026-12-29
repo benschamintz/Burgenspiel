@@ -5,6 +5,7 @@ import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import * as W from './welt.js';
 import { BESATZUNG, BURGEN } from './burgen.js';
 import * as V from './wehr.js';
+import * as U from './urgewalt.js';
 import { LAND } from './land.js';
 import { ANFANG, GESCHOSSE, KNOTEN, SAGT, vorrat } from './arsenal.js';
 import * as Zug from './feldzug.js';
@@ -52,6 +53,16 @@ const TESTS = {
   'Herz: wandert von selbst, solange es Verstecke gibt, und entkommt dem fallenden Turm nur mit Verlust'(burgen) {
     for (const o of burgen) { const w = W.neueWelt(7, o), h = w.herzen[0]; let um = 0; for (let i = 0; i < 40; i++) { const ev = []; W.wandere(w, ev); um += ev.filter(e => e.t === 'flieht').length; } assert(um >= 4 && um <= 6, `${um} Umzüge in 40 Runden`);
       const v = W.neueWelt(7, o), q = v.herzen[0], hp = q.hp, t = v.teile[q.teil], war = q.ort, y = Math.floor(q.y) - 6; for (let i = 0; i < v.m.length; i++) if (v.p[i] === t.id && W.ort(i)[1] === y) v.m[i] = v.p[i] = 0; v.wund.add(t.id); const ev = []; W.statik(v, ev); assert(q.k, 'Herz fällt nicht mit'); fall(v, ev); assert(ev.some(e => e.t === 'flieht' && e.turm)); assert.equal(q.hp, 1); assert(q.ort !== war && v.verstecke[war].weg && !q.k); }
+  },
+  'Urgewalten: Koloss fällt steil in die Zone, Meteorit kommt flach von der Seite, Beben trifft nur Beschädigtes'(burgen) {
+    for (const o of burgen) for (const stufe of [1, 3, 5]) {
+      const neu = () => { const w = W.neueWelt(11 + stufe, o, stufe); still(w); w.schuss = 1; return w; }, los = (w, b) => { const vor = W.stehtNoch(w), ev = []; let n = 0; w.schuss++; while (!b.fertig) { assert(n++ < 2000, 'kommt nie an'); U.flieg(w, b, 1 / 60, ev); if (b.art === 'beben') ev.push(...W.takt(w, 1 / 60)); if (!b.drin && b.vy < 0) b.steil = Math.atan2(-b.vy, Math.hypot(b.vx, b.vz)) * 57.3; } fall(w, ev); return { ev, weg: vor - W.stehtNoch(w) }; };
+      let w = neu(); const p = w.plaetze[1], s = platz(w, p.name), t = w.teile.filter(t => t.art === 'turm').sort((a, b) => b.n - a.n)[0], x = (t.x0 + t.x1) / 2, z = (t.z0 + t.z1) / 2;
+      let b = U.koloss(w, s, x, z), r = los(w, b); const auf = r.ev.find(e => e.t === 'aufprall' || e.t === 'einschlag'), nah = () => Math.hypot(auf.x - x, auf.z - z); assert(b.steil > 62, `Koloss nur ${b.steil.toFixed(0)}° steil`); assert(nah() < U.ZONE.koloss + 4, `Koloss ${nah().toFixed(0)} daneben`); assert(r.weg > 0.04, `Koloss reißt nur ${(r.weg * 100).toFixed(1)} % ein`);
+      const kommt = []; for (const seite of [1, -1]) { w = neu(); b = U.meteor(w, s, x, z, seite); assert(b.winkel >= U.WINKEL && b.winkel <= 60); assert(Math.abs(b.vx * s.x + b.vz * s.z) / Math.hypot(b.vx, b.vz) / Math.hypot(s.x, s.z) < 0.01, 'nicht von der Seite'); kommt.push([b.x - x, b.z - z]); const h = U.himmelsrichtung(s, seite); assert(Math.sin(h) * (b.x - x) - Math.cos(h) * (b.z - z) > 200, 'falsche Himmelsrichtung angezeigt'); r = los(w, b); assert(r.weg > 0.02, `Meteorit reißt nur ${(r.weg * 100).toFixed(1)} % ein`); } assert(kommt[0][0] * kommt[1][0] + kommt[0][1] * kommt[1][1] < 0, 'beide von derselben Seite');
+      w = neu(); r = los(w, U.beben()); assert(r.weg < 0.002, `Beben zerstört heile Burg: ${(r.weg * 100).toFixed(1)} %`);
+      w = neu(); for (const q of w.teile.filter(t => t.art === 'turm').slice(0, 4)) { const ev = []; w.schuss++; W.spreng(w, q.x0 + 1, (q.y0 * 2 + q.y1) / 3, (q.z0 + q.z1) / 2, 4.5, ev); W.statik(w, ev); fall(w, ev); } assert(U.wankt(w).length, 'kein Schaden erkannt'); r = los(w, U.beben()); assert(r.weg > 0.003, `Beben lässt Beschädigtes stehen: ${(r.weg * 100).toFixed(1)} %`);
+    }
   },
   'Turmsturz: ein unverletztes Herz behält einen Treffer, ein verletztes erlischt; nur die Spitze zählt nicht'(burgen) {
     const faelle = (o, stufe, dy, wund) => { const w = W.neueWelt(7, o, stufe), h = w.herzen[0], t = w.teile[h.teil]; w.schuss = 3; if (wund) h.hp--; const y = Math.floor(dy < 0 ? h.y + dy : t.y0 + (t.y1 - t.y0) * dy); for (let i = 0; i < w.m.length; i++) if (w.p[i] === t.id && W.ort(i)[1] === y) w.m[i] = w.p[i] = 0; w.wund.add(t.id); const ev = []; W.statik(w, ev); fall(w, ev); let n = 0; for (const p of w.p) if (p === t.id) n++; return { h, ev, rest: n / t.n }; };
