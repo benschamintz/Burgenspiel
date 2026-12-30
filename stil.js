@@ -69,6 +69,7 @@ export const FEST = {                     // in jeder Stimmung gleich
   ranke: ['#050c07', '#0d2113', '#1c4220', '#34702e', '#62a544', '#a4d86a', '#e4f7a4'],
   arkan: ['#06101a', '#0d2a3c', '#17566c', '#2f94a4', '#7bd6d2', '#e4fff4'],
   reich: ['#e8792f', '#5fb4e8', '#9fb0b4', '#7cc455', '#e6dcc0', '#dcb163'],   // Pulver, Arkan, Stein, Wildwuchs, Gebein, Uhrwerk
+  gebein: ['#0b0a09', '#1e1a17', '#3a332c', '#5d5346', '#8a7d67', '#b5a786', '#e2d8bb'],
   nacht: '#040406', knochen: '#e6dcc0',
 };
 

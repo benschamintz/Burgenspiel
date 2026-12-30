@@ -8,7 +8,7 @@ import { rohrForm, lafetteForm, GESCHOSSFORM, kraeheForm, schwinge, LAGERFORM } 
 import { MOODS, FEST, hex, grain, noise } from './stil.js';
 
 const { M, CH, NX, NY, NZ, X0, Y0, Z0, NF, FELD, RAND } = W, { sin, cos, max, min, floor, abs, hypot, PI } = Math;
-const RAMPEN = ['sky', 'stein', 'akzent', 'fels', 'nebel', 'licht', 'herz', 'eisen', 'holz', 'robe', 'bronze', 'ranke', 'arkan', 'wiese', 'schnee'];
+const RAMPEN = ['sky', 'stein', 'akzent', 'fels', 'nebel', 'licht', 'herz', 'eisen', 'holz', 'robe', 'bronze', 'ranke', 'arkan', 'wiese', 'schnee', 'gebein'];
 export const R = Object.fromEntries(RAMPEN.map((n, i) => [n, i]));
 const RAMPE = { [M.stein]: 1, [M.hell]: 1, [M.dunkel]: 1, [M.schutt]: 1, [M.dach]: 2, [M.licht]: 5, [M.herz]: 6, [M.holz]: 8, [M.eisen]: 7, [M.quader]: 1, [M.pulver]: 8, [M.schluss]: 10, [M.platte]: 7, [M.glocke]: 10, [M.ranke]: 11, [M.fels]: 3, [M.prunk]: 2, [M.stoff]: 9, [M.gold]: 10, [M.laub]: 11, [M.feuer]: 5, [M.balliste]: 8, [M.waffe]: 5 };
 
@@ -181,7 +181,7 @@ const schattenMat = new T.ShaderMaterial({ uniforms: { neubau: U.neubau, neuart:
 
 // ---- Letzter Durchgang -----------------------------------------------------------------
 const FINAL = `
-uniform sampler2D bild, tiefe, palette, korn, wolken; uniform vec2 gr; uniform float laenge[15]; uniform mat4 zurueck; uniform vec3 auge, licht, blick, mond; uniform float zeit, nah, fern, karte, dunst, blitz, schuss, hatSterne; varying vec2 bu;
+uniform sampler2D bild, tiefe, palette, korn, wolken; uniform vec2 gr; uniform float laenge[16]; uniform mat4 zurueck; uniform vec3 auge, licht, blick, mond; uniform float zeit, nah, fern, karte, dunst, blitz, schuss, hatSterne; varying vec2 bu;
 float lin(float d){ float z = d * 2. - 1.; return 2. * nah * fern / (fern + nah - z * (fern - nah)); }
 vec3 farbe(float ramp, float t, float k){ float n = laenge[int(ramp + .5)]; float i = clamp(floor(t * (n - .02) + k), 0., n - 1.); return texture2D(palette, vec2((i + .5) / 16., (ramp + .5) / 16.)).rgb; }
 float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -210,7 +210,7 @@ void main(){
   vec2 v = bu - .5; float vig = dot(v, v); if (vig * 1.25 + k * .16 > .52) c *= .6; c = mix(c, vec3(1., .96, .86), clamp(schuss, 0., 1.) * .6);
   gl_FragColor = vec4(c, 1.);
 }`;
-const schirmU = { bild: { value: null }, tiefe: { value: null }, palette: { value: null }, korn: { value: null }, wolken: { value: null }, gr: { value: new T.Vector2() }, laenge: { value: new Array(15).fill(7) }, zurueck: { value: new T.Matrix4() }, auge: { value: new T.Vector3() }, blick: { value: new T.Vector3() }, licht: U.licht, mond: { value: new T.Vector3() }, zeit: U.zeit, nah: { value: 1 }, fern: { value: 1400 }, karte: U.karte, dunst: { value: 0.0022 }, blitz: U.blitz, schuss: { value: 0 }, hatSterne: { value: 1 } };
+const schirmU = { bild: { value: null }, tiefe: { value: null }, palette: { value: null }, korn: { value: null }, wolken: { value: null }, gr: { value: new T.Vector2() }, laenge: { value: new Array(16).fill(7) }, zurueck: { value: new T.Matrix4() }, auge: { value: new T.Vector3() }, blick: { value: new T.Vector3() }, licht: U.licht, mond: { value: new T.Vector3() }, zeit: U.zeit, nah: { value: 1 }, fern: { value: 1400 }, karte: U.karte, dunst: { value: 0.0022 }, blitz: U.blitz, schuss: { value: 0 }, hatSterne: { value: 1 } };
 const schirmSz = new T.Scene(), schirmKam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 const tex = (data, w, h, f = T.RedFormat, art = T.UnsignedByteType, filter = T.NearestFilter, wrap = true) => { const t = new T.DataTexture(data, w, h, f, art); t.magFilter = t.minFilter = filter; if (wrap) t.wrapS = t.wrapT = T.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
