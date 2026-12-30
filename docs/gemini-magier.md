@@ -1,40 +1,42 @@
 # Gemini-Prompts: die sieben Magier
 
-Im Spiel sind Magier an zwei Stellen zu sehen: als **Kopfbild** in Gesprächen und auf dem Startbild, und als **schwebende
-Gestalt** über der Burg auf Stufe V (ruhig und beim Wirken). Bisher sind beide von Hand gesetzt und sehr grob
-(Kopf 16 × 16, Gestalt 24 × 35). Je Magier genügt ein Blatt mit drei Bildern.
+Fassung 2: minimalistisch und grob gepixelt. Jeder Magier hat nur **ein** Erkennungszeichen, der Rest ist dunkle Silhouette.
+Im Spiel erscheinen sie als kleines Kopfbild und als schwebende Gestalt über der Burg (ruhig und beim Wirken).
 
 **So geht es am besten**
-- Je Magier einen Prompt in denselben Gemini-Chat schicken, dann bleibt der Stil gleich.
-- Ab dem zweiten Magier das beste bisherige Blatt anhängen und dazuschreiben: `Same art style, pixel size and layout as the attached sheet.`
-- Gern `bilder/vorspann.png` als Stilbild anhängen.
-- Passt nur ein Teil nicht: `Keep everything, only change …`
+- Einen **neuen** Gemini-Chat beginnen, sonst zieht der alte Stil mit.
+- Mit Morvath anfangen, bis der Stil sitzt. Danach sein Blatt anhängen und dazuschreiben:
+  `Use exactly the same pixel size, number of colors and simplicity as the attached sheet.`
 - Bilder unbearbeitet hochladen. Freistellen, verkleinern und einbauen macht Claude.
+
+**Zum Nachbessern**
+- Zu fein: `Redraw it at half the resolution. Pixels must be twice as large.`
+- Zu verziert: `Remove half of all details. Keep only the silhouette, the one feature and the eyes.`
+- Zu bunt oder zu leuchtend: `Use only 6 flat, dusty colors. No glow.`
 
 ## 1. Morvath, der Glutrufer (Bergsporn)
 
 Dateiname: `morvath.png`
 
 ```
-Create a character sheet of an ember caller: gaunt warlock in a charred plum-black hooded robe, two large curved golden horns growing through the hood,
-face hidden in deep shadow, burning violet eyes, short ash-grey pointed beard, glowing violet cracks like cooling lava along the hem and
-fingertips. Colors: plum black, dusty mauve, antique gold, violet.
+A hooded warlock. Plain black-plum robe, the hood is an empty black hole. His one feature: two short, simple, dull gold horns.
+Two violet pixels as eyes. No beard, no face.
 
-16-bit pixel art, old-school dark fantasy, like a late-1990s strategy game portrait. Large visible square pixels on one
-consistent grid, crisp 1-pixel near-black outline, limited palette of about 24 colors, 4 to 5 shading steps per color with
-light ordered dithering, one key light from the upper left and a thin cold rim light on the right. No anti-aliasing,
-no smooth gradients, no blur, no glow outside the figure.
+STYLE: very low resolution, minimalist pixel art. The whole image is drawn on a grid of only 192 x 108 pixels and enlarged with
+hard edges, so every single pixel is a big, clearly visible square. All pixels have the same size everywhere.
+Only 8 flat colors in total. Two shades per surface, light and dark, in large plain areas. Most of the figure is one dark
+silhouette, details are suggested by single pixels. Muted, dusty colors; the eyes are the only bright spot.
+Sober, quiet, eerie. Like a sprite from an early 1990s 16-color computer game.
 
-Layout: one wide image (16:9) with exactly three separate pictures of the SAME character, side by side, with generous empty
-space between them, nothing touching the image border:
-1) LEFT, bust portrait: head and shoulders, facing the viewer, calm and threatening, large enough to fill the full height
-2) MIDDLE, full figure floating: whole body from head to the torn hem, facing the viewer, arms lowered, robe drifting
-3) RIGHT, full figure casting: same size and same height as the middle one, both arms raised, hands glowing in the eye color
-Same clothes, same colors, same proportions in all three. The silhouette must stay readable when the full figure is
-only 70 pixels tall, so use few large shapes instead of tiny ornaments.
+AVOID: gradients, glow, light effects, sparks, magic particles, glowing cracks, fabric folds, texture, ornaments, jewelry,
+fine lines, realistic faces, muscles, dramatic poses, comic or mobile game look.
 
-Background: one single flat pure green (#00FF00), no floor, no shadow, no scenery. Do not use this green anywhere on the
-character. No text, no letters, no labels, no frame, no watermark.
+LAYOUT: one wide image, three separate pictures of the same character side by side with empty space between them:
+1) left: head and shoulders from the front, about 60 pixels tall
+2) middle: full figure from the front, about 80 pixels tall, narrow, arms hidden in the robe, no feet, plain straight hem
+3) right: the same full figure, same height, both arms raised in a simple V shape, hands are only 3 to 4 pixels wide
+
+BACKGROUND: one flat pure green (#00FF00), nothing else. No green on the character. No text, no frame.
 ```
 
 ## 2. Isgard, die Dornenmutter (Dornendom)
@@ -42,25 +44,24 @@ character. No text, no letters, no labels, no frame, no watermark.
 Dateiname: `isgard.png`
 
 ```
-Create a character sheet of a mother of thorns: stern older woman with pale brown skin, midnight-blue hooded robe, a tall crown of dry
-golden-brown thorn branches, thorn twigs growing out of the shoulders and sleeves, blindfold-like shadow over the brow, glowing amber
-eyes, one closed dark red rosebud on the chest. Colors: midnight blue, steel blue, golden brown, amber. The thorns are dry, not green.
+A hooded woman. Plain dark blue robe, face only a flat brown shape without features. Her one feature: a crown of a few bare,
+crooked brown twigs, each one pixel thick. Two amber pixels as eyes.
 
-16-bit pixel art, old-school dark fantasy, like a late-1990s strategy game portrait. Large visible square pixels on one
-consistent grid, crisp 1-pixel near-black outline, limited palette of about 24 colors, 4 to 5 shading steps per color with
-light ordered dithering, one key light from the upper left and a thin cold rim light on the right. No anti-aliasing,
-no smooth gradients, no blur, no glow outside the figure.
+STYLE: very low resolution, minimalist pixel art. The whole image is drawn on a grid of only 192 x 108 pixels and enlarged with
+hard edges, so every single pixel is a big, clearly visible square. All pixels have the same size everywhere.
+Only 8 flat colors in total. Two shades per surface, light and dark, in large plain areas. Most of the figure is one dark
+silhouette, details are suggested by single pixels. Muted, dusty colors; the eyes are the only bright spot.
+Sober, quiet, eerie. Like a sprite from an early 1990s 16-color computer game.
 
-Layout: one wide image (16:9) with exactly three separate pictures of the SAME character, side by side, with generous empty
-space between them, nothing touching the image border:
-1) LEFT, bust portrait: head and shoulders, facing the viewer, calm and threatening, large enough to fill the full height
-2) MIDDLE, full figure floating: whole body from head to the torn hem, facing the viewer, arms lowered, robe drifting
-3) RIGHT, full figure casting: same size and same height as the middle one, both arms raised, hands glowing in the eye color
-Same clothes, same colors, same proportions in all three. The silhouette must stay readable when the full figure is
-only 70 pixels tall, so use few large shapes instead of tiny ornaments.
+AVOID: gradients, glow, light effects, sparks, magic particles, glowing cracks, fabric folds, texture, ornaments, jewelry,
+fine lines, realistic faces, muscles, dramatic poses, comic or mobile game look.
 
-Background: one single flat pure green (#00FF00), no floor, no shadow, no scenery. Do not use this green anywhere on the
-character. No text, no letters, no labels, no frame, no watermark.
+LAYOUT: one wide image, three separate pictures of the same character side by side with empty space between them:
+1) left: head and shoulders from the front, about 60 pixels tall
+2) middle: full figure from the front, about 80 pixels tall, narrow, arms hidden in the robe, no feet, plain straight hem
+3) right: the same full figure, same height, both arms raised in a simple V shape, hands are only 3 to 4 pixels wide
+
+BACKGROUND: one flat pure green (#00FF00), nothing else. No green on the character. No text, no frame.
 ```
 
 ## 3. Aruun, der Windsprecher (Himmelsbrücken)
@@ -68,25 +69,24 @@ character. No text, no letters, no labels, no frame, no watermark.
 Dateiname: `aruun.png`
 
 ```
-Create a character sheet of a wind speaker: slender figure in a rust-orange hooded robe with long torn cloth strips blowing sideways, a headdress
-of two swept-back silver-white feather wings, no visible face, only darkness and two narrow glowing coral-red eyes, silver feathers
-at the cuffs. Colors: rust orange, dark brown, silver white, coral red.
+A very thin hooded figure. Plain dull rust-colored robe, the hood is an empty black hole. His one feature: two plain grey-white
+wings on the hood, each built from three flat feathers. Two red pixels as eyes.
 
-16-bit pixel art, old-school dark fantasy, like a late-1990s strategy game portrait. Large visible square pixels on one
-consistent grid, crisp 1-pixel near-black outline, limited palette of about 24 colors, 4 to 5 shading steps per color with
-light ordered dithering, one key light from the upper left and a thin cold rim light on the right. No anti-aliasing,
-no smooth gradients, no blur, no glow outside the figure.
+STYLE: very low resolution, minimalist pixel art. The whole image is drawn on a grid of only 192 x 108 pixels and enlarged with
+hard edges, so every single pixel is a big, clearly visible square. All pixels have the same size everywhere.
+Only 8 flat colors in total. Two shades per surface, light and dark, in large plain areas. Most of the figure is one dark
+silhouette, details are suggested by single pixels. Muted, dusty colors; the eyes are the only bright spot.
+Sober, quiet, eerie. Like a sprite from an early 1990s 16-color computer game.
 
-Layout: one wide image (16:9) with exactly three separate pictures of the SAME character, side by side, with generous empty
-space between them, nothing touching the image border:
-1) LEFT, bust portrait: head and shoulders, facing the viewer, calm and threatening, large enough to fill the full height
-2) MIDDLE, full figure floating: whole body from head to the torn hem, facing the viewer, arms lowered, robe drifting
-3) RIGHT, full figure casting: same size and same height as the middle one, both arms raised, hands glowing in the eye color
-Same clothes, same colors, same proportions in all three. The silhouette must stay readable when the full figure is
-only 70 pixels tall, so use few large shapes instead of tiny ornaments.
+AVOID: gradients, glow, light effects, sparks, magic particles, glowing cracks, fabric folds, texture, ornaments, jewelry,
+fine lines, realistic faces, muscles, dramatic poses, comic or mobile game look.
 
-Background: one single flat pure green (#00FF00), no floor, no shadow, no scenery. Do not use this green anywhere on the
-character. No text, no letters, no labels, no frame, no watermark.
+LAYOUT: one wide image, three separate pictures of the same character side by side with empty space between them:
+1) left: head and shoulders from the front, about 60 pixels tall
+2) middle: full figure from the front, about 80 pixels tall, narrow, arms hidden in the robe, no feet, plain straight hem
+3) right: the same full figure, same height, both arms raised in a simple V shape, hands are only 3 to 4 pixels wide
+
+BACKGROUND: one flat pure green (#00FF00), nothing else. No green on the character. No text, no frame.
 ```
 
 ## 4. Nerith, die Flutherrin (Stromwacht)
@@ -94,25 +94,24 @@ character. No text, no letters, no labels, no frame, no watermark.
 Dateiname: `nerith.png`
 
 ```
-Create a character sheet of a mistress of floods: elegant woman with bronze skin, long wet dark red robe that dissolves into water at the hem,
-fin-like silver crests on both sides of the head like a headdress, strings of pearls, a small golden drop on the forehead, glowing
-coral-red eyes, wet silver hair falling straight down both sides. Colors: dark wine red, terracotta, silver, a little gold.
+A tall narrow woman. Plain dark wine-red robe, face only a flat brown shape without features. Her one feature: long straight
+silver-grey hair that falls like two waterfalls on both sides down to the hem. Two red pixels as eyes.
 
-16-bit pixel art, old-school dark fantasy, like a late-1990s strategy game portrait. Large visible square pixels on one
-consistent grid, crisp 1-pixel near-black outline, limited palette of about 24 colors, 4 to 5 shading steps per color with
-light ordered dithering, one key light from the upper left and a thin cold rim light on the right. No anti-aliasing,
-no smooth gradients, no blur, no glow outside the figure.
+STYLE: very low resolution, minimalist pixel art. The whole image is drawn on a grid of only 192 x 108 pixels and enlarged with
+hard edges, so every single pixel is a big, clearly visible square. All pixels have the same size everywhere.
+Only 8 flat colors in total. Two shades per surface, light and dark, in large plain areas. Most of the figure is one dark
+silhouette, details are suggested by single pixels. Muted, dusty colors; the eyes are the only bright spot.
+Sober, quiet, eerie. Like a sprite from an early 1990s 16-color computer game.
 
-Layout: one wide image (16:9) with exactly three separate pictures of the SAME character, side by side, with generous empty
-space between them, nothing touching the image border:
-1) LEFT, bust portrait: head and shoulders, facing the viewer, calm and threatening, large enough to fill the full height
-2) MIDDLE, full figure floating: whole body from head to the torn hem, facing the viewer, arms lowered, robe drifting
-3) RIGHT, full figure casting: same size and same height as the middle one, both arms raised, hands glowing in the eye color
-Same clothes, same colors, same proportions in all three. The silhouette must stay readable when the full figure is
-only 70 pixels tall, so use few large shapes instead of tiny ornaments.
+AVOID: gradients, glow, light effects, sparks, magic particles, glowing cracks, fabric folds, texture, ornaments, jewelry,
+fine lines, realistic faces, muscles, dramatic poses, comic or mobile game look.
 
-Background: one single flat pure green (#00FF00), no floor, no shadow, no scenery. Do not use this green anywhere on the
-character. No text, no letters, no labels, no frame, no watermark.
+LAYOUT: one wide image, three separate pictures of the same character side by side with empty space between them:
+1) left: head and shoulders from the front, about 60 pixels tall
+2) middle: full figure from the front, about 80 pixels tall, narrow, arms hidden in the robe, no feet, plain straight hem
+3) right: the same full figure, same height, both arms raised in a simple V shape, hands are only 3 to 4 pixels wide
+
+BACKGROUND: one flat pure green (#00FF00), nothing else. No green on the character. No text, no frame.
 ```
 
 ## 5. Solveth, der Sonnenpriester (Sonnenhorn)
@@ -120,25 +119,24 @@ character. No text, no letters, no labels, no frame, no watermark.
 Dateiname: `solveth.png`
 
 ```
-Create a character sheet of a sun priest: tall priest in a dark navy robe with golden trim, a huge radiant golden sun crown with separate
-rays standing behind the head, face in black shadow, glowing red eyes, square ivory beard, round golden mirror on the chest.
-Colors: navy blue, antique gold, ivory, red.
+A tall hooded priest. Plain dark navy robe, the hood is an empty black hole. His one feature: a plain disc of dull gold with
+eight short straight rays behind the head. Two red pixels as eyes. No beard.
 
-16-bit pixel art, old-school dark fantasy, like a late-1990s strategy game portrait. Large visible square pixels on one
-consistent grid, crisp 1-pixel near-black outline, limited palette of about 24 colors, 4 to 5 shading steps per color with
-light ordered dithering, one key light from the upper left and a thin cold rim light on the right. No anti-aliasing,
-no smooth gradients, no blur, no glow outside the figure.
+STYLE: very low resolution, minimalist pixel art. The whole image is drawn on a grid of only 192 x 108 pixels and enlarged with
+hard edges, so every single pixel is a big, clearly visible square. All pixels have the same size everywhere.
+Only 8 flat colors in total. Two shades per surface, light and dark, in large plain areas. Most of the figure is one dark
+silhouette, details are suggested by single pixels. Muted, dusty colors; the eyes are the only bright spot.
+Sober, quiet, eerie. Like a sprite from an early 1990s 16-color computer game.
 
-Layout: one wide image (16:9) with exactly three separate pictures of the SAME character, side by side, with generous empty
-space between them, nothing touching the image border:
-1) LEFT, bust portrait: head and shoulders, facing the viewer, calm and threatening, large enough to fill the full height
-2) MIDDLE, full figure floating: whole body from head to the torn hem, facing the viewer, arms lowered, robe drifting
-3) RIGHT, full figure casting: same size and same height as the middle one, both arms raised, hands glowing in the eye color
-Same clothes, same colors, same proportions in all three. The silhouette must stay readable when the full figure is
-only 70 pixels tall, so use few large shapes instead of tiny ornaments.
+AVOID: gradients, glow, light effects, sparks, magic particles, glowing cracks, fabric folds, texture, ornaments, jewelry,
+fine lines, realistic faces, muscles, dramatic poses, comic or mobile game look.
 
-Background: one single flat pure green (#00FF00), no floor, no shadow, no scenery. Do not use this green anywhere on the
-character. No text, no letters, no labels, no frame, no watermark.
+LAYOUT: one wide image, three separate pictures of the same character side by side with empty space between them:
+1) left: head and shoulders from the front, about 60 pixels tall
+2) middle: full figure from the front, about 80 pixels tall, narrow, arms hidden in the robe, no feet, plain straight hem
+3) right: the same full figure, same height, both arms raised in a simple V shape, hands are only 3 to 4 pixels wide
+
+BACKGROUND: one flat pure green (#00FF00), nothing else. No green on the character. No text, no frame.
 ```
 
 ## 6. Grumdal, der Steinwecker (Klammtor)
@@ -146,25 +144,24 @@ character. No text, no letters, no labels, no frame, no watermark.
 Dateiname: `grumdal.png`
 
 ```
-Create a character sheet of a stone waker: very broad, squat, ancient mountain figure under a heavy hood made of grey stone slabs, face in
-shadow, small glowing turquoise eyes, enormous pale stone beard with drilled holes covering the whole chest, boulders as shoulders,
-massive fists. Colors: cold grey, slate blue, bone white, turquoise eyes (bluish, clearly different from the background green).
+A very wide, short figure like a boulder. Plain dark grey body, no neck. His one feature: a big, blocky, pale stone beard that
+covers the whole chest as one flat shape. Two turquoise pixels as eyes under a flat stone slab as a hood.
 
-16-bit pixel art, old-school dark fantasy, like a late-1990s strategy game portrait. Large visible square pixels on one
-consistent grid, crisp 1-pixel near-black outline, limited palette of about 24 colors, 4 to 5 shading steps per color with
-light ordered dithering, one key light from the upper left and a thin cold rim light on the right. No anti-aliasing,
-no smooth gradients, no blur, no glow outside the figure.
+STYLE: very low resolution, minimalist pixel art. The whole image is drawn on a grid of only 192 x 108 pixels and enlarged with
+hard edges, so every single pixel is a big, clearly visible square. All pixels have the same size everywhere.
+Only 8 flat colors in total. Two shades per surface, light and dark, in large plain areas. Most of the figure is one dark
+silhouette, details are suggested by single pixels. Muted, dusty colors; the eyes are the only bright spot.
+Sober, quiet, eerie. Like a sprite from an early 1990s 16-color computer game.
 
-Layout: one wide image (16:9) with exactly three separate pictures of the SAME character, side by side, with generous empty
-space between them, nothing touching the image border:
-1) LEFT, bust portrait: head and shoulders, facing the viewer, calm and threatening, large enough to fill the full height
-2) MIDDLE, full figure floating: whole body from head to the torn hem, facing the viewer, arms lowered, robe drifting
-3) RIGHT, full figure casting: same size and same height as the middle one, both arms raised, hands glowing in the eye color
-Same clothes, same colors, same proportions in all three. The silhouette must stay readable when the full figure is
-only 70 pixels tall, so use few large shapes instead of tiny ornaments.
+AVOID: gradients, glow, light effects, sparks, magic particles, glowing cracks, fabric folds, texture, ornaments, jewelry,
+fine lines, realistic faces, muscles, dramatic poses, comic or mobile game look.
 
-Background: one single flat pure green (#00FF00), no floor, no shadow, no scenery. Do not use this green anywhere on the
-character. No text, no letters, no labels, no frame, no watermark.
+LAYOUT: one wide image, three separate pictures of the same character side by side with empty space between them:
+1) left: head and shoulders from the front, about 60 pixels tall
+2) middle: full figure from the front, about 80 pixels tall, narrow, arms hidden in the robe, no feet, plain straight hem
+3) right: the same full figure, same height, both arms raised in a simple V shape, hands are only 3 to 4 pixels wide
+
+BACKGROUND: one flat pure green (#00FF00), nothing else. No green on the character. No text, no frame.
 ```
 
 ## 7. Varkesh, der Eisenschmied (Eisenwacht)
@@ -172,42 +169,44 @@ character. No text, no letters, no labels, no frame, no watermark.
 Dateiname: `varkesh.png`
 
 ```
-Create a character sheet of an iron smith: massive figure with a riveted pale steel great helm with vertical breathing slits, glowing ice-blue eyes
-in a dark eye slot, thick dark brown leather smith's apron over a copper-red robe, layered steel plates on the shoulders, in the casting
-pose a heavy hammer in the raised right hand. Colors: pale steel, dark leather brown, copper red, ice blue.
+A broad, heavy figure. Plain dark brown leather apron over a dark robe. His one feature: a simple bucket-shaped iron helmet
+with a single dark eye slit. Two light blue pixels as eyes. In picture 3 one raised hand holds a plain square hammer.
 
-16-bit pixel art, old-school dark fantasy, like a late-1990s strategy game portrait. Large visible square pixels on one
-consistent grid, crisp 1-pixel near-black outline, limited palette of about 24 colors, 4 to 5 shading steps per color with
-light ordered dithering, one key light from the upper left and a thin cold rim light on the right. No anti-aliasing,
-no smooth gradients, no blur, no glow outside the figure.
+STYLE: very low resolution, minimalist pixel art. The whole image is drawn on a grid of only 192 x 108 pixels and enlarged with
+hard edges, so every single pixel is a big, clearly visible square. All pixels have the same size everywhere.
+Only 8 flat colors in total. Two shades per surface, light and dark, in large plain areas. Most of the figure is one dark
+silhouette, details are suggested by single pixels. Muted, dusty colors; the eyes are the only bright spot.
+Sober, quiet, eerie. Like a sprite from an early 1990s 16-color computer game.
 
-Layout: one wide image (16:9) with exactly three separate pictures of the SAME character, side by side, with generous empty
-space between them, nothing touching the image border:
-1) LEFT, bust portrait: head and shoulders, facing the viewer, calm and threatening, large enough to fill the full height
-2) MIDDLE, full figure floating: whole body from head to the torn hem, facing the viewer, arms lowered, robe drifting
-3) RIGHT, full figure casting: same size and same height as the middle one, both arms raised, hands glowing in the eye color
-Same clothes, same colors, same proportions in all three. The silhouette must stay readable when the full figure is
-only 70 pixels tall, so use few large shapes instead of tiny ornaments.
+AVOID: gradients, glow, light effects, sparks, magic particles, glowing cracks, fabric folds, texture, ornaments, jewelry,
+fine lines, realistic faces, muscles, dramatic poses, comic or mobile game look.
 
-Background: one single flat pure green (#00FF00), no floor, no shadow, no scenery. Do not use this green anywhere on the
-character. No text, no letters, no labels, no frame, no watermark.
+LAYOUT: one wide image, three separate pictures of the same character side by side with empty space between them:
+1) left: head and shoulders from the front, about 60 pixels tall
+2) middle: full figure from the front, about 80 pixels tall, narrow, arms hidden in the robe, no feet, plain straight hem
+3) right: the same full figure, same height, both arms raised in a simple V shape, hands are only 3 to 4 pixels wide
+
+BACKGROUND: one flat pure green (#00FF00), nothing else. No green on the character. No text, no frame.
 ```
 
 ## 8. Burgherren und Kanonenmeisterin (wenn du magst)
 
-Sie erscheinen nur als Kopfbild, deshalb ein gemeinsames Blatt. Dateiname: `burgherren.png`
+Dateiname: `burgherren.png`
 
 ```
-Create a sheet with exactly three separate bust portraits side by side, head and shoulders, facing the viewer, same size:
-1) a castle lord gone mad with building: crooked golden crown, wide sleepless eyes with dark rings, grey unkempt beard with mortar dust
-2) a castle lady gone mad with building: small crown over a dark blue veil, wide sleepless eyes, plaster dust on her cheeks, blue robe with gold trim
-3) a friendly tough master gunner woman: blue leather cap, round brass goggles over the eyes, soot on her cheek, short brown hair, confident smile
+Three separate portraits side by side, head and shoulders from the front, each about 60 pixels tall:
+1) a castle lord: plain crooked crown, grey beard as one flat shape, two wide pale eyes
+2) a castle lady: plain dark blue veil, small crown, two wide pale eyes
+3) a woman gunner: plain blue cap, two round goggles, short brown hair
 
-16-bit pixel art, old-school dark fantasy, like a late-1990s strategy game portrait. Large visible square pixels on one
-consistent grid, crisp 1-pixel near-black outline, limited palette of about 24 colors, 4 to 5 shading steps per color with
-light ordered dithering, one key light from the upper left and a thin cold rim light on the right. No anti-aliasing,
-no smooth gradients, no blur, no glow outside the figure.
+STYLE: very low resolution, minimalist pixel art. The whole image is drawn on a grid of only 192 x 108 pixels and enlarged with
+hard edges, so every single pixel is a big, clearly visible square. All pixels have the same size everywhere.
+Only 8 flat colors in total. Two shades per surface, light and dark, in large plain areas. Most of the figure is one dark
+silhouette, details are suggested by single pixels. Muted, dusty colors; the eyes are the only bright spot.
+Sober, quiet, eerie. Like a sprite from an early 1990s 16-color computer game.
 
-Background: one single flat pure green (#00FF00), no floor, no shadow, no scenery. Do not use this green anywhere on the
-character. No text, no letters, no labels, no frame, no watermark.
+AVOID: gradients, glow, light effects, sparks, magic particles, glowing cracks, fabric folds, texture, ornaments, jewelry,
+fine lines, realistic faces, muscles, dramatic poses, comic or mobile game look.
+
+BACKGROUND: one flat pure green (#00FF00), nothing else. No green on the characters. No text, no frame.
 ```
