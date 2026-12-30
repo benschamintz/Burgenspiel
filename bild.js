@@ -8,7 +8,7 @@ import { rohrForm, lafetteForm, GESCHOSSFORM, kraeheForm, schwinge, LAGERFORM } 
 import { MOODS, FEST, hex, grain, noise } from './stil.js';
 
 const { M, CH, NX, NY, NZ, X0, Y0, Z0, NF, FELD, RAND } = W, { sin, cos, max, min, floor, abs, hypot, PI } = Math;
-const RAMPEN = ['sky', 'stein', 'akzent', 'fels', 'nebel', 'licht', 'herz', 'eisen', 'holz', 'robe', 'bronze', 'ranke', 'arkan', 'wiese', 'schnee', 'gebein'];
+const RAMPEN = ['sky', 'stein', 'akzent', 'fels', 'nebel', 'licht', 'herz', 'eisen', 'holz', 'robe', 'bronze', 'ranke', 'arkan', 'wiese', 'schnee', 'eigen'];
 export const R = Object.fromEntries(RAMPEN.map((n, i) => [n, i]));
 const RAMPE = { [M.stein]: 1, [M.hell]: 1, [M.dunkel]: 1, [M.schutt]: 1, [M.dach]: 2, [M.licht]: 5, [M.herz]: 6, [M.holz]: 8, [M.eisen]: 7, [M.quader]: 1, [M.pulver]: 8, [M.schluss]: 10, [M.platte]: 7, [M.glocke]: 10, [M.ranke]: 11, [M.fels]: 3, [M.prunk]: 2, [M.stoff]: 9, [M.gold]: 10, [M.laub]: 11, [M.feuer]: 5, [M.balliste]: 8, [M.waffe]: 5 };
 

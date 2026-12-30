@@ -1,7 +1,9 @@
 // Magier nach den Blättern des Nutzers: auf grobe Pixel und wenige Töne gebracht. Ohne Eintrag gilt das ältere Bild aus magier.js.
 // Zeichen → Farbrampe, Helligkeit, Leuchten. kopf 32 hoch und bis 32 breit, ruht und wirkt 52 hoch und gleich breit.
 export const TON = { k: ['akzent', 0], d: ['akzent', 0.3], m: ['akzent', 0.5], l: ['akzent', 0.66], b: ['bronze', 0.42], o: ['bronze', 0.7], v: ['herz', 0.6, 1],
-  n: ['eisen', 0.66], s: ['eisen', 0.83], S: ['eisen', 1], t: ['gebein', 0.62], c: ['gebein', 0.8], C: ['gebein', 1] };
+  n: ['eisen', 0.66], s: ['eisen', 0.83], S: ['eisen', 1], t: ['eigen', 0.62], c: ['eigen', 0.8], C: ['eigen', 1] };
+const GEWAND = { strom: { k: ['eigen', 0], d: ['eigen', 0.32], m: ['eigen', 0.5], l: ['eigen', 0.66] } };      // sonst trägt das Gewand die Farbe der Burg
+export const tonVon = id => ({ ...TON, ...GEWAND[id] });
 export const GESTALT = {
   sporn: {
     kopf: [

@@ -42,6 +42,7 @@ export const MOODS = [
   { id: 'blau', name: 'Blaue Stunde',
     sky: ['#0a1230', '#152350', '#27407a', '#41659f', '#6b90bd', '#9db9d0', '#cbd9dc', '#ebeada', '#fbf6e2'],
     stein: ['#0d0f1c', '#1c2236', '#364056', '#616b7c', '#979c9f', '#cfcabb', '#f8f2dc'],
+    eigen: ['#10050c', '#240a18', '#431226', '#6a1c38', '#8f2d4c', '#b9506a', '#de8f9a'],      // Neriths Weinrot
     akzent: ['#150a0c', '#311517', '#5c2723', '#8f4230', '#bf6742', '#e09963', '#f6d29a'],
     fels: ['#060915', '#101729', '#1f2a40', '#364559', '#586a74', '#8a9890', '#c5c9ac'],
     wiese: ['#051014', '#0b2124', '#153932', '#27573d', '#4b7f4a', '#86aa60', '#cdd58c'], schnee: ['#2a3a66', '#4f6a98', '#86a4c2', '#bdd0d8', '#e6ebe2', '#fdfaee'],
@@ -69,7 +70,7 @@ export const FEST = {                     // in jeder Stimmung gleich
   ranke: ['#050c07', '#0d2113', '#1c4220', '#34702e', '#62a544', '#a4d86a', '#e4f7a4'],
   arkan: ['#06101a', '#0d2a3c', '#17566c', '#2f94a4', '#7bd6d2', '#e4fff4'],
   reich: ['#e8792f', '#5fb4e8', '#9fb0b4', '#7cc455', '#e6dcc0', '#dcb163'],   // Pulver, Arkan, Stein, Wildwuchs, Gebein, Uhrwerk
-  gebein: ['#0b0a09', '#1e1a17', '#3a332c', '#5d5346', '#8a7d67', '#b5a786', '#e2d8bb'],
+  eigen: ['#0b0a09', '#1e1a17', '#3a332c', '#5d5346', '#8a7d67', '#b5a786', '#e2d8bb'],      // Eigenfarbe des Magiers: Grumdals Stein, eine Stimmung kann sie ersetzen
   nacht: '#040406', knochen: '#e6dcc0',
 };
 

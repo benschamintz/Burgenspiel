@@ -11,7 +11,7 @@ import * as Zug from './feldzug.js';
 import { BURGEN } from './burgen.js';
 import { PROBEN, AUFGABEN, probenOrt, ratschlag } from './proben.js';
 import { vorspann } from './vorspann.js';
-import { GESTALT, TON } from './gestalten.js';
+import { GESTALT, tonVon } from './gestalten.js';
 import { WAHN, LEIB, ARME, MAGIER, RAHMEN, ENDE, LEHRERIN, KOPF, inne, machtVon, freigegeben, naechsteMacht, guss, gussNaechster, siege } from './magier.js';
 
 const { WAFFEN } = V, $ = id => document.getElementById(id), { sin, cos, max, min, abs, hypot, PI, exp } = Math, mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => max(a, min(b, v)), zuf = (a, b) => a + Math.random() * (b - a);
@@ -46,7 +46,7 @@ function zeigeChronik() {
 function kopfbild(id, farbe, q = 4) {
   const m = MOODS[id === 'meisterin' ? 4 : LICHT[id] ?? LICHT[burgArt]], h = m.herz, F = { 1: m.akzent[1], 2: m.akzent[2], 3: m.akzent[4], f: '#0a080c', h: '#a8724e', H: '#dcae84', e: farbe || h[1], m: FEST.eisen[3], M: FEST.eisen[5], g: FEST.bronze[3], G: FEST.bronze[5], b: '#8d8578', B: '#d8cfba' }, c = document.createElement('canvas'); c.width = c.height = 16 * q; const x = c.getContext('2d'); if (id === 'meisterin') F.e = '#7bd6d2';
   if (GESTALT[id]) {      // feineres Bild: 32 hoch, mittig
-    const n = Math.ceil(q / 2), r = m2 => m2[0] === 'herz' ? F.e : (l => l[Math.round(m2[1] * (l.length - 1))])(m[m2[0]] || FEST[m2[0]]); c.width = c.height = 32 * n; x.fillStyle = m.sky[1]; x.fillRect(0, 0, 32 * n, 32 * n); GESTALT[id].kopf.forEach((z, j) => [...z].forEach((k, i) => { if (TON[k]) { x.fillStyle = r(TON[k]); x.fillRect((i + (32 - z.length >> 1)) * n, j * n, n, n); } })); return c;
+    const n = Math.ceil(q / 2), TON = tonVon(id), r = m2 => m2[0] === 'herz' ? F.e : (l => l[Math.round(m2[1] * (l.length - 1))])(m[m2[0]] || FEST[m2[0]]); c.width = c.height = 32 * n; x.fillStyle = m.sky[1]; x.fillRect(0, 0, 32 * n, 32 * n); GESTALT[id].kopf.forEach((z, j) => [...z].forEach((k, i) => { if (TON[k]) { x.fillStyle = r(TON[k]); x.fillRect((i + (32 - z.length >> 1)) * n, j * n, n, n); } })); return c;
   }
   KOPF[id].forEach((z, j) => [...z].forEach((k, i) => { if (F[k]) { x.fillStyle = F[k]; x.fillRect(i * q, j * q, q, q); x.fillRect((15 - i) * q, j * q, q, q); } })); return c;
 }
@@ -64,7 +64,7 @@ function zwieVor() { if (!zwie) return; const z = zwie.zeilen[++zwie.i]; if (!z)
 function zwieZu() { const d = zwie?.danach; zwie = null; $('zwie').hidden = true; document.body.removeAttribute('data-zwie'); d?.(); }
 function heldbild() { const c = document.createElement('canvas'), n = 34; c.width = c.height = n; const b = new Image(); b.onload = () => c.getContext('2d').drawImage(b, 154, 318, 68, 68, 0, 0, n, n); b.src = 'bilder/vorspann.png'; return c; }
 // Der Magier schwebt über dem höchsten Turm
-function gestaltAuf() { gestalt.weg = 0; gestalt.p = null; if (ausbau < 5) return B.setzeMagier(null); const t = w.teile.filter(t => t?.art === 'turm' && t.n).sort((a, b) => b.y1 - a.y1)[0]; gestalt.p = [(t.x0 + t.x1 + 1) / 2, t.y1 + 3, (t.z0 + t.z1 + 1) / 2]; GESTALT[burgArt] ? B.gestaltAn(GESTALT[burgArt], TON) : B.magierAn(KOPF[burgArt], LEIB, ARME); }
+function gestaltAuf() { gestalt.weg = 0; gestalt.p = null; if (ausbau < 5) return B.setzeMagier(null); const t = w.teile.filter(t => t?.art === 'turm' && t.n).sort((a, b) => b.y1 - a.y1)[0]; gestalt.p = [(t.x0 + t.x1 + 1) / 2, t.y1 + 3, (t.z0 + t.z1 + 1) / 2]; GESTALT[burgArt] ? B.gestaltAn(GESTALT[burgArt], tonVon(burgArt)) : B.magierAn(KOPF[burgArt], LEIB, ARME); }
 function gestaltTakt(dt) {
   if (!gestalt.p) return; const wut = zwie ? !zwie.zeilen[zwie.i] || zwie.zeilen[zwie.i][0] === 'm' : modus === 'abwehr' || w.wehr.ladung > 0; if (w.herzen[0].hp <= 0) gestalt.weg = min(1, gestalt.weg + dt * 0.45);
   B.setzeMagier(gestalt.p, zeit, wut, gestalt.weg); if (gestalt.weg < 1 && Math.random() < dt * (gestalt.weg ? 40 : 5)) B.qualm(gestalt.p[0] + zuf(-6, 6), gestalt.p[1] + (gestalt.weg ? zuf(-2, 26) : zuf(-5, -2)), gestalt.p[2] + zuf(-3, 3), gestalt.weg ? zuf(1.4, 3) : zuf(0.7, 1.4), zuf(1.2, 2.2), 0.6, B.R.herz, zuf(-1, 1), zuf(1, 4), zuf(-1, 1), 1.2, 0.7);
