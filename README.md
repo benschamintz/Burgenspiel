@@ -192,6 +192,7 @@ Für das Herz gelten die üblichen Regeln: höchstens ein Treffer je Einsatz, au
 | --- | --- |
 | `burgen.js` | Baumeister (Türme, Hallen, Viadukte …), die sieben Burgen, ihr Bauplatz und ihre Aussichtspunkte. |
 | `geschuetz.js` | Formen für Kanone, Lafette, alle Geschosse und das Lager, je Stück zu einem Netz verschmolzen. |
+| `gestalten.js` | Magier als grobe Pixelbilder (Kopf, ruhig, beim Wirken) nach Gemini-Blättern, bisher Morvath. Erzeugt mit `werkzeug/magierbild.py`, dann von Hand nachgeputzt. Prompts in `docs/gemini-magier.md`. |
 | `proben.js` | Die zwei Lektionen: Kreistor und Drei Male, Aufgaben und Ratschläge. |
 | `land.js` | Höhenform, Hauptweg, Wasser und Bewuchs je Landschaft. Ohne Grafik. |
 | `natur.js` | Bäume, Felsen, Häuser, Boote … als Instanzen. |
