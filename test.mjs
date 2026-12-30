@@ -6,6 +6,7 @@ import * as W from './welt.js';
 import { BESATZUNG, BURGEN } from './burgen.js';
 import * as V from './wehr.js';
 import * as U from './urgewalt.js';
+import { AUFGABEN as KREISE, PROBEN, ratschlag } from './proben.js';
 import { LAND } from './land.js';
 import { ANFANG, GESCHOSSE, KNOTEN, SAGT, vorrat } from './arsenal.js';
 import * as Zug from './feldzug.js';
@@ -36,6 +37,21 @@ const TESTS = {
   },
   'Jedes Geschoss kommt in jeder Burg zur Ruhe, mit und ohne Ausbauten'(burgen) {
     for (const o of burgen) for (const art in GESCHOSSE) for (const alle of [false, true]) { const w = W.neueWelt(9, o); w.skills = alle ? Object.fromEntries(KNOTEN.map(k => [k.id, 5])) : {}; const s = platz(w, w.plaetze[0].name), h = w.herzen[0]; for (let i = 0; i < 2; i++) { const l = art === 'lanze' || art === 'kraehe', d = Math.hypot(h.x - s.x, h.z - s.z), a = l ? { yaw: Math.atan2(h.x - s.x, -(h.z - s.z)), pitch: Math.atan2(h.y - s.y - 2.3, d) } : W.ziele(w, s, h.x, h.y, h.z, 1); w.schuss = i + 1; const B = W.salve(w, s, a.yaw, a.pitch, 1, art), ev = []; let n = 0; while (B.some(b => !b.fertig)) { assert(n++ < 1500, art + ' fliegt ewig'); for (const b of B) if (!b.fertig) W.flug(w, b, 1 / 60, ev); } fall(w, ev); W.wachse(w, ev); fall(w, ev); } }
+  },
+  'Lektionen: Kreistor und Drei Male stehen, sind zu schaffen und zählen nicht zum Feldzug'() {
+    let orteMax = 0; for (const o in PROBEN) for (const seed of [7, 74, 311, 4242]) {
+      const w = W.neueWelt(seed, o, 5), ev = []; for (const t of w.teile) if (t.id) w.wund.add(t.id); W.statik(w, ev); assert.deepEqual(ev.map(e => e.k?.name || e.t), [], `${o} ${seed} hält nicht`); assert.equal(w.wehr.posten.length, 0); assert.equal(w.wehr.waffe, null);
+      for (const p of w.plaetze) { const s = platz(w, p.name); assert.equal(w.weg[W.knotenBei(s.x, s.z)], 2, `${o} ${seed}: ${p.name} nicht erreichbar`); }
+      if (w.kreis) for (const a of KREISE) {       // jeder Platz: durch den Kreis zu treffen, das Kreuz ist dort hell und über dem Tor grau
+        const s = platz(w, w.plaetze[a.platz].name), k = w.kreis; w.windstill = !a.wind; if (a.wind) { w.wind = { ...a.wind }; W.neuerWind(w, 0); } const yaw = Math.atan2(k.x - s.x, -(k.z - s.z)), sieht = pitch => W.vorschau(w, s, yaw, pitch, 1, 'kugel'); let mitte = null; for (let p = 0; p < 0.9; p += 0.004) if (sieht(p)[4] && Math.abs(sieht(p)[1] - k.y) < 2) mitte = p; assert(mitte, 'Kreis nicht anzuvisieren'); assert.equal(sieht(mitte + 0.25)[4], false, 'über dem Tor muss es grau sein');
+        let durch = 0; for (let d = -0.3; d < 0.3; d += 0.01) { const b = W.schuss(s, yaw + d, mitte, 1), e = []; k.durch = false; k.wo = null; const m = w.m.slice(), p = w.p.slice(); while (!b.fertig) W.flug(w, b, 1 / 60, e); if (k.durch) { durch++; assert(e.some(e => e.t === 'kreis')); if (a.wind) assert(d < 0, 'Wind weht nach Osten, man muss nach Westen halten'); } else assert(ratschlag(k, s, a.wind && W.windBei(w, 50)).length > 20); w.m.set(m); w.p.set(p); w.koerper = []; w.wund.clear(); }
+        assert(durch > 2 && durch < 26, `${seed}, Platz ${a.platz}: ${durch} Richtungen gehen durch`);
+      } else {
+        assert.equal(w.verstecke.length, 3); assert.equal(w.herzen.length, 1); const s = platz(w, w.plaetze[0].name); for (const v of w.verstecke) { assert(!W.offenesHerz(w, v), v.name + ' ist offen'); assert(W.sichtFrei(w, s.x, s.y + 2.3, s.z, v), `${v.name} vom Start aus verdeckt, Gelände ${seed}`); }
+        const h = w.herzen[0], orte = new Set(); let n = 0; w.windstill = true; for (; h.hp > 0 && n < 30; n++) { const v = h.entdeckt ? h : w.verstecke.find(v => !v.offen) || h, e = []; orte.add(h.ort); schiess(w, s, v.x, v.y, v.z, 1); fall(w, e); W.wandere(w, e); } assert(h.hp <= 0, 'Herz überlebt 30 Schüsse'); assert(n >= 3); orteMax = Math.max(orteMax, orte.size);
+      }
+    }
+    assert.equal(orteMax, 3, 'Herz wandert nicht durch alle drei Male'); const s = Zug.leer(); s.probe = 2; assert.equal(Zug.lies(JSON.parse(JSON.stringify(s))).probe, 2); assert.equal(Zug.lies({ v: 2 }).probe, undefined); assert.equal(Zug.ueberall(s), 0); for (const o in PROBEN) assert(!BURGEN[o]);
   },
   'Zielen: Kugel trifft, wohin gerechnet wurde, auch bei Wind und steil'() {
     const w = W.neueWelt(7), s = platz(w, 'Südwiese'), h = w.kammern.filter(k => w.teile[k.teil].name !== 'Außenwerk').sort((a, b) => a.y - b.y)[0]; w.herzen = []; w.verstecke = [];

@@ -7,8 +7,8 @@ Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln.
 
 ## Starten und testen
 
-`npm start` (beliebiger Webserver genügt, kein Build) und `npm test` (Teile: `node test.mjs regeln [Stichwort]` oder `bots`). Schalter in der Adresse: `?burg=7` festes Gelände, `?stufe=1…5` Ausbaustufe, `?ort=sporn|dom|nadeln|strom|horn|klamm|eisen`,
-`?stimmung=0…6`, `?test` legt `window.probe` für automatische Tests an.
+`npm start` (beliebiger Webserver genügt, kein Build) und `npm test` (Teile: `node test.mjs regeln [Stichwort]` oder `bots`). Schalter in der Adresse: `?burg=7` festes Gelände, `?stufe=1…5` Ausbaustufe, `?ort=sporn|dom|nadeln|strom|horn|klamm|eisen|ring|mal`,
+`?stimmung=0…8`, `?test` legt `window.probe` für automatische Tests an.
 
 ## Regeln
 
@@ -25,6 +25,7 @@ Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln.
 - **Marsch:** je weiter, desto mehr Steine mauert die Besatzung nach, höchstens 40 und ein Siebtel des Schadens (`nachbau` in `welt.js`). Geöffnete Kammern bleiben offen, Eingestürztes bleibt liegen.
 - **Schuss:** Feuer halten lädt Pulver (Pegel steigt und fällt), loslassen schießt. Das Kreuz zeigt den
   Einschlag bei voller Ladung, die drei Striche darunter ¾, ½ und ¼ (ohne Wind gerechnet), dazu der letzte Einschlag. Der Wind weht überall gleich und dreht nur langsam (Pfeil und Stärke in der Kopfzeile, auch an Fahnen und Rauch zu sehen).
+- **Fadenkreuz:** hell, wo die Kugel Mauerwerk trifft; grau, wo sie über die Burg hinweggeht und nur Gelände trifft. Gilt auch für die Striche der kleineren Ladungen.
 - **Statik:** Jedes Bauteil wird Schicht für Schicht geprüft: Restmauer und Lage des Schwerpunkts. Zu schwach heißt Bruch,
   schief heißt Kippen in genau diese Richtung. Was den Halt zum Fels verliert, fällt.
 - **Stürze:** Türme reißen schon im Kippen auseinander und verlieren Brocken; die Teile fallen einzeln weiter. Beim Aufprall nehmen beide
@@ -36,7 +37,7 @@ Belagerungsspiel im Browser: Dark Fantasy der Achtziger in 3D mit groben Pixeln.
 
 - **Kamera beim Zielen:** Sie steigt so weit, dass der Einschlagpunkt immer über der Mündung zu sehen ist (`zielKamera` in `spiel.js`), auch beim Schuss ins Tal.
 - **Geladenes Geschoss:** ragt aus der Mündung, zwei Reifen am Rohr tragen seine Farbe (`setzeLadung` in `bild.js`).
-- **Menü:** Im Level sind nur Geschosse, Karte, Arsenal, Menü und Feuer zu sehen. Ton, Musik, Licht, Abbrechen und die Schalter des Übungsplatzes liegen hinter „Menü“.
+- **Menü:** Im Level sind nur Geschosse, Karte, Arsenal, Menü und Feuer zu sehen. Klang, Licht, Abbrechen und die Schalter des Übungsplatzes liegen hinter „Menü“.
 
 ## Magier und Geschichte (`magier.js`)
 
@@ -65,7 +66,14 @@ Ihre Kraft steckt in den Herzen.
 Freigegebenes kostet weiterhin Punkte. Was in einem älteren Spielstand schon gelernt war, bleibt. Neue Magier: Eintrag in `MAGIER` mit Kopfbild in `KOPF` (16 × 8 Zeichen, gespiegelt).
 **Eisenkugel:** wird erst schwerer, wenn alle sieben Burgen auf Stufe I geschlagen sind, dann nach 7, 10, 13, 17, 21, 26 und 31 Siegen, je 3 % größere Löcher (`guss`).
 **Schwere Kugel** (Punkte im Arsenal): eine Verbesserung je Ausbaustufe, auf der alle sieben Burgen geschlagen sind (`ueberall`, `grenze` in `feldzug.js`). Ältere Spielstände darüber werden zurückgestuft und bekommen die Punkte zurück.
-**Einführung:** sieben Schritte mit Kanonenmeisterin Grimma (`LEHRE` in `spiel.js`), startet bei der ersten Belagerung von selbst, sonst über „Einführung“ auf dem Startbild.
+**Einführung:** nach den zwei Lektionen (unten) vier Schritte mit Kanonenmeisterin Grimma (`LEHRE` in `spiel.js`) bei der ersten Belagerung. Wer die Lektionen auslässt, bekommt alle sieben Schritte.
+
+## Lektionen (`proben.js`)
+
+Zwei kleine Orte vor den Burgen, ohne Gegenwehr, Pulver unbegrenzt, nur Eisenkugel. Neue Spieler beginnen hier, danach geht es weiter zum Bergsporn. Jede lässt sich überspringen und über das Startbild oder „Einführung“ wiederholen. Sie zählen nicht zum Feldzug (`stand.probe` = geschaffte Lektionen).
+
+- **Kreistor** (heller Tag, Klippen über dem Meer): dreimal durch den steinernen Kreis schießen (`AUFGABEN`): nah vor der Treppe, weiter weg von der Seite, bei Seitenwind. Nach jedem Fehlschuss sagt Grimma, was falsch war (`ratschlag`). Beschädigt sich das Tor zu stark, steht es zum nächsten Schuss wieder.
+- **Drei Male** (Schneetal bei Nacht unter einem hellen Stern): drei kleine Bauten mit je einer Kammer, ein Herz wandert zwischen ihnen wie in den Burgen und hält drei Treffer aus.
 
 ## Gegenwehr (`wehr.js`)
 
@@ -183,6 +191,8 @@ Für das Herz gelten die üblichen Regeln: höchstens ein Treffer je Einsatz, au
 | Datei | Inhalt |
 | --- | --- |
 | `burgen.js` | Baumeister (Türme, Hallen, Viadukte …), die sieben Burgen, ihr Bauplatz und ihre Aussichtspunkte. |
+| `geschuetz.js` | Formen für Kanone, Lafette, alle Geschosse und das Lager, je Stück zu einem Netz verschmolzen. |
+| `proben.js` | Die zwei Lektionen: Kreistor und Drei Male, Aufgaben und Ratschläge. |
 | `land.js` | Höhenform, Hauptweg, Wasser und Bewuchs je Landschaft. Ohne Grafik. |
 | `natur.js` | Bäume, Felsen, Häuser, Boote … als Instanzen. |
 | `wehr.js` | Gegenwehr: Besatzung, Ersatz und Spezialwaffen. Ohne Grafik. |
@@ -196,7 +206,7 @@ Für das Herz gelten die üblichen Regeln: höchstens ein Treffer je Einsatz, au
 | `bild.js` | Three.js-Darstellung. Zwischenbild aus Helligkeit + Farbrampe, zum Schluss auf die Palette gerastert. |
 | `spiel.js` | Ablauf, Kamera, Karte, Eingabe. |
 | `stil.js` | Farbstimmungen, Filmkorn. |
-| `sound.js`, `musik/` | Effekte und ruhiger Grundklang im Code erzeugt, dazu fünf Musikstücke als MP3. Knopf „Musik“: ruhig (Stücke nur auf Startbild und am Ende), Stücke (überall, je nach Lage), aus. Die Stücke sind KI-generiert; fehlen sie, bleibt nur der Grundklang. |
+| `sound.js`, `musik/` | Effekte und ruhiger Grundklang im Code erzeugt, dazu fünf Musikstücke als MP3. Mischpult „Klang“ (Startbild und Menü): Musik und Effekte getrennt regelbar oder stumm (`laut`, `regle`), dazu die Musikart: ruhig (Stücke nur auf Startbild und am Ende), Stücke (überall, je nach Lage). Die Stücke sind KI-generiert; fehlen sie, bleibt nur der Grundklang. |
 | `lib/three.js` | Three.js r188, zusammengepackt (MIT, siehe `lib/three-LICENSE.txt`). |
 | `test.mjs` | Regeln über mehrere Gelände, danach Bots mit verschiedener Zielgenauigkeit. |
 

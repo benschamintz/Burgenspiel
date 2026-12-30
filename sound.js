@@ -1,31 +1,37 @@
 // Effekte direkt mit WebAudio erzeugt, ein Kompressor hält die Schläge dicht und laut. Musik aus Dateien in musik/, siehe unten.
-let ac = null, out = null, noise = null, mus = null, grund = null;
-// Musik: ruhig = leiser Synthesizer-Klang in der Belagerung, Stücke nur am Anfang und Ende; lieder = überall Stücke; aus
-export const ARTEN = ['ruhig', 'lieder', 'aus'];
-export let on = true, art = 'ruhig';
+let ac = null, out = null, noise = null, mus = null, flaeche = null, grund = null;
+// Musik: ruhig = leiser Synthesizer-Klang in der Belagerung, Stücke nur am Anfang und Ende; lieder = überall Stücke
+export const ARTEN = ['ruhig', 'lieder'], NORMAL = 0.7;
+export let art = 'ruhig';
+// Mischpult: Regler 0…1 für Musik und Effekte, 0,7 = abgestimmte Lautstärke, 1 = doppelt so laut, 0 = aus. vorher = Stand vor dem Stummschalten
+export const laut = { musik: NORMAL, effekte: NORMAL }; const vorher = { musik: NORMAL, effekte: NORMAL }, staerke = was => (laut[was] / NORMAL) ** 2;
 const VOL = 0.9, MVOL = 0.5, MERK = 'burgenspiel-ton';
-try { const m = JSON.parse(localStorage.getItem(MERK)); if (m) { on = m.on !== false; if (ARTEN.includes(m.art)) art = m.art; } } catch { /* kein Speicher */ }
-const merke = () => { try { localStorage.setItem(MERK, JSON.stringify({ on, art })); } catch { /* kein Speicher */ } };
+try { const m = JSON.parse(localStorage.getItem(MERK)); if (m) { if (ARTEN.includes(m.art)) art = m.art; if (m.on === false) laut.effekte = 0; if (m.art === 'aus') laut.musik = 0; /* ältere Schalter */ for (const was in laut) if (m[was] >= 0 && m[was] <= 1) laut[was] = m[was]; } } catch { /* kein Speicher */ }
+const merke = () => { try { localStorage.setItem(MERK, JSON.stringify({ art, ...laut })); } catch { /* kein Speicher */ } };
 export function wake() {
   if (ac) { if (ac.state !== 'running') ac.resume?.(); return; }
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)();
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* nur iPhone: spielt auch bei stummgeschaltetem Klingelton */ }
-    const decke = ac.createDynamicsCompressor(); decke.threshold.value = -4; decke.ratio.value = 20; decke.attack.value = 0.002; decke.release.value = 0.12; decke.connect(ac.destination); mus = ac.createGain(); mus.gain.value = MVOL; mus.connect(decke);
+    const decke = ac.createDynamicsCompressor(); decke.threshold.value = -4; decke.ratio.value = 20; decke.attack.value = 0.002; decke.release.value = 0.12; decke.connect(ac.destination); mus = ac.createGain(); mus.gain.value = MVOL * staerke('musik'); mus.connect(decke); flaeche = ac.createGain(); flaeche.gain.value = staerke('musik'); flaeche.connect(decke);
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 7; comp.attack.value = 0.002; comp.release.value = 0.16;
-    out = ac.createGain(); out.gain.value = on ? VOL : 0; out.connect(comp).connect(decke);
+    out = ac.createGain(); out.gain.value = VOL * staerke('effekte'); out.connect(comp).connect(decke);
     noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // Dunkle Fläche wie aus einem alten Synthesizer, dazu ferner Wind
     const pad = ac.createBiquadFilter(), pc = ac.createDynamicsCompressor(); pad.type = 'lowpass'; pad.frequency.value = 380; pad.Q.value = 3; pc.threshold.value = -20; pc.ratio.value = 7; pc.attack.value = 0.002; pc.release.value = 0.16;
-    grund = ac.createGain(); grund.gain.value = 0; pad.connect(grund).connect(pc).connect(decke);
+    grund = ac.createGain(); grund.gain.value = 0; pad.connect(grund).connect(pc).connect(flaeche);
     for (const f of [55, 55.4, 82.4, 110.3, 130.8, 164.8, 196.4]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(pad); o.start(); }
     const w = ac.createBufferSource(), wf = ac.createBiquadFilter(), wg = ac.createGain(); w.buffer = noise; w.loop = true; wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = 4; wg.gain.value = 0.035; w.connect(wf).connect(wg).connect(out); w.start();
     const l = ac.createOscillator(), a = ac.createGain(), b = ac.createGain(); l.frequency.value = 0.07; a.gain.value = 240; l.connect(a).connect(pad.frequency); b.gain.value = 180; l.connect(b).connect(wf.frequency); l.start();
     ac.resume?.(); wechsle();
   } catch { ac = null; }
 }
-export function toggle() { on = !on; if (out) out.gain.value = on ? VOL : 0; merke(); return on; }
+export function regle(was, v) {            // was = musik oder effekte
+  const an = laut[was] > 0; laut[was] = Math.max(0, Math.min(1, v)); merke(); if (!ac) return wake();
+  const setze = (g, w) => g.gain.setTargetAtTime(w, ac.currentTime, 0.03); if (was === 'effekte') setze(out, VOL * staerke(was)); else { setze(mus, MVOL * staerke(was)); setze(flaeche, staerke(was)); if (an !== laut.musik > 0) wechsle(); }
+}
+export function stumm(was) { if (laut[was]) { vorher[was] = laut[was]; regle(was, 0); } else regle(was, vorher[was]); }
 function hiss(from, to, len, vol, delay = 0, type = 'lowpass') {
   const t = ac.currentTime + delay, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   s.buffer = noise; f.type = type; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
@@ -75,18 +81,18 @@ const S = {
   platsch() { hiss(2600, 500, 0.4, 0.8); tone(210, 60, 0.18, 0.5); },
   boden() { hiss(900, 100, 0.3, 0.7); tone(90, 36, 0.2, 0.6); },
 };
-export const play = n => { if (ac && on) S[n]?.(); };
+export const play = n => { if (ac && laut.effekte) S[n]?.(); };
 
 // ---- Musik ---------------------------------------------------------------
 // Jede Szene hat eine Folge von Stücken; Wechsel und Ende werden überblendet. Geladen wird erst, was gebraucht wird.
 const FOLGE = { start: ['tor'], burg: ['burg1', 'burg2'], krieg: ['krieg'], sieg: ['morgen'], ende: ['tor'] }, BLENDE = 3.5, dateien = {}, stellen = {};
 let szene = 'start', dreh = 0, jetzt = null, laedt = null;
 const datei = n => (dateien[n] ||= fetch(`musik/${n}.mp3`).then(r => { if (!r.ok) throw Error(r.status); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { delete dateien[n]; return null; }));
-const belagert = () => szene === 'burg' || szene === 'krieg', soll = () => (art === 'aus' || art === 'ruhig' && belagert() ? null : FOLGE[szene][dreh % FOLGE[szene].length]);      // null = kein Stück
+const belagert = () => szene === 'burg' || szene === 'krieg', soll = () => (!laut.musik || art === 'ruhig' && belagert() ? null : FOLGE[szene][dreh % FOLGE[szene].length]);      // null = kein Stück
 function blende(q, ziel, s) { const g = q.g.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(ziel, t + s); }
 function weg(q, s = BLENDE) { stellen[q.n] = q.el.duration - q.el.currentTime > 25 ? q.el.currentTime : 0; blende(q, 0, s); setTimeout(() => { q.el.pause(); q.g.disconnect(); q.el.removeAttribute('src'); }, s * 1000 + 100); }
 async function wechsle(neu = false) {
-  if (!ac) return; const n = soll(); blende({ g: grund }, art === 'ruhig' && belagert() ? 0.036 : 0, 2.5); if (!n) { laedt = null; if (jetzt) weg(jetzt, art === 'aus' ? 0.4 : BLENDE); jetzt = null; return; } if (laedt === n || !neu && jetzt?.n === n) return; laedt = n; const url = await datei(n); if (laedt !== n) return; laedt = null; if (!url || soll() !== n) return;
+  if (!ac) return; const n = soll(); blende({ g: grund }, art === 'ruhig' && belagert() ? 0.036 : 0, 2.5); if (!n) { laedt = null; if (jetzt) weg(jetzt, laut.musik ? BLENDE : 0.4); jetzt = null; return; } if (laedt === n || !neu && jetzt?.n === n) return; laedt = n; const url = await datei(n); if (laedt !== n) return; laedt = null; if (!url || soll() !== n) return;
   const el = new Audio(url), g = ac.createGain(), q = { n, el, g }; g.gain.value = 0; ac.createMediaElementSource(el).connect(g).connect(mus); if (!neu && stellen[n]) el.currentTime = stellen[n];
   try { await el.play(); } catch { g.disconnect(); return; } if (soll() !== n) { el.pause(); return; } if (jetzt) weg(jetzt); jetzt = q; blende(q, 1, stellen[n] ? BLENDE : 1.5);
   el.ontimeupdate = () => { if (jetzt === q && el.duration && el.duration - el.currentTime < BLENDE + 0.5) weiter(); }; el.onended = () => { if (jetzt === q) weiter(); };
@@ -96,6 +102,6 @@ function weiter() { if (szene === 'krieg') szene = 'burg'; dreh++; stellen[soll(
 // Szene wechseln: start, burg (d wählt das erste Stück), krieg, sieg, ende
 export function musik(s, d) { if (s === szene || s === 'krieg' && szene !== 'burg') return; szene = s; if (d != null) dreh = d; wechsle(); }
 export function musikUm() { art = ARTEN[(ARTEN.indexOf(art) + 1) % ARTEN.length]; merke(); if (ac) wechsle(); else wake(); return art; }
-export const spielt = () => ({ szene, art, stueck: jetzt?.n, laeuft: !!jetzt && !jetzt.el.paused, zeit: jetzt?.el.currentTime, laut: jetzt?.g.gain.value, grund: grund?.gain.value, status: ac?.state });
+export const spielt = () => ({ szene, art, stueck: jetzt?.n, laeuft: !!jetzt && !jetzt.el.paused, zeit: jetzt?.el.currentTime, laut: jetzt?.g.gain.value, grund: grund?.gain.value, musik: mus?.gain.value, flaeche: flaeche?.gain.value, effekte: out?.gain.value, status: ac?.state });
 // Browser geben Ton erst nach einer Eingabe frei
 if (typeof document !== 'undefined') { for (const t of ['pointerup', 'click', 'keydown', 'touchend']) addEventListener(t, wake, { passive: true, capture: true }); document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) { jetzt?.el.pause(); ac.suspend?.(); } else { ac.resume?.(); jetzt?.el.play().catch(() => { }); } }); }

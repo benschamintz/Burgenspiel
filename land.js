@@ -20,7 +20,26 @@ const RINGE = a => 99 + sin(a * 0.052) * 6 + sin(a * 0.123 + 1) * 4, ringweg = (
 const strom = x => 70 + sin(x * 0.018) * 7 + sin(x * 0.043 + 1) * 3, UFER = 17;            // Mitte und halbe Breite des Flusses
 const klamm = x => sin(x * 0.021 + 1) * 11 * stufe(35, 110, abs(x + 5));                        // Achse der Schlucht
 
+// Einzelne Felsnadeln: steiler, zerfurchter Kegel
+const nadel = (x, z, r, X, Z, R, H) => { const d = hypot(x - X, z - Z) / R + (r(x * 0.035 + X, z * 0.035, 3) - 0.5) * 0.34; return d > 1 ? 0 : H * 0.74 * (1 - d) ** 1.55 * (0.86 + r(x * 0.11, z * 0.11 + X, 2) * 0.28); };
+const GIPFEL = [[-18, -262, 130, 330], [34, -282, 100, 250], [-66, -250, 88, 225], [92, -240, 92, 190], [-128, -214, 80, 150], [150, -196, 86, 160], [-196, -160, 90, 150], [204, -110, 80, 135], [10, -196, 62, 96], [-232, -60, 90, 130], [248, 0, 90, 130]];
+
 export const LAND = {
+  // Lektion 1: grüne Hügel über dem Meer, helle Kalkklippen im Osten
+  wiesen: {
+    hoehe(x, z, d, r) {
+      const huegel = 8 + r(x * 0.014, z * 0.014) * 24 + stufe(150, 420, d) * grate(x * 0.5, z * 0.5, r) * 60, klippe = stufe(0, 9, (x - 58) * 0.9 - z * 0.42 - 16 + (r(x * 0.03 + 5, z * 0.03, 3) - 0.5) * 46);
+      const y = huegel + klippe * (30 + r(x * 0.02 + 40, z * 0.02) * 26), see = stufe(-128, -190, x * 0.95 - z * 0.12 + (r(x * 0.012 + 80, z * 0.012, 3) - 0.5) * 60); return mix(klippe > 0.02 ? schichten(y, x, z, r, 13) : y, -8, see);
+    },
+    weg: () => { const l = []; for (let a = 236; a > 124; a -= 2) l.push(um(a, RINGE(a))); return l; }, tief: 11, hoch: 17, sektor: [30, 17],
+    wasser: 5, schnee: 999, wiese: 0.97, nebel: -0.2, bewuchs: { laub: 330, busch: 900, halm: 1100, fels: 210, heu: 6, schilf: 60 }, dicht: 0.5,
+  },
+  // Lektion 2: verschneites Hochtal bei Nacht, dahinter Felsnadeln unter einem hellen Stern
+  firn: {
+    hoehe(x, z, d, r) { let y = 13 + r(x * 0.018, z * 0.018) * 15 + stufe(90, 200, d) * grate(x, z, r) * 34; const g = stufe(0.62, 0.8, grate(x * 1.5 + 40, z * 1.5, r)) * 9 * stufe(80, 125, d); y += g; y = mix(y, 22 + (-34 - z) * 0.46 + r(x * 0.03, z * 0.03, 2) * 7, stufe(-32, -62, z) * stufe(-176, -140, z) * stufe(190, 120, abs(x)));      /* glattes Schneefeld hinter den Malen, davor heben sie sich ab */ let n = 0; for (const p of GIPFEL) n = max(n, nadel(x, z, r, ...p)); return n > 2 ? schichten(y + n, x, z, r, 7) : y; },
+    weg: () => { const l = []; for (let a = 276; a > 104; a -= 2) l.push(um(a, RINGE(a))); return l; }, tief: 14, hoch: 26,
+    schnee: 6, wiese: 0.1, nebel: 0.05, bewuchs: { fels: 640, zacke: 60, tanne: 90, toter: 60 }, dicht: 0.56,
+  },
   alpen: { hoehe: kessel, weg: () => ringweg(), rund: true, schnee: 58, wiese: 0.75, nebel: 0, bewuchs: { tanne: 1150, busch: 260, fels: 420, zacke: 46, halm: 500, stumpf: 50, huette: 9, marterl: 8 }, dicht: 0.47 },
   moor: { hoehe: (x, z, d, r) => { const y = kessel(x, z, d, r); return y - stufe(0.52, 0.68, r(x * 0.022 + 60, z * 0.022 + 9)) * stufe(30, 12, y) * 7; }, weg: () => ringweg(), rund: true, wasser: 7.5, schnee: 999, wiese: 0.85, nebel: 0.25, bewuchs: { toter: 420, tanne: 330, schilf: 620, fels: 300, zacke: 40, grab: 150, halm: 520, saeule: 34, ruine: 11, busch: 160 }, dicht: 0.42 },
   // Aschenkessel: Basalt, Lavaseen, am Horizont ein rauchender Vulkan

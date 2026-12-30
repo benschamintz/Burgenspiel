@@ -1,5 +1,6 @@
 import { GESCHOSSE, WERT } from './arsenal.js';
 import { BURGEN, besetze } from './burgen.js';
+import { PROBEN } from './proben.js';
 import { LAND, um } from './land.js';
 import { ruesten } from './wehr.js';
 // Weltkern ohne Grafik: Gelände, Burg aus Blöcken, Statik, fallende Türme, Flugbahn. Einheit = 1 Mauerblock.
@@ -10,6 +11,7 @@ export function rng(seed) {
 }
 export const hash = (x, y, z = 0) => { let n = (x * 374761393 + y * 668265263 + z * 1442695041) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
+export const planVon = art => BURGEN[art] || PROBEN[art];
 export const stufe = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---- Gelände ------------------------------------------------------------
@@ -47,7 +49,7 @@ function wege(h, r, burg, land) {
 // grundriss = Abstand jedes Rasterpunkts zum nächsten Mauerwerk (ohne Brücken, Baustellen, Palisaden, Schmuck), einmal je Burg und Stufe
 const grundrisse = {}, LOSE = new Set(['bruecke', 'deko', 'geruest']);
 function grundriss(seed, art, ausbau) {
-  const q = grundrisse[art + ausbau]; if (q) return q; const w = leereWelt(seed, art, ausbau, gelaende(seed, BURGEN[art], null)); BURGEN[art].baue(w); const A = new Float32Array(NF * NF).fill(999), E = Math.SQRT2;
+  const q = grundrisse[art + ausbau]; if (q) return q; const w = leereWelt(seed, art, ausbau, gelaende(seed, planVon(art), null)); planVon(art).baue(w); const A = new Float32Array(NF * NF).fill(999), E = Math.SQRT2;
   for (let i = 0; i < w.m.length; i++) if (w.m[i] && !LOSE.has(w.teile[w.p[i]].art)) { const [x, , z] = ort(i); A[Math.round((z + 0.5 + RAND) / FELD) * NF + Math.round((x + 0.5 + RAND) / FELD)] = 0; }
   const an = (k, o, d) => { const v = A[k + o] + d * FELD; if (v < A[k]) A[k] = v; }; for (let k = NF + 1; k < A.length; k++) { an(k, -1, 1); an(k, -NF, 1); an(k, -NF - 1, E); an(k, -NF + 1, E); } for (let k = A.length - NF - 2; k >= 0; k--) { an(k, 1, 1); an(k, NF, 1); an(k, NF + 1, E); an(k, NF - 1, E); }
   return grundrisse[art + ausbau] = A;
@@ -82,10 +84,10 @@ export const SONDER = { quader: [2, 2], pulver: [2, 1], schluss: [2, 1], platte:
 export const fest = (w, x, y, z) => { x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); return drin(x, y, z) && w.m[idx(x, y, z)] > 0; };
 
 function leereWelt(seed, art, ausbau, gel) {
-  const plan = BURGEN[art], land = LAND[plan.land]; return { seed, art, stufe: ausbau, plan, land, wasser: land.wasser ?? -99, pegel: land.wasser ?? -99, roh: gel.roh, zu: new Uint8Array(NF * NF), narben: [], plaetze: plan.plaetze, start: um(plan.plaetze[0].a, plan.plaetze[0].d), h: gel.h, pfad: gel.pfad, m: new Uint8Array(NX * NY * NZ), p: new Uint16Array(NX * NY * NZ), s: new Uint16Array(NX * NY * NZ), sonder: [null], skills: {}, zuender: [], teile: [{ id: 0, name: '', art: '' }], herzen: [], verstecke: [], kammern: [], fahnen: [], koerper: [], schmutz: new Set(), wund: new Set(), winde: [0, 0, 0, 0, 0], roll: seed * 7919 >>> 0 };
+  const plan = planVon(art), land = LAND[plan.land]; return { seed, art, stufe: ausbau, plan, land, wasser: land.wasser ?? -99, pegel: land.wasser ?? -99, roh: gel.roh, zu: new Uint8Array(NF * NF), narben: [], plaetze: plan.plaetze, start: um(plan.plaetze[0].a, plan.plaetze[0].d), h: gel.h, pfad: gel.pfad, m: new Uint8Array(NX * NY * NZ), p: new Uint16Array(NX * NY * NZ), s: new Uint16Array(NX * NY * NZ), sonder: [null], skills: {}, zuender: [], teile: [{ id: 0, name: '', art: '' }], herzen: [], verstecke: [], kammern: [], fahnen: [], koerper: [], schmutz: new Set(), wund: new Set(), winde: [0, 0, 0, 0, 0], roll: seed * 7919 >>> 0 };
 }
 export function neueWelt(seed = 7, art = 'sporn', ausbau = 5) {
-  const plan = BURGEN[art], riss = ausbau < 5 ? grundriss(seed, art, ausbau) : null, w = leereWelt(seed, art, ausbau, gelaende(seed, plan, riss, ausbau)); w.riss = riss;
+  const plan = planVon(art), riss = ausbau < 5 ? grundriss(seed, art, ausbau) : null, w = leereWelt(seed, art, ausbau, gelaende(seed, plan, riss, ausbau)); w.riss = riss;
   plan.baue(w); besetze(w); lose(w, []); w.koerper = []; w.wund.clear(); w.kid = 0; for (const q of w.sonder) if (q) { q.vox = q.vox.filter(i => w.s[i] === q.id && w.m[i]); if (!q.vox.length) q.da = false; } w.ur = w.m.slice(); w.urp = w.p.slice();
   for (const t of w.teile) Object.assign(t, { x0: 999, x1: -999, y0: 999, y1: -999, z0: 999, z1: -999, n: 0, da: true });
   for (let i = 0; i < w.m.length; i++) if (w.m[i]) { const t = w.teile[w.p[i]], [x, y, z] = ort(i); t.x0 = Math.min(t.x0, x); t.x1 = Math.max(t.x1, x); t.y0 = Math.min(t.y0, y); t.y1 = Math.max(t.y1, y); t.z0 = Math.min(t.z0, z); t.z1 = Math.max(t.z1, z); t.n++; }
@@ -408,24 +410,27 @@ export function muendung(s, yaw, pitch, l = ROHR) { const d = richtung(yaw, pitc
 export function schuss(s, yaw, pitch, kraft, art = 'kugel') { const [x, y, z] = muendung(s, yaw, pitch), d = richtung(yaw, pitch), v = tempo(kraft, art); return { x, y, z, vx: d[0] * v, vy: d[1] * v, vz: d[2] * v, kraft, art, yaw, pitch, t: 0, fertig: false }; }
 export function salve(w, s, yaw, pitch, kraft, art) { const pr = WERT.prisma(rang(w, 'prisma')); return (art === 'lanze' && pr ? [0, -0.045, 0.045] : [0]).map(d => { const b = schuss(s, yaw + d, pitch, kraft, art); if (art === 'kraehe') b.luft = WERT.kraehe(max1(w, 'kraehe')) + 2 * kraft + WERT.leicht(rang(w, 'leicht')); if (art === 'lanze') b.tief = (10 + 22 * kraft) * WERT.lanze(max1(w, 'lanze')) * (d ? pr : 1); return b; }); }
 const gerade = b => b.art === 'lanze' || (b.art === 'kraehe' && b.t < b.luft);
-// Einschlagpunkt für das Visier: ohne Wind, außer mit Sternenauge
+// Kreistor: Fliegt die Kugel durch die Ebene des Tors, zählt, wie weit weg von der Mitte. v = Ort vor dem Schritt
+function durchKreis(k, v, b) { if (!k || (v[2] - k.z) * (b.z - k.z) > 0 || v[2] === b.z) return null; const t = (k.z - v[2]) / (b.z - v[2]), x = mix(v[0], b.x, t), y = mix(v[1], b.y, t); return { x, y, z: k.z, drin: Math.hypot(x - k.x, y - k.y) < k.r }; }
+// Einschlagpunkt für das Visier: ohne Wind, außer mit Sternenauge. → x, y, z, trifft etwas, trifft Mauerwerk (oder den Kreis)
 export function vorschau(w, s, yaw, pitch, kraft, art) {
   const b = schuss(s, yaw, pitch, kraft, art), flach = art === 'lanze' || art === 'kraehe', h = 0.9 / tempo(kraft, art), wind = WERT.auge(rang(w, 'auge'));
-  while (b.t < 7) { const wq = windBei(w, b.y), wi = flach ? { x: 0, z: 0 } : { x: wq.x * wind, z: wq.z * wind }, g = flach ? 0 : SCHWER; b.t += h; b.x += b.vx * h + wi.x * WIND * h * h / 2; b.y += b.vy * h - g * h * h / 2; b.z += b.vz * h + wi.z * WIND * h * h / 2; b.vx += wi.x * WIND * h; b.vz += wi.z * WIND * h; b.vy -= g * h; if (fest(w, b.x, b.y, b.z) || b.y < flaeche(w, b.x, b.z)) return [b.x, b.y, b.z, true]; if (Math.hypot(b.x, b.z) > 230 && b.t > 1) break; }
-  return [b.x, b.y, b.z, false];
+  while (b.t < 7) { const wq = windBei(w, b.y), wi = flach ? { x: 0, z: 0 } : { x: wq.x * wind, z: wq.z * wind }, g = flach ? 0 : SCHWER, v = [b.x, b.y, b.z]; b.t += h; b.x += b.vx * h + wi.x * WIND * h * h / 2; b.y += b.vy * h - g * h * h / 2; b.z += b.vz * h + wi.z * WIND * h * h / 2; b.vx += wi.x * WIND * h; b.vz += wi.z * WIND * h; b.vy -= g * h; const kr = durchKreis(w.kreis, v, b); if (kr?.drin) return [kr.x, kr.y, kr.z, true, true]; const bau = fest(w, b.x, b.y, b.z); if (bau || b.y < flaeche(w, b.x, b.z)) return [b.x, b.y, b.z, true, bau]; if (Math.hypot(b.x, b.z) > 230 && b.t > 1) break; }
+  return [b.x, b.y, b.z, false, false];
 }
 const amHerz = (w, b) => w.herzen.some(q => q.hp > 0 && !q.k && q.salve !== w.schuss && Math.hypot(q.x - b.x, q.y - b.y, q.z - b.z) < 2.4);
 export function flug(w, b, dt, ev) {
   const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
   for (let i = 0; i < n && !b.fertig; i++) {
-    b.t += h; if (gerade(b)) { if (b.art === 'kraehe') { const d = richtung(b.yaw, b.pitch), v = tempo(b.kraft, 'kraehe'); [b.vx, b.vy, b.vz] = d.map(q => q * v); } b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h; }
+    const davor = w.kreis && [b.x, b.y, b.z]; b.t += h; if (gerade(b)) { if (b.art === 'kraehe') { const d = richtung(b.yaw, b.pitch), v = tempo(b.kraft, 'kraehe'); [b.vx, b.vy, b.vz] = d.map(q => q * v); } b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h; }
     else if (b.bohrt) { b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h; }
     else { const wi = windBei(w, b.y), ax = wi.x * WIND, az = wi.z * WIND; b.x += b.vx * h + ax * h * h / 2; b.y += b.vy * h - SCHWER * h * h / 2; b.z += b.vz * h + az * h * h / 2; b.vx += ax * h; b.vz += az * h; b.vy -= SCHWER * h; }
+    if (davor) { const k = durchKreis(w.kreis, davor, b); if (k) { w.kreis.wo = [k.x, k.y]; if (k.drin && !w.kreis.durch) { w.kreis.durch = true; ev.push({ t: 'kreis', x: k.x, y: k.y, z: k.z }); } } }
     const v = Math.hypot(b.vx, b.vy, b.vz), u = [b.vx / v, b.vy / v, b.vz / v], [x, y, z] = [b.x, b.y, b.z], grob = WERT.grob(rang(w, 'grob')), R = (1.7 + 1.05 * b.kraft) * grob, treffer = R => { w.einschlag = [x, y, z]; ev.push({ t: 'treffer', x, y, z, R, kraft: b.kraft, art: b.art }); };
     if (b.bohrt) {                         // Bohrer im Gestein
       b.bohrt -= v * h; b.weg = (b.weg || 0) + v * h; if (b.weg > 1) { b.weg = 0; spreng(w, x, y, z, 1.35, ev, 1, true, true); } if (b.bohrt <= 0) { b.fertig = true; const r = (3 + 1.2 * b.kraft) * grob; treffer(r); spreng(w, x, y, z, r, ev, 1, true); statik(w, ev); } continue;
     }
-    if (fest(w, x, y, z) || amHerz(w, b)) {
+    if (fest(w, x, y, z) || amHerz(w, b)) { if (w.kreis && !w.kreis.wo) w.kreis.wo = [x, y];
       { const id = drin(Math.floor(x), Math.floor(y), Math.floor(z)) && w.p[idx(Math.floor(x), Math.floor(y), Math.floor(z))]; if (id) w.zuletzt = id; }
       const q = drin(Math.floor(x), Math.floor(y), Math.floor(z)) ? w.sonder[w.s[idx(Math.floor(x), Math.floor(y), Math.floor(z))]] : null, durch = b.art === 'bombe' || b.art === 'lanze' || b.art === 'bohrer';
       if (q?.art === 'platte' && !durch) { b.x -= u[0] * 0.8; b.y -= u[1] * 0.8; b.z -= u[2] * 0.8; ev.push({ t: 'abprall', x, y, z }); if (!durch) for (const o of w.sonder) if (o?.da && o !== q && o.art === 'platte' && Math.hypot(o.x - x, o.y - y, o.z - z) < 4.6) schlage(w, o, 1, ev, o.x, o.y, o.z);      /* verbeult die Nachbarn mit */ schlage(w, q, zufall(w) < WERT.stahl(rang(w, 'stahl')) ? 2 : 1, ev, x, y, z); if (b.art !== 'kugel' && b.art !== 'kette') { b.fertig = true; continue; } const nx = Math.abs(x - q.x), nz = Math.abs(z - q.z), ny = Math.abs(y - q.y); if (ny > nx && ny > nz) b.vy *= -1; else if (nx > nz) b.vx *= -1; else b.vz *= -1; b.vx *= 0.35; b.vy = b.vy * 0.35 + 5; b.vz *= 0.35; b.art = 'kugel'; b.kraft *= 0.3; if ((b.prall = (b.prall || 0) + 1) > 3) { b.fertig = true; statik(w, ev); } continue; }

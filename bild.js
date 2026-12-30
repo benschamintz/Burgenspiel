@@ -4,6 +4,7 @@ import * as T from './lib/three.js';
 import * as W from './welt.js';
 import * as N from './natur.js';
 import * as G from './balliste.js';
+import { rohrForm, lafetteForm, GESCHOSSFORM, kraeheForm, schwinge, LAGERFORM } from './geschuetz.js';
 import { MOODS, FEST, hex, grain, noise } from './stil.js';
 
 const { M, CH, NX, NY, NZ, X0, Y0, Z0, NF, FELD, RAND } = W, { sin, cos, max, min, floor, abs, hypot, PI } = Math;
@@ -82,6 +83,7 @@ void main(){
     float reihe = floor(uv.y * 1.), fuge = max(step(.86, fract(uv.y)), step(.88, fract(uv.x * .5 + .5 * mod(reihe, 2.))));
     t += (r - .5) * .1 - fuge * nah * .13 + (h1(floor(lok / 4.)) - .5) * .06;
   }
+  if (land.x < 10. && eig.y > .6 && glut < .5 && (h1(floor(vec3(wo.xz / 2., 4.))) > .22)) { ramp = 14.; t = t * .75 + .24; }      // im Firn liegt Schnee auf den Steinen
   if (neu < neuart.y) {      // frisch gemauert: glüht, dann kühlt der Stein aus
     float k = neu < 0. ? 1. : 1. - neu / neuart.y; vec2 q = abs(fract(uv) - .5); if (k > .1) { ramp = 5.; glut = 1.; t = t * .45 + k * (.42 + .1 * sin(zeit * 5. + r * 6.)) + step(.4, max(q.x, q.y)) * nah * .25 * k; } }
   gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., glut, 1.);
@@ -137,7 +139,12 @@ void main(){ vec3 n = normalize(cross(dFdx(wo), dFdy(wo))); float ramp = floor(r
 // Geschütze: Rampe und Helligkeit je Ecke, dazu ein heller Rand, damit sie sich von der Mauer lösen
 const geraetMat = mat(`attribute vec2 farbe; varying vec3 wo; varying vec2 rm; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; rm = farbe; gl_Position = projectionMatrix * viewMatrix * w; }`, `
 varying vec3 wo; varying vec2 rm; void main(){ vec3 n = normalize(cross(dFdx(wo), dFdy(wo))), v = normalize(cameraPosition - wo); float glut = step(4.5, rm.x) * step(rm.x, 5.5), t = glut > .5 ? rm.y : hell(wo, n) * .85 + rm.y + .16 * pow(1. - abs(dot(n, v)), 2.); gl_FragColor = vec4(clamp(t, 0., 1.), rm.x / 15., glut, 1.); }`, {}, { side: T.DoubleSide });
-// Dinge: Bäume, Trümmer, Kanone, Zelte. Rampe und Grundhelligkeit je Instanz oder Objekt.
+// Kanone und Geschosse: runde Formen, Glanz auf Metall, Maserung im Holz, feine Riefen im Guss
+const gussMat = mat(`attribute vec2 farbe; varying vec3 wo, nor, lok; varying vec2 rm; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wo = w.xyz; lok = position; nor = normalize(mat3(modelMatrix) * normal); rm = farbe; gl_Position = projectionMatrix * viewMatrix * w; }`, `
+varying vec3 wo, nor, lok; varying vec2 rm; void main(){ vec3 n = normalize(nor), v = normalize(cameraPosition - wo); if (dot(n, v) < 0.) n = -n; float ramp = floor(rm.x + .5), glut = ramp > 4.5 && ramp < 6.5 ? 1. : 0., metall = ramp == 7. || ramp == 10. ? 1. : 0., t = rm.y;
+  if (glut < .5) { t += hell(wo, n) * .92; vec3 h = normalize(licht + v); t += metall * (pow(max(dot(n, h), 0.), 26.) * .34 + pow(1. - max(dot(n, v), 0.), 3.) * .1) - .04; if (metall > .5) t += (h1(floor(lok * vec3(11., 11., 3.))) - .5) * .055; else if (ramp == 8.) t += (h1(floor(lok * vec3(14., 14., 1.6))) - .5) * .13; }
+  gl_FragColor = vec4(clamp(t, 0., 1.), ramp / 15., glut, 1.); }`, {}, { side: T.DoubleSide });
+// Dinge: Bäume, Trümmer, Zelte. Rampe und Grundhelligkeit je Instanz oder Objekt.
 const dingVs = `
 attribute vec2 rampe; uniform vec3 lagerort; uniform float weich, karte; varying vec3 wo, nor; varying vec2 rm; uniform vec2 fest;
 void main(){
@@ -180,10 +187,13 @@ vec3 farbe(float ramp, float t, float k){ float n = laenge[int(ramp + .5)]; floa
 float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float himmel(vec3 d, float k, out float hart){
   hart = 0.; float h = max(d.y, 0.), w = atan(d.x, d.z), nahL = dot(d, mond);
-  float t = .8 - pow(h, .55) * .95 + pow(max(nahL, 0.), 6.) * .2; vec2 c = vec2(w * .75, h * 2.6 + .1);
-  float n = texture2D(wolken, c * vec2(.6, 1.7) + vec2(zeit * .0018, 0.)).r * .65 + texture2D(wolken, c * vec2(1.7, 4.6) - vec2(zeit * .003, 0.)).r * .35; t += (n - .52) * .42 * smoothstep(.0, .16, h);
+  float t = .8 - pow(h, .55) * .95 + pow(max(nahL, 0.), 6.) * .2; vec2 c = vec2(w / 6.28319, h * 2.6 + .1);      // ganze Wiederholungen rundum, sonst klafft im Norden eine Naht
+  float n = texture2D(wolken, c * vec2(3., 1.7) + vec2(zeit * .0018, 0.)).r * .65 + texture2D(wolken, c * vec2(8., 4.6) - vec2(zeit * .003, 0.)).r * .35; t += (n - .52) * .42 * smoothstep(.0, .16, h);
   if (hatSterne > .5 && h > .12) { vec2 z = floor(vec2(w * 150., d.y * 190.)); float s = h2(z); if (s > .9925 && t < .4) { t = .65 + .35 * sin(zeit * 2. + s * 900.); hart = 1.; } }
-  float m = acos(clamp(nahL, -1., 1.)); if (m < .115) { t = .9 - .16 * step(.6, texture2D(wolken, d.xy * 3.).r) + .1 * step(m, .1); hart = 1.; } else if (m < .16) t += .08;
+  float m = acos(clamp(nahL, -1., 1.)); if (hatSterne > 1.5) {      // heller Stern mit Strahlenkreuz statt Mond
+    vec3 q = normalize(cross(mond, vec3(0., 1., 0.))), o = cross(q, mond); vec2 s = abs(vec2(dot(d, q), dot(d, o))); float a = nahL > 0. ? 1. : 0., flackert = 1. + .12 * sin(zeit * 2.3);
+    t += a * (.62 * exp(-m * 13.) + .5 * exp(-s.x * 22. / flackert) * step(s.y, .0035) + .5 * exp(-s.y * 22. / flackert) * step(s.x, .0035)); if (m < .017) { t = 1.; hart = 1.; } }
+  else if (m < .115) { t = .9 - .16 * step(.6, texture2D(wolken, d.xy * 3.).r) + .1 * step(m, .1); hart = 1.; } else if (m < .16) t += .08;
   return t + blitz * .3;
 }
 void main(){
@@ -221,11 +231,11 @@ export function groesse(cw, ch, feinheit = 1) {
   ren.setPixelRatio(1); ren.setSize(BW, BH, false); gl.style.width = BW * PX / dpr + 'px'; gl.style.height = BH * PX / dpr + 'px'; ziel?.dispose();
   ziel = new T.WebGLRenderTarget(BW, BH, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthTexture: new T.DepthTexture(BW, BH, T.UnsignedIntType) }); schirmU.bild.value = ziel.texture; schirmU.tiefe.value = ziel.depthTexture; schirmU.gr.value.set(BW, BH); return PX / dpr;
 }
-const SONNE = [[1.05, 0.5, 2.55], [-1, 0.62, -2.6], [0.95, 0.6, 2.75], [-1.1, 0.6, -2.5], [0.85, 0.62, 2.75], [1, 0.55, 2.6], [-0.75, 0.6, 2.8]];      // Azimut und Höhe des Lichts, Azimut des Monds (0 = Süden)
+const SONNE = [[1.05, 0.5, 2.55], [-1, 0.62, -2.6], [0.95, 0.6, 2.75], [-1.1, 0.6, -2.5], [0.85, 0.62, 2.75], [1, 0.55, 2.6], [-0.75, 0.6, 2.8], [-0.7, 0.75, 1.2], [0.7, 0.55, -3.1, 0.6]];      // Azimut und Höhe des Lichts, Azimut des Monds (0 = Süden)
 export function setzeStimmung(i) {
   stimmung = i; const m = MOODS[i], d = new Uint8Array(16 * 16 * 4);
   RAMPEN.forEach((n, y) => { const r = m[n] || FEST[n]; schirmU.laenge.value[y] = r.length; r.forEach((h, x) => d.set([...hex(h), 255], (y * 16 + x) * 4)); });
-  palTex?.dispose(); palTex = tex(d, 16, 16, T.RGBAFormat); schirmU.palette.value = palTex; const [a, h, mo] = SONNE[i]; schirmU.mond.value.set(sin(mo) * 0.93, 0.36, cos(mo) * 0.93).normalize(); U.licht.value.set(sin(a) * cos(h), sin(h), cos(a) * cos(h)); schirmU.hatSterne.value = i === 1 || i === 2 ? 1 : 0; schirmU.dunst.value = [0.0013, 0.0012, 0.0012, 0.0019, 0.0013, 0.0015, 0.0012][i]; schattenAlt = true;
+  palTex?.dispose(); palTex = tex(d, 16, 16, T.RGBAFormat); schirmU.palette.value = palTex; const [a, h, mo, steht = 0.36] = SONNE[i]; schirmU.mond.value.set(sin(mo) * 0.93, steht, cos(mo) * 0.93).normalize(); U.licht.value.set(sin(a) * cos(h), sin(h), cos(a) * cos(h)); schirmU.hatSterne.value = i === 8 ? 2 : i === 1 || i === 2 ? 1 : 0; schirmU.dunst.value = [0.0013, 0.0012, 0.0012, 0.0019, 0.0013, 0.0015, 0.0012, 0.0007, 0.0009][i]; schattenAlt = true;
 }
 
 // ---- Blöcke zu Netzen ---------------------------------------------------------------------
@@ -303,13 +313,7 @@ export function setzeFelder(kosten, weit, frei = () => true) {
 // ---- Lager: Kanone, Schanzkörbe, Zelt, Fahne ---------------------------------------------------
 export const rohr = new T.Group(), lafette = new T.Group(), geist = new T.Group(); const fuss = { x: 0, z: 0 };
 const teil = (g, r, p, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(g, ding(r, p)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
-function baueRohr() {
-  const g = new T.Group(), q = [[0, -2.9], [0.5, -2.8], [0.55, -2.4], [0.3, -2.2], [1.15, -1.9], [1.22, -1.2], [1.12, -1.1], [1.02, 1.2], [0.94, 1.3], [0.82, 4.2], [1.02, 4.5], [1.05, 4.9], [0.6, 5], [0.55, 4]].map(([a, b]) => new T.Vector2(a, b));
-  g.add(teil(new T.LatheGeometry(q, 14), R.eisen, 0.05, 0, 0, 0, -PI / 2)); for (const [z, r] of [[1.5, 1.2], [-1.3, 1.12], [-3.4, 0.95], [-4.6, 1.08]]) g.add(teil(new T.TorusGeometry(r, 0.13, 6, 14), R.bronze, 0.12, 0, 0, z)); g.add(teil(new T.CylinderGeometry(0.4, 0.4, 3.4, 8), R.eisen, 0, 0, 0, 0, 0, 0, PI / 2)); return g;
-}
-function baueLafette() {
-  const g = new T.Group(); for (const s of [-1, 1]) { g.add(teil(new T.BoxGeometry(0.5, 1.4, 6), R.holz, 0.05, s * 1.35, 1.35, 1.2, -0.12)); const rad = new T.Group(); rad.position.set(s * 2.05, 1.7, 0); rad.add(teil(new T.TorusGeometry(1.5, 0.24, 6, 16), R.holz, 0.1, 0, 0, 0, 0, PI / 2)); for (let i = 0; i < 4; i++) rad.add(teil(new T.BoxGeometry(0.2, 3, 0.24), R.holz, 0.02, 0, 0, 0, i * PI / 4)); rad.add(teil(new T.CylinderGeometry(0.4, 0.4, 0.7, 8), R.bronze, 0.1, 0, 0, 0, 0, 0, PI / 2)); g.add(rad); } return g;
-}
+const guss = g => new T.Mesh(g, gussMat), gemerkt = {}, baueRohr = () => guss(gemerkt.rohr ||= rohrForm()), baueLafette = () => guss(gemerkt.lafette ||= lafetteForm()), lagerteil = (n, x, y, z, dreh = 0) => { const m = guss(gemerkt[n] ||= LAGERFORM[n]()); m.position.set(x, y, z); m.rotation.y = dreh; return m; };
 function baueLager() {
   rohr.add(baueRohr()); rohr.position.y = W.ACHSE; lafette.add(baueLafette(), rohr); lager.add(lafette);
   geist.add(baueLafette()); const r = baueRohr(); r.position.y = W.ACHSE; r.rotation.x = 0.4; geist.add(r); geist.scale.setScalar(2.6); geist.visible = false; geist.userData.ohneSchatten = true; szene.add(geist);
@@ -318,13 +322,14 @@ const deko = new T.Group();
 export const KISTENRAMPE = { bombe: 9, lanze: 12, kette: 7, ranke: 11, kraehe: 4, bohrer: 10 };
 export const kistenOrt = (yaw, i) => { const f = sin(yaw), c = -cos(yaw), v = -3.2 - (i % 3) * 2.3, r = i < 3 ? 6.6 : 9; return [f * v - c * r, c * v + f * r]; };
 export function setzeLager(s, yaw, kisten = {}) {       // Zelt und Körbe hinter der Kanone, Blick zur Burg bleibt frei
+  kugelAn();
   lager.position.set(s.x, s.y, s.z); U.lagerort.value.set(s.x, s.y, s.z); lager.remove(deko); deko.clear(); const f = sin(yaw), c = -cos(yaw), rx = -c, rz = f, ort = (v, r) => { const x = f * v + rx * r, z = c * v + rz * r; return [x, W.boden(welt, s.x + x, s.z + z) - s.y, z]; };
-  for (const [v, r] of [[4, -5], [4.5, -7.4], [4, 5], [4.5, 7.4]]) { const [x, y, z] = ort(v, r); deko.add(teil(new T.CylinderGeometry(1.15, 1, 2.4, 8), R.holz, 0.02, x, y + 1.1, z), teil(new T.CylinderGeometry(0.95, 0.95, 0.4, 8), R.fels, 0.05, x, y + 2.3, z)); }
-  for (const [v, r] of [[-1.5, 4.4], [-2.6, 5.2], [-1, 5.6]]) { const [x, y, z] = ort(v, r); deko.add(teil(new T.CylinderGeometry(0.7, 0.7, 1.7, 8), R.holz, 0.08, x, y + 0.8, z)); }
-  for (const [v, r] of [[-1.5, -4], [-1.5, -5], [-0.6, -4.5]]) { const [x, y, z] = ort(v, r); deko.add(teil(new T.TorusGeometry(0.3, 0.3, 5, 8), R.eisen, 0.05, x, y + 0.4, z)); }
+  for (const [v, r] of [[4, -5], [4.5, -7.4], [4, 5], [4.5, 7.4]]) { const [x, y, z] = ort(v, r); deko.add(lagerteil('korb', x, y + 1.1, z, x)); }
+  for (const [v, r] of [[-1.5, 4.4], [-2.6, 5.2], [-1, 5.6]]) { const [x, y, z] = ort(v, r); deko.add(lagerteil('fass', x, y + 0.8, z, x)); }
+  for (const [v, r] of [[-1.5, -4], [-1.5, -5], [-0.6, -4.5]]) { const [x, y, z] = ort(v, r); const k = guss(formen.kugel.children[0].geometry); k.position.set(x, y + 0.5, z); k.scale.setScalar(0.72); deko.add(k); }
   Object.entries(kisten).forEach(([art, n], i) => {      // je Geschossart ein Stapel, so hoch wie der Vorrat, leer steht nur die offene Kiste da
     const [x, z] = kistenOrt(yaw, i), y = W.boden(welt, s.x + x, s.z + z) - s.y, r = KISTENRAMPE[art]; if (!n) return void deko.add(teil(new T.BoxGeometry(2.1, 0.7, 2.1), R.holz, -0.05, x, y + 0.3, z, 0, yaw + i, 0.1));
-    for (let e = 0; e < Math.ceil(min(n, 6) / 2); e++) { const w = -yaw + (e + i) * 0.35; deko.add(teil(new T.BoxGeometry(1.9, 1.25, 1.9), R.holz, 0.1, x, y + 0.65 + e * 1.32, z, 0, w), teil(new T.BoxGeometry(1.98, 0.4, 1.98), r, 0.2, x, y + 0.65 + e * 1.32, z, 0, w)); } });
+    for (let e = 0; e < Math.ceil(min(n, 6) / 2); e++) { const w = -yaw + (e + i) * 0.35; deko.add(lagerteil('kiste', x, y + 0.65 + e * 1.32, z, w), teil(new T.BoxGeometry(1.9, 0.26, 1.9), r, 0.2, x, y + 0.65 + e * 1.32, z, 0, w)); } });
   { const [x, y, z] = ort(-10, -8); deko.add(teil(new T.ConeGeometry(4.2, 5.4, 6), R.robe, 0.08, x, y + 2.6, z)); } { const [x, y, z] = ort(9, -10); fuss.x = x; fuss.z = z; deko.add(teil(new T.CylinderGeometry(0.13, 0.16, 10.6 - y, 5), R.holz, 0.1, x, (10.6 + y) / 2, z)); }
   lager.add(deko); setzeFahnen(); schattenAlt = true;
 }
@@ -369,17 +374,15 @@ export function setzeHerzen(zeit, dt = 0.016) {
 }
 export const kugel = new T.Group(); const formen = {};
 export function kugelAn() {
-  if (kugel.parent) return; szene.add(kugel); kugel.visible = false; const rund = (r, n = 10) => new T.LatheGeometry(Array.from({ length: 7 }, (_, i) => new T.Vector2(sin(i / 6 * PI) * r, -cos(i / 6 * PI) * r)), n), form = (n, ...m) => { const g = formen[n] = new T.Group(); g.add(...m); g.visible = false; kugel.add(g); };
-  form('kugel', teil(rund(0.8), R.eisen, 0.12)); form('bombe', teil(rund(1.35), R.eisen, 0.04), teil(new T.CylinderGeometry(0.3, 0.3, 0.9, 6), R.licht, 0.8, 0, 1.4, 0)); form('ranke', teil(rund(0.9, 6), R.ranke, 0.1), teil(new T.TorusGeometry(0.95, 0.16, 5, 9), R.ranke, 0.3, 0, 0, 0, 0.5));
-  form('kette', teil(rund(0.75), R.eisen, 0.15, -2, 0, 0), teil(rund(0.75), R.eisen, 0.15, 2, 0, 0), teil(new T.BoxGeometry(4, 0.22, 0.22), R.bronze, 0.2)); form('bohrer', teil(new T.ConeGeometry(0.9, 3, 7), R.bronze, 0.15, 0, 0, -1, -PI / 2), teil(new T.CylinderGeometry(0.9, 0.9, 1.2, 7), R.eisen, 0.1, 0, 0, 1.1, PI / 2)); form('lanze', teil(new T.ConeGeometry(0.5, 16, 5), R.licht, 0.9, 0, 0, 0, -PI / 2));
-  const fl = s => { const g = new T.Group(); g.add(teil(new T.BoxGeometry(3, 0.16, 1.5), R.robe, 0.15, s * 1.6, 0, 0)); g.name = s < 0 ? 'l' : 'r'; return g; }; form('kraehe', teil(rund(0.8, 6), R.nebel, 0.5), teil(new T.ConeGeometry(0.4, 1.4, 5), R.bronze, 0.2, 0, 0, -1.2, -PI / 2), fl(-1), fl(1));
+  if (kugel.parent) return; szene.add(kugel); kugel.visible = false; const form = (n, ...m) => { const g = formen[n] = new T.Group(); g.add(...m); g.visible = false; kugel.add(g); };
+  for (const n in GESCHOSSFORM) form(n, guss(GESCHOSSFORM[n]())); const fl = s => { const g = guss(schwinge(s)); g.name = s < 0 ? 'l' : 'r'; return g; }; form('kraehe', guss(kraeheForm()), fl(-1), fl(1));
 }
 // Das geladene Geschoss ragt aus der Mündung, zwei Reifen am Rohr tragen seine Farbe
 const geladen = new T.Group(); let reifen = null, geladenArt = '';
 export function setzeLadung(art, da, zeit) {
-  if (!reifen) { reifen = [2.6, 4.7].map(z => { const m = teil(new T.TorusGeometry(z > 4 ? 1.12 : 1, 0.2, 6, 14), R.bronze, 0.3, 0, 0, -z); rohr.add(m); return m; }); rohr.add(geladen); }
-  if (art !== geladenArt) { geladenArt = art; geladen.clear(); const f = formen[art].clone(true); f.visible = true; f.scale.setScalar({ kugel: 1.25, bombe: 1.05, kette: 0.75, ranke: 1.2, kraehe: 1, bohrer: 1.1, lanze: 0.45 }[art]); f.position.y = { kette: 0.7, ranke: 0.85, bohrer: 0.9, lanze: 0.6, kugel: 0.5 }[art] || 0.35; geladen.add(f); const [r, h] = { kugel: [R.bronze, 0.12], bombe: [R.robe, 0.35], lanze: [R.arkan, 0.45], kette: [R.eisen, 0.55], ranke: [R.ranke, 0.35], kraehe: [R.nebel, 0.5], bohrer: [R.bronze, 0.5] }[art]; for (const m of reifen) m.material.uniforms.fest.value.set(r, h); }
-  geladen.visible = da; geladen.position.set(0, 0, art === 'lanze' ? -6.6 : -5.5); geladen.rotation.z = art === 'bohrer' ? zeit * 2 : 0;
+  if (!reifen) { reifen = [2.3, 4.32].map(z => { const m = teil(new T.CylinderGeometry(z > 4 ? 0.665 : 0.765, z > 4 ? 0.655 : 0.735, z > 4 ? 0.22 : 0.3, 32, 1, true), R.bronze, 0.3, 0, 0, -z, PI / 2); rohr.add(m); return m; }); rohr.add(geladen); }
+  if (art !== geladenArt) { geladenArt = art; geladen.clear(); const f = formen[art].clone(true); f.visible = true; f.scale.setScalar({ kugel: 0.92, bombe: 0.8, kette: 0.75, ranke: 1.05, kraehe: 0.9, bohrer: 0.85, lanze: 0.45 }[art]); f.position.y = { kette: 0.75, ranke: 0.7, bohrer: 0, lanze: 0.6, kugel: 0.4, bombe: 0.45 }[art] ?? 0.35; geladen.add(f); const [r, h] = { kugel: [R.bronze, 0.12], bombe: [R.robe, 0.35], lanze: [R.arkan, 0.45], kette: [R.eisen, 0.55], ranke: [R.ranke, 0.35], kraehe: [R.nebel, 0.5], bohrer: [R.bronze, 0.5] }[art]; for (const m of reifen) m.material.uniforms.fest.value.set(r, h); }
+  geladen.visible = da; geladen.position.set(0, art === 'bohrer' ? 0.7 : 0, { lanze: -6.6, bohrer: -7, ranke: -5.9 }[art] || -5.5); geladen.rotation.z = art === 'bohrer' ? zeit * 2 : 0;
 }
 export function setzeKugel(b, zeit) {      // Form und Flugrichtung des Geschosses
   for (const n in formen) formen[n].visible = n === b.art; kugel.position.set(b.x, b.y, b.z); kugel.rotation.set(0, 0, 0); kugel.rotation.order = 'YXZ'; kugel.rotation.y = Math.atan2(-b.vx, -b.vz); kugel.rotation.x = Math.atan2(b.vy, hypot(b.vx, b.vz)); if (b.art === 'kette') kugel.rotation.set(0, zeit * 11, 0); if (b.art === 'bohrer') kugel.rotation.z = zeit * 25;

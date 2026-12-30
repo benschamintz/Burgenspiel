@@ -24,7 +24,7 @@ export function ruesten(w) {
   const l = w.sonder.filter(q => q?.da && q.art === 'balliste'), rang = ['balliste', 'schuetze', 'katapult'], q = w.sonder.find(q => q?.da && q.art === 'waffe');
   for (const q of l) { const i = idx(Math.floor(q.fuss[0]), q.fuss[1] - 1, Math.floor(q.fuss[2])); q.typ ||= 'balliste'; q.plan = [...q.vox]; q.grund = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(c => i + a + c * NX)).filter(i => w.m[i]); }
   const posten = l.sort((a, b) => rang.indexOf(a.typ) - rang.indexOf(b.typ)).map((q, i) => ({ q, typ: q.typ, takt: 2 + i, ziel: null, ein: 0, fehlt: 0 }));
-  return { posten, waffe: q || null, art: w.plan.waffe, runden: WAFFEN[w.plan.waffe].runden + 5 - w.stufe, ladung: 0, ziel: null, flut: 0, sturm: 0, boe: 0, pause: 0, ersatz: ERSATZ[w.stufe], ruhe: 0 };
+  return { posten, waffe: q || null, art: w.plan.waffe, runden: (WAFFEN[w.plan.waffe]?.runden || 0) + 5 - w.stufe, ladung: 0, ziel: null, flut: 0, sturm: 0, boe: 0, pause: 0, ersatz: ERSATZ[w.stufe], ruhe: 0 };
 }
 // Trägt der Platz noch? Der Stein in der Mitte und die meisten ringsum müssen stehen, darüber muss frei sein.
 export const plattform = (w, q) => { const X = Math.floor(q.fuss[0]), Z = Math.floor(q.fuss[2]), da = q.grund.filter(i => w.m[i] && w.m[i] !== M.schutt).length; return w.m[idx(X, q.fuss[1] - 1, Z)] > 0 && da >= q.grund.length * 0.6 && q.plan.every(i => !w.m[i]); };

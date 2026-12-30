@@ -24,7 +24,7 @@ export function besetze(w) {
     const q = b.sonder('balliste', [[2, 0, 1], [2, 0, 2], [2, 0, 3], [2, 0, 4], [2, 1, 3], [2, -1, 3]].map(c => o.an(...c)), o.id), [x, y, z] = o.an(2, 0, 1); q.typ = 'schuetze'; q.fuss = [x + 0.5, y, z + 0.5];
   }
 }
-function bauer(w) {
+export function bauer(w) {
   const { m, p } = w, S = w.stufe; let teil = 0;
   const b = {
     teil(name, art, soll = 0.3) { w.teile.push({ id: w.teile.length, name, art, soll }); return teil = w.teile.length - 1; },
@@ -221,7 +221,7 @@ function quadern(w, b, fuss) {
 }
 // Drei der fensterlosen Kammern sind Verstecke, jedes Mal andere. In einem davon steckt das Herz, in den übrigen Kammern lagert Pulver.
 const LEBEN = [0, 2, 3, 3, 4, 4];
-function verstecke(w, b) {
+export function verstecke(w, b) {
   const r = rng(w.seed * 31 + 7), k = w.kammern.map(q => [r(), q]).sort((a, c) => a[0] - c[0]).map(a => a[1]);
   k.forEach((q, i) => { if (i < 3) w.verstecke.push({ name: w.teile[q.teil].name, x: q.x, y: q.y, z: q.z, teil: q.teil, offen: false }); else b.klotz('pulver', Math.floor(q.x) - 1, q.boden, Math.floor(q.z) - 1, q.teil).R = 3.2; });
   for (const q of w.sonder) if (q?.da && q.art === 'pulver' && offenesHerz(w, q)) { q.da = false; for (const i of q.vox) { w.m[i] = w.p[i] = w.s[i] = 0; } }      // Fässer, die man von außen sähe, kommen weg
