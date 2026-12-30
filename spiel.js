@@ -45,8 +45,8 @@ function zeigeChronik() {
 // ---- Magier und Meisterin sprechen: Kopfbild und Text, blockiert nichts, Antippen schließt ----------------------
 function kopfbild(id, farbe, q = 4) {
   const m = MOODS[id === 'meisterin' ? 4 : LICHT[id] ?? LICHT[burgArt]], h = m.herz, F = { 1: m.akzent[1], 2: m.akzent[2], 3: m.akzent[4], f: '#0a080c', h: '#a8724e', H: '#dcae84', e: farbe || h[1], m: FEST.eisen[3], M: FEST.eisen[5], g: FEST.bronze[3], G: FEST.bronze[5], b: '#8d8578', B: '#d8cfba' }, c = document.createElement('canvas'); c.width = c.height = 16 * q; const x = c.getContext('2d'); if (id === 'meisterin') F.e = '#7bd6d2';
-  if (GESTALT[id]) {      // feineres Bild: 24 × 32, mittig
-    const n = Math.ceil(q / 2), r = m2 => m2[0] === 'herz' ? F.e : (l => l[Math.round(m2[1] * (l.length - 1))])(m[m2[0]] || FEST[m2[0]]); c.width = c.height = 32 * n; x.fillStyle = m.sky[1]; x.fillRect(0, 0, 32 * n, 32 * n); GESTALT[id].kopf.forEach((z, j) => [...z].forEach((k, i) => { if (TON[k]) { x.fillStyle = r(TON[k]); x.fillRect((i + 4) * n, j * n, n, n); } })); return c;
+  if (GESTALT[id]) {      // feineres Bild: 32 hoch, mittig
+    const n = Math.ceil(q / 2), r = m2 => m2[0] === 'herz' ? F.e : (l => l[Math.round(m2[1] * (l.length - 1))])(m[m2[0]] || FEST[m2[0]]); c.width = c.height = 32 * n; x.fillStyle = m.sky[1]; x.fillRect(0, 0, 32 * n, 32 * n); GESTALT[id].kopf.forEach((z, j) => [...z].forEach((k, i) => { if (TON[k]) { x.fillStyle = r(TON[k]); x.fillRect((i + (32 - z.length >> 1)) * n, j * n, n, n); } })); return c;
   }
   KOPF[id].forEach((z, j) => [...z].forEach((k, i) => { if (F[k]) { x.fillStyle = F[k]; x.fillRect(i * q, j * q, q, q); x.fillRect((15 - i) * q, j * q, q, q); } })); return c;
 }

@@ -1,5 +1,5 @@
 // Magier nach den Blättern des Nutzers: auf grobe Pixel und wenige Töne gebracht. Ohne Eintrag gilt das ältere Bild aus magier.js.
-// Zeichen → Farbrampe, Helligkeit, Leuchten. kopf 24 × 32, ruht und wirkt 33 × 52, beide gleich ausgerichtet.
+// Zeichen → Farbrampe, Helligkeit, Leuchten. kopf 32 hoch und bis 32 breit, ruht und wirkt 33 × 52, beide gleich ausgerichtet.
 export const TON = { k: ['akzent', 0], d: ['akzent', 0.3], m: ['akzent', 0.5], l: ['akzent', 0.66], b: ['bronze', 0.42], o: ['bronze', 0.7], v: ['herz', 0.6, 1] };
 export const GESTALT = {
   sporn: {
@@ -42,6 +42,48 @@ export const GESTALT = {
       '........ddmmmkmdmmmdkmmmmmdddd...', '........ddmmmkmdmmmdkmmmmmdkkkk..', '........dmmlmkmmmlmmdkmmmmmmk.k..', '.......ddmllkkmmmllmdkkmmmmm.....',
       '.......dddmlkkmmmllmdkkmmmmmm....', '......ddddmmkkmmdmlmmkkmmmddm....', '......ddddlmkkdmdmmmmkkkml..m....', '........ddllkkdmdmllmkkkll.......',
       '........d.llk.dddmmmmm..l........', '..........ll...d.mmmm...l........', '...........ll......mm............', '....................k............',
+    ],
+  },
+  dom: {
+    kopf: [
+      '..........................', '....o............o...o....', '..o.o...o........o...o.o..', '..boo..ob........bo...oo..',
+      '...bo..o..o....o..o..ob...', 'o...o.ob.o..dd..o.bo.o...o', 'dbb.bobb.bdmmmddb.bbob.bbb', '..booboobbdmmmmdbboobooo..',
+      '..bbbbbbobdmmmmmbobbbbbb..', '.......bbbmmmmmmbbd.......', '...bbbbdddmkkkkmddbbbbb...', '.......dddkkkkkkddd.......',
+      '.......dddkkkkkkkdd.......', '.......dmkvvkkvvkmd.......', '.......dmkkkkkkkkmd.......', '......dmkkkkkkkkkkdd......',
+      '......dmkkkkkkkkkkmd......', '......dmkkkkkkkkkkmd......', '......ddkkkkkkkkkkdd......', '......ddddkkkkkkddddd.....',
+      '...ddddddddkkkkdddddddd...', '..dddddmddddkkdddddddddd..', '..dddmmmmdddkkddddmmmddd..', '..dddddddddddmmdddmddddd..',
+      '..dmddddmmdmmmddmmdddddd..', '..dmddmdddmmmmmmmddmdddd..', '.ddmddmmmmdddddddmmmddddd.', '.ddmdkmmmmmmmmmmmmmmkdmdd.',
+      '..mmdkdmmmmmmmmmmmmmkdmm..', '....kkddmmmmmmmmmmddkk....', '......dddddmmddmdddd......', '.........dddddddd.........',
+    ],
+    ruht: [
+      '.................................', '.............o.....o...o.........', '........oo..oo.....bo..oo........', '.........o..o.b...o.b..b.........',
+      '.........boob.o...b.booo..o......', '.......bo.ooob.mmm.booo.oo.......', '........bobbobdmmmdbobbob........', '............bbdllmdbb............',
+      '.........bbbbbkkkkdbbbb..........', '............ddkkkkddd............', '............ddkvkvkdd............', '............ddkkkkkdd............',
+      '............dkkkkkkkdd...........', '............kkkkkkkkd............', '...........kkdkkkkkddd...........', '..........dddddkkkddddd..........',
+      '.........dddddddkddddddd.........', '.........ddddddddddddddd.........', '.........mddddmmmmmddddm.........', '........mmddmdddddddmddmd........',
+      '........mmddmllmmmllmkdmd........', '........mmdkdmmmmmmmdkdmd........', '.......dmddkddmmmmmddkdmdd.......', '.......dddd.dmmmmmmmd.dddd.......',
+      '......dmmdd.dddmmdddd.ddmmd......', '......dmmdd.ddddddddd.ddmmd......', '.....dmmmdd.ddddddddd.ddmmmm.....', '....dkmmdd..ddddddddd..dmmmkd....',
+      '....kkkmdd.dddddkddddd.ddmkkk....', '....mmkddd.dddmkkkdddd.ddmkdd....', '...dmddddd.dmdmkdkmmdd.ddddddd...', '...dkkdkdd.dmmmddkmmdd.ddkdkkd...',
+      '...ddkkkd.ddmmmddkmmmdd.dkkkdd...', '...dd.kkd.ddmmmdddmmmdd.dkk.dd...', '......kkd.dmmmmmddmmmdd.dkk......', '.......k..dmmmdmdmmmmmd..k.......',
+      '..........dmmmdmmddmmmdd.........', '.........ddmmmdmmddmmmdd.........', '.........dddmmddmmdmmdmdd........', '.........dddmmddmmddmdmdd........',
+      '.........dmdmkmdmmddmmdmdd.......', '........ddmmmkmdmmmdmmdmddd......', '........dddmmkmdmmmdkmmdmkkk.....', '........dmdmmkdmmmmdkmmdmdkk.....',
+      '.......ddmdmlkdmdmmmkkmmddd......', '.......dddmmlkdmdmmmkklmddd......', '......ddddmmkkdmdmmmdklmmkd......', '......ddddmmkkdmddmmdkklmkk......',
+      '........ddmmk.dmddmmdkkll........', '........d.mmk..m.dmmd.kl.........', '...........kk.....mmd.k..........', '............k......d.............',
+    ],
+    wirkt: [
+      '.................................', '..........o..o.....o...o.........', '........oo..ob.....bo..oo........', 'dd.......b..o.o...o.o..b.......dd',
+      'dd.......ooob.b...o..obo.......dd', 'dd.m...bo.ooobbddddbooo.oo...m.dd', 'kdmm....bobbooddlmdbobbob....mmdk', '.ddm........bbbllmdbb........mmdk',
+      '.ddd......bbbbdkkkkbbbbd.....dmd.', '..dd........dddkkkkdd........dd..', '..ddd.......ddkvkvkdd.......ddd..', '..dddl......ddkkkkkkd......dddk..',
+      '..dddld.....dkkkkkkkd.....dmddk..', '..dkdmdd..dddkkkkkkkddd..ddmdkk..', '..dkkmmdmddmddkkkkkdddddddmmdkk..', '..dkkmmdmddmdddkkkdddddmmdmmmkk..',
+      '..dkkmmmmmddddddkddddddmmmmmmkk..', '..dkddmmmddddmmddmmmdddddmddmkk..', '..dkddddddddmmmmmmmdmdddddddmkd..', '..dkdddddkkdmmddddddmdkkdddddkd..',
+      '..dkdddd..kkmmmmmmmmmkk..ddddkd..', '...dd......kdmmmmmmmdk......dd...', '...........kdmmmmmmmd............', '............dmmmmmdmd............',
+      '............dddmmmddd............', '............ddddddddd............', '............ddmmmdddd............', '............ddddkdkkdd...........',
+      '...........dddddkddddd...........', '...........dddmkkkmmdd...........', '...........dmdmkdkmmmd...........', '...........dmmmkdkmmmdd..........',
+      '..........ddmmmddkmmmdd..........', '..........ddmmmdddmmmmdd.........', '..........dmmmmmddmmmmdd.........', '..........dmmmdmdddmmmmdd........',
+      '.........ddmmmdmmddmmmmddd.......', '.........ddmmmddmddmmdmmdd.......', '.........dddmmddmmddmddmdddd.....', '.........dmdmmddmmddmmddmdddd....',
+      '........ddmdmkddmmddmmmdmddddd...', '........dddmmkmdmmmdkmmmdmdkkd...', '........dddmmkmmmmmdkkmmdmdkk.k..', '.......ddddmlkmmdlmmdkkmmdmm.....',
+      '.......dddmmlkmmdllmdkkmmdddd....', '......ddddmmkkdmddlmdkkmmdddd....', '......ddddlmkkdmddmmmkkkmd..d....', '......ddddlmkkdmddmmmkkkld.......',
+      '........d.llk.ddddmmmk..l........', '..........ll...d.dmmm...l........', '...........ld......mm............', '....................k............',
     ],
   },
 };

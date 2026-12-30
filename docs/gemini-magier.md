@@ -1,10 +1,11 @@
 # Gemini-Prompts: die Magier
 
 Fassung 3. **Gemini malt plastisch, das Vergröbern macht `werkzeug/magierbild.py`.** Flache, schon grobe Bilder taugen dafür
-nicht: Ohne Falten und Schatten bleibt nach dem Verkleinern nur ein Klotz. Morvath ist fertig und dient als Vorbild.
+nicht: Ohne Falten und Schatten bleibt nach dem Verkleinern nur ein Klotz. Morvath und Isgard sind fertig und dienen als Vorbild.
+Isgard: `python3 werkzeug/magierbild.py blatt.png vorschau.png .2 54,66`, dann Augen und Gesicht von Hand.
 
 **So geht es am besten**
-- **Neuen** Chat beginnen und bei jedem Prompt dein **Morvath-Blatt von Gemini** anhängen (das plastische mit den Hörnern),
+- **Neuen** Chat beginnen und bei jedem Prompt dein **Isgard-Blatt von Gemini** anhängen (es trifft den Stil am besten),
   nicht die grobe Fassung aus dem Spiel und keinen Screenshot.
 - Es darf ruhig verziert aussehen, das verschwindet beim Vergröbern. Wichtig sind Umriss, Merkmal und schwarzes Gesicht.
 - Das Bild selbst herunterladen und hochladen, kein Bildschirmfoto.

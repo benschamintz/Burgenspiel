@@ -1,5 +1,5 @@
 """Macht aus einem Gemini-Blatt (Brustbild, ruhig, beim Wirken auf Grün) grobe Pixelbilder für gestalten.js.
-Aufruf: python3 werkzeug/magierbild.py blatt.png [vorschau.png]
+Aufruf: python3 werkzeug/magierbild.py blatt.png [vorschau.png] [Anteil, ab dem Gold gilt, 0.3] [Grenzen der Gewandtöne, 46,74]
 Zeichen: k d m l Gewand von schwarz bis hell, b o Gold dunkel und hell. Augen (v) setzt man danach von Hand.
 Braucht ein Magier andere helle Teile (Silber, Stein), hier eine weitere Klasse ergänzen."""
 import sys
@@ -16,7 +16,7 @@ def spalten(s):
     return sorted(sorted(zip(kanten[::2], kanten[1::2]), key=lambda k: k[0] - k[1])[:3])
 
 
-def klein(a, s, h, stoff_ab):
+def klein(a, s, h, stoff_ab, duenn, stufen):
     """Auf h Zeilen verkleinern: je Feld entscheidet die Mehrheit, was es ist, und der Median, wie hell."""
     y = np.flatnonzero(s.sum(1) > 8); a, s = a[y[0]:y[-1] + 1], s[y[0]:y[-1] + 1]
     H, W = s.shape; w = round(h * W / H); zeilen = []
@@ -24,13 +24,15 @@ def klein(a, s, h, stoff_ab):
         z = ''
         for i in range(w):
             feld = np.s_[j * H // h:(j + 1) * H // h, i * W // w:(i + 1) * W // w]; m = s[feld]
-            if m.mean() < .5: z += '.'; continue
+            if m.sum() < 2: z += '.'; continue
             p = a[feld][m]; r, g, b = p.T
             gold = (r > b * 1.45) & (r > 90); lila = (b > r * 1.12) & (b > g * 1.35) & (b > 95); grau = (abs(r - g) < 14) & (abs(g - b) < 16) & (r > 75)
-            if gold.mean() > .42 and j / h < stoff_ab: z += 'o' if p[gold].mean() > 118 else 'b'; continue
+            if gold.sum() > duenn * m.size and j / h < stoff_ab:      # dünne Zweige zählen schon mit wenig Fläche
+                z += 'o' if p[gold].mean() > 118 else 'b'; continue
+            if m.mean() < .5: z += '.'; continue
             rest = ~(lila | gold | grau)
             if rest.sum() < 2: z += 'k' if j / h < .5 else 'm'; continue
-            hell = np.median(p[rest].mean(1)); z += 'k' if hell < 24 else 'd' if hell < 46 else 'm' if hell < 74 else 'l'
+            hell = np.median(p[rest].mean(1)); z += 'k' if hell < 24 else 'd' if hell < stufen[0] else 'm' if hell < stufen[1] else 'l'
         zeilen.append(z)
     return zeilen
 
@@ -49,9 +51,9 @@ def glatt(z):
 
 def main():
     im = np.asarray(Image.open(sys.argv[1]).convert('RGB')).astype(float); r, g, b = im[..., 0], im[..., 1], im[..., 2]
-    s = ~((g > r * 1.35) & (g > b * 1.35) & (g > 90)); x = 10; blatt = Image.new('RGB', (1300, 480), (42, 14, 18))
+    s = ~((g > r * 1.35) & (g > b * 1.35) & (g > 90)); x = 10; duenn = float(sys.argv[3]) if len(sys.argv) > 3 else .3; stufen = [float(q) for q in sys.argv[4].split(',')] if len(sys.argv) > 4 else (46, 74); blatt = Image.new('RGB', (1300, 480), (42, 14, 18))
     for name, (x0, x1), h, ab, k in zip(('kopf', 'ruht', 'wirkt'), spalten(s), (32, 52, 52), (.38, .17, .17), (12, 8, 8)):
-        z = glatt(klein(im[:, x0:x1], s[:, x0:x1], h, ab)); print(f'{name}: {len(z[0])} x {len(z)}'); print('\n'.join(z))
+        z = glatt(klein(im[:, x0:x1], s[:, x0:x1], h, ab, duenn, stufen)); print(f'{name}: {len(z[0])} x {len(z)}'); print('\n'.join(z))
         for j, zeile in enumerate(z):
             for i, c in enumerate(zeile):
                 if c != '.': blatt.paste(FARBE[c], (x + i * k, 20 + j * k, x + (i + 1) * k, 20 + (j + 1) * k))
