@@ -1,20 +1,12 @@
 """Zwei weitere Fassungen von „La Traditora“: ruhig mit Harfe, und als Duett zweier Lauten. Noten, Klänge und Mischung aus traditora.py.
-Aufruf im Projektordner: python3 werkzeug/traditora_fassungen.py harfe|duett [ziel.mp3]
-Die zweite Laute spielt in den Teilen A und B Fassung Nr. 38a derselben Handschrift (ungenannter Verfasser, schon in g-Moll)."""
+Aufruf im Projektordner: python3 werkzeug/traditora_fassungen.py harfe|duett [ziel.mp3]"""
 import sys
 from functools import lru_cache
 import numpy as np
 import traditora as T
 from traditora import SR, TON, Z, hz, huelle, melodie
 
-NR1 = """
-0:55,58,67 1:58 1.5:53,69 2:55,70 2.5:72 3:58,74 4:55 5:57,60,72 6:55,70 7:53,60,69 8:55,58,67 9:50,57,66 9.5:64 10:66 10.5:67 11:50,57,66
-12:58,62,70 13:58,62,70 14:58,62,70 15:55,62,70 15.5:60 16:58 16.5:57 17:55,58,70 18:53,60,69 19:51,55,67 19.5:57 20:58 20.5:60 21:50,57,66 21.5:64 22:66 22.5:67 23:50,57,66
-24:58,65,74 25:58,74 26:57,60,72 27:55,62,70 27.5:60 28:62 28.5:64 29:53,65,69 30:55,62,70 31:55,70 32:53,57,69 33:51,58,67 33.5:57 34:58 34.5:60 35:50,57,66
-36:58,74 37:58,65,74 38:57,65,72 39:55,67,70 39.5:69 40:70 40.5:72 41:55,70 42:53,57,69 43:51,58,67 43.5:57 44:58 44.5:60 45:50,62,66 45.5:64 46:66 46.5:67 47:50,62,66
-"""
-Z1 = {float(a): [int(n) for n in b.split(',')] for a, b in (x.split(':') for x in NR1.split())}
-R = np.random.default_rng(3); LEITER = [n for n in range(40, 90) if n % 12 in (7, 9, 10, 0, 2, 3, 5)]      # g-Moll
+R = np.random.default_rng(3)
 
 
 def anfang(schlaege, tempo, rest=8):
@@ -31,8 +23,8 @@ def saite(n, ort, abfall, mal, hell, dauer):
     an = T.rausch(600, 700, 3500) * np.linspace(1, 0, 600) ** 2 * .05; x[:600] += an; return x * huelle(len(x), .0015, .4)
 
 
-harfe = lambda n: saite(n, .42, .75, .42, 1.25, 4.5)
-laute = lambda n, nr: saite(n, (.16, .24)[nr], 1.15, (.5, .62)[nr], (.95, 1.1)[nr], 2.6)      # links heller, rechts runder
+harfe = lambda n: saite(n, .42, 1, .5, 1.25, 3.4)
+laute = lambda n, nr: saite(n, (.36, .44)[nr], (.95, .85)[nr], .6, (1.5, 1.6)[nr], 3)      # beide nah der Mitte gezupft: warm und dumpf
 
 
 def passt(v, s): return v[max((q for q in v if q <= s and len(v[q]) > 2), default=min(v))]
@@ -43,22 +35,21 @@ def gegriffen(teil):
     a, b = teil; d = {t: v for t, v in Z.items() if a <= t < b}; return [(s, passt(d, s)) for s in range(a, b)]
 
 
-def laeufe(m):
-    """Verzierte Wiederholung: zwei von drei längeren Tönen werden in Nebennoten und einen Weg zum nächsten Ton aufgelöst."""
-    aus = []
-    for i, (t, n, l) in enumerate(m):
-        if l < 1 or n not in LEITER or i % 3 == 2: aus.append((t, n, l)); continue
-        z = m[i + 1][1] if i + 1 < len(m) else n; k = LEITER.index(n); d = min(range(len(LEITER)), key=lambda q: abs(LEITER[q] - z)) - k; h = 1 if d > 0 else -1; d = abs(d)
-        weg = [0, 1, 0, -1] if d == 0 else [0, -h, 0, 2 * h] if d == 1 else [0, -h, 0, h] if d == 2 else [0, -h, h, 2 * h] if d == 3 else [0, h, 2 * h, (d - 1) * h]
-        aus += [(t + q * .25, LEITER[k + w], .25) for q, w in enumerate(weg)]
-        if l > 1: aus.append((t + 1, n, l - 1))
+def unterstimme(teil):
+    """Zweite Stimme zur Melodie: Terz, Sexte oder Quarte darunter aus dem Akkord, bei Durchgangstönen die Terz der Tonleiter, möglichst ohne Sprünge."""
+    d = {t: v for t, v in Z.items() if teil[0] <= t < teil[1]}; aus = []; vor = None
+    for t, n, l in melodie(teil):
+        pc = {x % 12 for x in passt(d, t)}; pc |= {10} if pc == {7, 2} else {6} if pc == {2, 9} else set(); dur = 6 in pc or n % 12 == 6      # leere Quinten: g-Moll, D-Dur
+        w = [n - q for q in (3, 4, 5, 8, 9) if (n - q) % 12 in pc] if n % 12 in pc else []
+        if not w: w = [n - q for q in (3, 4) if (n - q) % 12 in ((7, 9, 10, 0, 2, 4, 6) if dur else (7, 9, 10, 0, 2, 3, 5))] or [n - 5]
+        vor = min(w, key=lambda x: (abs(x - vor) if vor else n - x) + 2 * (n - x == 5)); aus.append((t, vor, l))
     return aus
 
 
 def ruhig():
     """Harfe trägt Melodie und gebrochene Akkorde, dahinter nur Flächen, ferner Chor und Wind."""
     plan = [((0, 24), 0, 0, 0), ((24, 48), .5, 0, 0), ((48, 72), .7, 0, 0), ((72, 96), .8, .45, 0), ((96, 120), .8, .3, 0), ((120, 144), 1, .7, 1), ((144, 180), .6, 0, 0), ((0, 24), .9, .8, 1), ((48, 72), .7, .4, 0), ((24, 48), .5, 0, 0)]
-    anfang(sum(b - a for (a, b), *_ in plan), 86); t0 = .5
+    anfang(sum(b - a for (a, b), *_ in plan), 112); t0 = .5
     for nr, (teil, fl, ch, okt) in enumerate(plan):
         a, b = teil; S = T.S; ort = lambda s: t0 + (s - a) * S + (.012 if s % 1 else 0); seite = lambda n: .25 + .5 * (n - 40) / 45
         for s, n, l in melodie(teil):
@@ -83,51 +74,28 @@ def ruhig():
 
 
 def duett():
-    """Zwei Lauten im Gespräch, links und rechts. f = wer die Melodie führt (0 links, 1 rechts, 2 beide), dahinter wenig Raum und leise Trommel."""
-    plan = [((0, 24), 0, 0, 0), ((24, 48), 1, 0, 0), ((48, 72), 0, 0, 0), ((72, 96), 1, 1, 0), ((96, 120), 0, 0, .5), ((120, 144), 1, 1, .6), ((144, 180), 2, 0, .6),
-            ((0, 24), 0, 1, .7), ((24, 48), 1, 1, .8), ((48, 72), 0, 1, .8), ((96, 120), 1, 0, .9), ((120, 144), 2, 1, 1), ((144, 180), 2, 0, .5)]
-    anfang(sum(b - a for (a, b), *_ in plan), 132); tr = [T.trommel(f) for f in (110, 165, 210)]; bo = T.boom(); t0 = .4; seite = (.2, .8)
-    def ton(wer, zeit, n, w): T.dazu(zeit + abs(R.normal(0, .005)), laute(n, wer), w * R.uniform(.9, 1.08), seite[wer] + R.uniform(-.02, .02), .24)
-    def griff(wer, zeit, v, w, ab=False):
-        for i, n in enumerate(sorted(v, reverse=ab)): ton(wer, zeit + i * (.009 if ab else .015), n, w * (.85 if i else 1))
-    for nr, (teil, f, verziert, fell) in enumerate(plan):
-        a, b = teil; S = T.S; ort = lambda s: t0 + (s - a) * S + (.018 if s % 1 == .5 else 0); m = melodie(teil); o = f % 2; u = 1 - o
-        if a == 144 and f == 2:                                                 # Frage und Antwort: taktweise hin und her, am Ende zusammen
-            for s, n, l in m:
-                wer = int((s - a) // 6) % 2; zu = s >= 168
-                ton(wer, ort(s), n, .42)
-                if zu: ton(1 - wer, ort(s), n - 12 if n > 66 else n, .3)
-            for s, v in gegriffen(teil):
-                wer = 1 - int((s - a) // 6) % 2; tief = sorted(v)[:-1]
-                if s % 3 == 0: griff(wer, ort(s), tief, .26)
-                elif s % 3 == 2: griff(wer, ort(s), tief[-2:], .17); griff(wer, ort(s + .5), tief[-2:], .13, True)
-        else:
-            lauf = laeufe(m) if verziert else m
-            for s, n, l in lauf: ton(o, ort(s), n, (.44 if s % 1 == 0 else .35) * (1.25 if o else 1))
-            if f == 2:                                                          # beide: der zweite in Terzen und Sexten darunter
-                for s, n, l in m:
-                    v = [x for x in passt(Z, s) if 3 <= n - x <= 9]
-                    if v and s % 1 == 0: ton(u, ort(s), max(v), .36)
-            von = 0 if a < 48 else 24; satz = {t - von + a: v for t, v in Z1.items() if von <= t < von + 24} if a < 96 and nr % 2 else None
-            if satz:                                                            # Satz der Fassung Nr. 1, ohne deren Oberstimme
-                for s, v in sorted(satz.items()):
-                    if len(v) == 1 and any(q == s and 0 < abs(n - v[0]) < 3 for q, n, _ in m): continue      # zwei Läufe, die sich reiben
-                    griff(u, ort(s), v[:-1] if len(v) > 1 else v, .25 if s % 1 == 0 else .2)
-            else:
-                for s, v in gegriffen(teil):
-                    tief = sorted(v)[:-1]
-                    if nr == 0 and s < 12: continue                            # Anfang: eine Laute allein
-                    if s % 3 == 0: ton(u, ort(s), tief[0] - (12 if tief[0] > 52 else 0), .36); griff(u, ort(s) + .012, tief, .22)
-                    else: griff(u, ort(s), tief[-3:], .19); griff(u, ort(s + .5), tief[-2:], .11, True) if s % 3 == 2 or fell else None
+    """Zwei warme Lauten, zweistimmig: eine führt, die andere singt Ton für Ton darunter mit. f = wer führt (0 links, 1 rechts)."""
+    plan = [((0, 24), 0, 0, 0), ((24, 48), 1, .5, 0), ((48, 72), 0, .6, 0), ((72, 96), 1, .8, 0), ((96, 120), 0, .8, .5), ((120, 144), 1, 1, .6), ((144, 180), 0, .8, .5),
+            ((0, 24), 1, 1, .6), ((48, 72), 0, 1, .7), ((120, 144), 1, 1, .8), ((24, 48), 0, 1, .7), ((144, 180), 1, .6, 0)]
+    anfang(sum(b - a for (a, b), *_ in plan), 126); tr = T.trommel(105); bo = T.boom(); t0 = .4; seite = (.3, .7)
+    def ton(wer, zeit, n, w): T.dazu(zeit + abs(R.normal(0, .003)), laute(n, wer), w * R.uniform(.95, 1.05), seite[wer], .34)
+    for teil, f, fl, fell in plan:
+        a, b = teil; S = T.S; ort = lambda s: t0 + (s - a) * S
+        for s, n, l in melodie(teil): ton(f, ort(s), n, .46 if s % 3 == 0 else .42)
+        for s, n, l in unterstimme(teil): ton(1 - f, ort(s) + .006, n, .38 if s % 3 == 0 else .34)
+        for s, v in gegriffen(teil):
+            tief = min(v) - (12 if min(v) > 52 else 0)
+            if s % 3 == 0: ton(1 - f, ort(s), tief, .34)
+            elif s % 3 == 2: ton(f, ort(s), tief + 12 if tief < 46 else tief, .13)
         for s in range(a, b, 3):
-            if fell:
-                for q, i, w in ((0, 0, .8), (1.5, 2, .3), (2, 1, .55), (2.5, 2, .35)): T.dazu(ort(s + q), tr[i], fell * w * .2, .5, .35)
-                if (s - a) % 6 == 0: T.dazu(ort(s), bo, fell * .2, raum=.3)
-            v = passt({t: q for t, q in Z.items() if a <= t <= s}, s); n = int((3 * S + .6) * SR)
-            if nr > 1: T.dazu(ort(s), T.saege(hz(min(v) - (12 if min(v) > 52 else 0)), n, 200, (-4, 4)) * huelle(n, .25, .55), .075, raum=.5)
+            if fell: T.dazu(ort(s), bo, fell * .24, raum=.3); T.dazu(ort(s + 2), tr, fell * .13, .5, .4)
+            for q, l in ((s, 2), (s + 2, 1)):
+                v = passt({t: x for t, x in Z.items() if a <= t < b}, q); n = int((l * S + .45) * SR)
+                for no in sorted({x - 12 if x > 62 else x for x in v}) if fl else (): T.dazu(ort(q), np.stack([T.saege(hz(no), n, 480, (-8, 3)), T.saege(hz(no), n, 480, (-3, 8))], 1) * huelle(n, .15, .42)[:, None], fl * .07, raum=.55)
+                if fl: T.dazu(ort(q), T.saege(hz(min(v) - (12 if min(v) > 52 else 0)), n, 190, (-2, 2)) * huelle(n, .03, .4), fl * .12, raum=.15)
         t0 += (b - a) * T.S
-    griff(0, t0, (43, 55, 62, 67), .42); griff(1, t0 + .09, (43, 50, 58, 62, 67, 70), .36)
-    return T.abmischen(T.hallen(), [-22, -12, -7.5, -5.5, -5, -8.5, -14.5, -21], -19.2)
+    for i, n in enumerate((43, 50, 55, 58, 62, 67)): ton(i % 2, t0 + i * .035, n, .4)
+    return T.abmischen(T.hallen(), [-20, -10, -7, -4.5, -5.5, -11.5, -21, -31], -19)
 
 
 if __name__ == '__main__':
