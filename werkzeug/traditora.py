@@ -171,6 +171,10 @@ def baue():
         t0 += (b - a) * d * S
     for i, n in enumerate((41, 48, 53, 56, 60, 65)): dazu(t0 + i * .05, zupf(n + TON), .4, .3 + i * .07, .6)      # Schlussakkord
     dazu(t0, bo, .5, raum=.5); n = int(5 * SR); dazu(t0, np.stack([sum(saege(hz(q + TON), n, 420, (-7, 6)) for q in (41, 48, 56)) for _ in '12'], 1) * huelle(n, .2, 4.5)[:, None], .1, raum=.6)
+    return hallen()
+
+
+def hallen():
     t = np.arange(int(3.2 * SR)) / SR; h = np.stack([rausch(len(t), 130, 3600) * np.exp(-t * 2.1) * np.minimum(1, t / .02) for _ in '12'], 1); h /= np.sqrt((h ** 2).sum(0))
     return trocken + np.stack([fftconvolve(hall[:, i], h[:, i])[:N] for i in (0, 1)], 1) * .9
 
@@ -183,15 +187,17 @@ def baender(x):
     F = np.abs(np.fft.rfft(x.mean(1))) ** 2; f = np.fft.rfftfreq(len(x), 1 / SR); e = np.array([F[(f >= a) & (f < b)].sum() for a, b in BAND]); return 10 * np.log10(e / e.sum())
 
 
-def abmischen(x):
+def abmischen(x, soll=ZIEL, pegel=-18.6):
     f = np.fft.rfftfreq(len(x), 1 / SR); mitte = [np.log2((a * b) ** .5) for a, b in BAND]
     for _ in range(2):
-        k = np.clip(np.array(ZIEL) - baender(x), -7, 7) * .7; g = 10 ** (np.interp(np.log2(np.maximum(f, 20)), mitte, k) / 20) * (f > 28); x = np.stack([np.fft.irfft(np.fft.rfft(x[:, i]) * g, len(x)) for i in (0, 1)], 1)
-    for _ in range(3): x = np.tanh(x * 10 ** (-18.6 / 20) / np.sqrt((x ** 2).mean()) * 1.05) / 1.02
+        k = np.clip(np.array(soll) - baender(x), -7, 7) * .7; g = 10 ** (np.interp(np.log2(np.maximum(f, 20)), mitte, k) / 20) * (f > 28); x = np.stack([np.fft.irfft(np.fft.rfft(x[:, i]) * g, len(x)) for i in (0, 1)], 1)
+    for _ in range(3): x = np.tanh(x * 10 ** (pegel / 20) / np.sqrt((x ** 2).mean()) * 1.05) / 1.02
     x *= .78 / max(.78, np.abs(x).max()); x[-int(3 * SR):] *= np.linspace(1, 0, int(3 * SR))[:, None]; return x
 
 
-if __name__ == '__main__':
-    x = abmischen(baue()); ziel = sys.argv[1] if len(sys.argv) > 1 else 'musik/traditora.mp3'
-    print(f'{LAENGE:.0f} s, Lautstärke {20 * np.log10(np.sqrt((x ** 2).mean())):.1f} dB, Spitze {np.abs(x).max():.2f}, Bänder {baender(x).round(1).tolist()}')
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', '-metadata', 'title=La Traditora', '-metadata', "composer=Marco dall'Aquila", ziel], input=x.astype(np.float32).tobytes(), check=True)
+def schreibe(x, ziel, titel='La Traditora'):
+    print(f'{ziel}: {len(x) / SR:.0f} s, Lautstärke {20 * np.log10(np.sqrt((x ** 2).mean())):.1f} dB, Spitze {np.abs(x).max():.2f}, Bänder {baender(x).round(1).tolist()}')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', '-metadata', 'title=' + titel, '-metadata', "composer=Marco dall'Aquila", ziel], input=x.astype(np.float32).tobytes(), check=True)
+
+
+if __name__ == '__main__': schreibe(abmischen(baue()), sys.argv[1] if len(sys.argv) > 1 else 'musik/traditora.mp3')

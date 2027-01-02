@@ -207,7 +207,7 @@ Für das Herz gelten die üblichen Regeln: höchstens ein Treffer je Einsatz, au
 | `bild.js` | Three.js-Darstellung. Zwischenbild aus Helligkeit + Farbrampe, zum Schluss auf die Palette gerastert. |
 | `spiel.js` | Ablauf, Kamera, Karte, Eingabe. |
 | `stil.js` | Farbstimmungen, Filmkorn. |
-| `sound.js`, `musik/` | Effekte und ruhiger Grundklang im Code erzeugt, dazu sechs Musikstücke als MP3. Mischpult „Klang“ (Startbild und Menü): Musik und Effekte getrennt regelbar oder stumm (`laut`, `regle`), dazu die Musikart: ruhig (Stücke nur auf Startbild und am Ende), Stücke (überall, je nach Lage). Fünf Stücke sind KI-generiert; `traditora` ist das gemeinfreie Saltarello „La Traditora“ von Marco dall'Aquila (um 1530), mit `werkzeug/traditora.py` selbst eingespielt, Notenquelle dort; fehlen sie, bleibt nur der Grundklang. |
+| `sound.js`, `musik/` | Effekte und ruhiger Grundklang im Code erzeugt, dazu acht Musikstücke als MP3. Mischpult „Klang“ (Startbild und Menü): Musik und Effekte getrennt regelbar oder stumm (`laut`, `regle`), dazu die Musikart: ruhig (Stücke nur auf Startbild und am Ende), Stücke (überall, je nach Lage). Fünf Stücke sind KI-generiert; `traditora` ist das gemeinfreie Saltarello „La Traditora“ von Marco dall'Aquila (um 1530), mit `werkzeug/traditora.py` selbst eingespielt, Notenquelle dort, dazu `traditora_harfe` (ruhig) und `traditora_duett` (zwei Lauten) aus `werkzeug/traditora_fassungen.py`; fehlen sie, bleibt nur der Grundklang. |
 | `lib/three.js` | Three.js r188, zusammengepackt (MIT, siehe `lib/three-LICENSE.txt`). |
 | `test.mjs` | Regeln über mehrere Gelände, danach Bots mit verschiedener Zielgenauigkeit. |
 
