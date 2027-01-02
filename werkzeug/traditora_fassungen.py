@@ -46,6 +46,20 @@ def unterstimme(teil):
     return aus
 
 
+STUETZE = {52: 50, 76: 50, 119: 50, 146: 50, 151: 48, 152: 50, 157: 48, 158: 50, 163: 48, 164: 50}      # Basstöne, wo die Handschrift keinen hat: c und d zur Kadenz
+
+
+def bassstimme(teil, vor=43):
+    """Dritte Stimme: die tiefsten Töne der Handschrift samt ihren Bassläufen, als ruhige Linie zwischen F und a."""
+    d = {t: v for t, v in sorted(Z.items()) if teil[0] <= t < teil[1]}; d = dict(sorted({**d, **{t: [n] for t, n in STUETZE.items() if teil[0] <= t < teil[1]}}.items())); oben = {t for t, _, _ in melodie(teil)}; aus = []
+    for t, v in d.items():
+        if t in T.NEBEN and len(v) == 1 or t in oben and len(v) == 1 and t not in STUETZE or min(v) >= 60 and len(v) < 4: continue      # Lauf der Oberstimme oder Akkord ohne Bass
+        n = min((min(v) % 12 + 12 * o for o in range(2, 6) if 41 <= min(v) % 12 + 12 * o <= 57), key=lambda x: abs(x - vor) + max(0, x - 53))
+        if aus and n == vor and (t % 1 or t - aus[-1][0] < 1): continue
+        aus.append((t, n)); vor = n
+    return [(t, n, min(3, (aus[i + 1][0] if i + 1 < len(aus) else teil[1]) - t)) for i, (t, n) in enumerate(aus)]
+
+
 def ruhig():
     """Harfe trägt Melodie und gebrochene Akkorde, dahinter nur Flächen, ferner Chor und Wind."""
     plan = [((0, 24), 0, 0, 0), ((24, 48), .5, 0, 0), ((48, 72), .7, 0, 0), ((72, 96), .8, .45, 0), ((96, 120), .8, .3, 0), ((120, 144), 1, .7, 1), ((144, 180), .6, 0, 0), ((0, 24), .9, .8, 1), ((48, 72), .7, .4, 0), ((24, 48), .5, 0, 0)]
@@ -74,18 +88,22 @@ def ruhig():
 
 
 def duett():
-    """Zwei warme Lauten, zweistimmig: eine führt, die andere singt Ton für Ton darunter mit. f = wer führt (0 links, 1 rechts)."""
+    """Zwei warme Lauten, zweistimmig: eine führt, die andere singt Ton für Ton darunter mit. f = wer führt (0 links, 1 rechts).
+    Ab dem zweiten Teil kommt in der Mitte eine Basslaute dazu, leise gestützt von einem gestrichenen Ton."""
     plan = [((0, 24), 0, 0, 0), ((24, 48), 1, .5, 0), ((48, 72), 0, .6, 0), ((72, 96), 1, .8, 0), ((96, 120), 0, .8, .5), ((120, 144), 1, 1, .6), ((144, 180), 0, .8, .5),
             ((0, 24), 1, 1, .6), ((48, 72), 0, 1, .7), ((120, 144), 1, 1, .8), ((24, 48), 0, 1, .7), ((144, 180), 1, .6, 0)]
     anfang(sum(b - a for (a, b), *_ in plan), 126); tr = T.trommel(105); bo = T.boom(); t0 = .4; seite = (.3, .7)
     def ton(wer, zeit, n, w): T.dazu(zeit + abs(R.normal(0, .003)), laute(n, wer), w * R.uniform(.95, 1.05), seite[wer], .34)
-    for teil, f, fl, fell in plan:
+    for nr, (teil, f, fl, fell) in enumerate(plan):
         a, b = teil; S = T.S; ort = lambda s: t0 + (s - a) * S
+        for s, n, l in bassstimme(teil) if nr else ():
+            q = int((l * S + .1) * SR); T.dazu(ort(s), saite(n, .38, .7, .32, 1.15, 3.6), (.5 if s % 3 == 0 else .42) * (.7 if a == 144 else 1), .5, .22)
+            T.dazu(ort(s), T.saege(hz(n), q, 520, (-3, 3)) * huelle(q, .07, .12), .12 if a == 144 else .17, .5, .35)
         for s, n, l in melodie(teil): ton(f, ort(s), n, .46 if s % 3 == 0 else .42)
         for s, n, l in unterstimme(teil): ton(1 - f, ort(s) + .006, n, .38 if s % 3 == 0 else .34)
         for s, v in gegriffen(teil):
             tief = min(v) - (12 if min(v) > 52 else 0)
-            if s % 3 == 0: ton(1 - f, ort(s), tief, .34)
+            if s % 3 == 0: ton(1 - f, ort(s), tief, .34) if not nr else None
             elif s % 3 == 2: ton(f, ort(s), tief + 12 if tief < 46 else tief, .13)
         for s in range(a, b, 3):
             if fell: T.dazu(ort(s), bo, fell * .24, raum=.3); T.dazu(ort(s + 2), tr, fell * .13, .5, .4)
@@ -95,7 +113,7 @@ def duett():
                 if fl: T.dazu(ort(q), T.saege(hz(min(v) - (12 if min(v) > 52 else 0)), n, 190, (-2, 2)) * huelle(n, .03, .4), fl * .12, raum=.15)
         t0 += (b - a) * T.S
     for i, n in enumerate((43, 50, 55, 58, 62, 67)): ton(i % 2, t0 + i * .035, n, .4)
-    return T.abmischen(T.hallen(), [-20, -10, -7, -4.5, -5.5, -11.5, -21, -31], -19)
+    return T.abmischen(T.hallen(), [-20, -10, -7, -4.5, -5.5, -11.5, -21, -31], -18.8)
 
 
 if __name__ == '__main__':
