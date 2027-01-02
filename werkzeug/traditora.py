@@ -1,12 +1,12 @@
-"""Spielt „La Traditora“ (Saltarello, Marco dall'Aquila, um 1530) als dunkles Synthesizer-Stück ein: musik/traditora.mp3.
-Aufruf im Projektordner: python3 werkzeug/traditora.py (braucht numpy, scipy und ffmpeg).
+"""Spielt „La Traditora“ (Saltarello, Marco dall'Aquila, um 1530) für zwei warme Lauten, Basslaute und leise Akkorde ein: musik/traditora.mp3.
+Aufruf im Projektordner: python3 werkzeug/traditora.py [ziel.mp3] (braucht numpy, scipy und ffmpeg, etwa eine Minute).
 Die Komposition ist gemeinfrei. Noten: Bayerische Staatsbibliothek, Mus.ms. 266, Nr. 38c, nach der Übertragung auf lutemusic.org
 (erfasst von Jason Kortis, herausgegeben von Sarge Gerbode). Bearbeitung und Klang sind eigen, es steckt keine fremde Aufnahme darin."""
 import subprocess
 import sys
 from functools import lru_cache
 import numpy as np
-from scipy.signal import butter, fftconvolve, lfilter, sosfilt
+from scipy.signal import butter, fftconvolve, sosfilt
 
 # Schlag:Töne (MIDI-Nummern), 3/4-Takt, f-Moll. Teile: A 0, B 48, C 96, D 144
 NOTEN = """
@@ -26,30 +26,13 @@ NOTEN = """
 156:53,60,68 156.5:72 157:62,70 157.5:68 158:67 158.5:65 159:48,64 159.5:67 160:65 160.5:62 161:48,64,67 162:53,60,68 162.5:72 163:62,70 163.5:68 164:67 164.5:65 165:48,64 165.5:67 166:65 166.5:62 167:48,64,67
 168:53,60,65 168.5:64 169:65 169.5:67 170:53,60,68 170.5:70 171:56,60,72 172:53,56,65,72 173:55,58,62,70 174:53,60,65,68 175:48,60,64,67 176:53,56,60,65 177:48,55,60,64
 """
-SR, TEMPO, TON = 44100, 118, 2      # TON = Halbtöne höher: g-Moll wie die anderen Stücke
-S = 60 / TEMPO
 
+
+SR, TON, S = 44100, 2, 60 / 126      # TON = Halbtöne höher: g-Moll; S = Sekunden je Schlag
 Z = {float(a): [int(n) + TON for n in b.split(',')] for a, b in (x.split(':') for x in NOTEN.split())}
 LAUF, NEBEN = (99.5, 123.5), (64.5, 65.5, 88.5, 89.5)      # tiefes B, das zur Melodie gehört; Läufe der Mittelstimme, die nicht dazugehören
-# Ablauf: Anfang und Ende in den Noten, Stimmen mit Lautstärke, Dehnung (2 = halbes Tempo)
-ABLAUF = [
-    (0, 24, dict(zupf=.9, grund=.5), 1),
-    (24, 48, dict(zupf=.9, bass=.7, flaeche=.55, boom=.6), 1),
-    (0, 24, dict(zupf=.6, leit=.8, bass=.85, flaeche=.7, boom=.9, trommel=.5), 1),
-    (48, 72, dict(zupf=.6, chor=.6, bass=.85, flaeche=.7, boom=.9, trommel=.6), 1),
-    (72, 96, dict(zupf=.5, leit=.9, bass=.9, flaeche=.75, boom=1, trommel=.75), 1),
-    (96, 120, dict(zupf=.45, leit=.7, chor=.5, bass=1, flaeche=.8, boom=1, trommel=.9, schlag=.7), 1),
-    (120, 144, dict(zupf=.45, hoch=.7, leit=.5, chor=.6, bass=1, flaeche=.9, boom=1, trommel=1, schlag=.9), 1),
-    (144, 180, dict(zupf=.8, leit=.55, bass=.95, flaeche=.7, boom=1, trommel=.8, schlag=.5), 1),
-    (0, 24, dict(chor=1, flaeche=.9, grund=.8, glocke=.9), 2),
-    (48, 72, dict(zupf=.7, leit=.8, chor=.4, bass=.9, flaeche=.8, boom=1, trommel=.7), 1),
-    (120, 144, dict(zupf=.4, hoch=.8, leit=.6, chor=.7, bass=1, flaeche=1, boom=1, trommel=1, schlag=1), 1),
-    (24, 48, dict(zupf=.5, hoch=.75, leit=.7, chor=.7, bass=1, flaeche=1, boom=1, trommel=1, schlag=1), 1),
-    (144, 180, dict(zupf=.9, flaeche=.6, bass=.6, boom=.6, grund=.5), 1),
-]
-LAENGE = sum((b - a) * d for a, b, _, d in ABLAUF) * S + 7
-N = int(LAENGE * SR); wuerfel = np.random.default_rng(7)
-trocken, hall = np.zeros((N, 2)), np.zeros((N, 2))
+STUETZE = {52: 50, 76: 50, 119: 50, 146: 50, 151: 48, 152: 50, 157: 48, 158: 50, 163: 48, 164: 50}      # Basstöne, wo die Handschrift keinen hat: c und d zur Kadenz
+wuerfel, R = np.random.default_rng(7), np.random.default_rng(3); N = 0; trocken = hall = None
 hz = lambda n: 440 * 2 ** ((n - 69) / 12)
 
 
@@ -74,45 +57,6 @@ def saege(f, n, dunkel, verstimmt=(0,), steil=2, grenze=7000):
     return x / len(verstimmt)
 
 
-merk = {}
-def zupf(n, hell=1):
-    """Gezupfte Saite, oben schnell verklingend."""
-    if (n, hell) not in merk:
-        f = hz(n); t = np.arange(int(2.2 * SR)) / SR; x = np.zeros(len(t))
-        for c in (-3, 3):
-            g = f * 2 ** (c / 1200)
-            for k in range(1, int(min(24, 6500 / f)) + 1): x += np.sin(2 * np.pi * g * k * t * (1 + k * k * 2e-5)) * np.sin(k * .55) / k ** .9 * np.exp(-t * (1.6 + 1.1 * k * (f / 300) ** .5)) * hell ** (k > 4)
-        merk[n, hell] = x * huelle(len(x), .003, .3) * .5
-    return merk[n, hell]
-
-
-def linie(teil, t0, d, hoch=0, dunkel=1500):
-    """Leitstimme in einem Zug: gleitet von Ton zu Ton, lange Töne beben."""
-    m = melodie(teil); a0, b0 = teil; n = int((b0 - a0) * d * S * SR) + SR; ziel = np.zeros(n); laut = np.zeros(n); beb = np.zeros(n); i1 = 0; letzter = hz(m[0][1] + hoch)
-    for a, no, l in m:
-        i, j = int((a - a0) * d * S * SR), int((a - a0 + l) * d * S * SR); ziel[i1:i] = letzter; letzter = hz(no + hoch); ziel[i:j] = letzter; i1 = j; q = j - i
-        e = np.minimum(1, np.arange(q) / (.018 * SR)) * (.55 + .45 * np.exp(-np.arange(q) / SR / .5)); r = min(q, int(.05 * SR)); e[-r:] *= np.linspace(1, .25, r); laut[i:j] = e
-        beb[i:j] = np.clip((np.arange(q) / SR - .18) / .3, 0, 1)
-    ziel[i1:] = letzter; laut[i1:] = laut[max(0, i1 - 1)] * np.exp(-np.arange(n - i1) / SR / .12)
-    c = np.exp(-1 / (.022 * SR)); gl = np.exp(lfilter([1 - c], [1, -c], np.log(ziel), zi=[np.log(ziel[0]) * c])[0]); laut = np.convolve(laut, np.ones(400) / 400, 'same')
-    f = gl * 2 ** (beb * 16 * np.sin(2 * np.pi * 5.1 * np.arange(n) / SR) / 1200); x = np.zeros(n)
-    for c in (-6, 5):
-        ph = np.cumsum(f * 2 ** (c / 1200)) / SR * 2 * np.pi
-        for k in range(1, 15): x += np.sin(ph * k) * (.45 if k % 2 == 0 else 1) / k / (1 + (f * k / dunkel) ** 2)
-    return x * laut * .5
-
-
-@lru_cache(None)
-def chor(no, n):
-    """Ferne Stimmen: Teiltöne nach den Formanten eines offenen „o“."""
-    t = np.arange(n) / SR; x = np.zeros((n, 2))
-    for s in range(4):
-        f = hz(no) * 2 ** (wuerfel.uniform(-9, 9) / 1200); ph = 2 * np.pi * f * (t + .0006 * np.sin(2 * np.pi * wuerfel.uniform(4.3, 5.4) * t + s)) + s * 2; y = np.zeros(n)
-        for k in range(1, int(3200 / f) + 1): q = f * k; y += np.sin(ph * k) * (np.exp(-((q - 480) / 170) ** 2) + .55 * np.exp(-((q - 850) / 190) ** 2) + .1 * np.exp(-((q - 2500) / 350) ** 2) + .05)
-        x[:, s % 2] += y; x[:, 1 - s % 2] += y * .35
-    return x * huelle(n, .12, .25)[:, None] * .3
-
-
 def rausch(n, a, b): return sosfilt(butter(2, [a, b], 'band', fs=SR, output='sos'), wuerfel.standard_normal(n))
 
 
@@ -124,8 +68,24 @@ def trommel(f):
     t = np.arange(int(.5 * SR)) / SR; return np.sin(2 * np.pi * np.cumsum(f * (1 + .5 * np.exp(-t * 45))) / SR) * np.exp(-t * 13) + rausch(len(t), 300, 1700) * np.exp(-t * 38) * .6
 
 
-def schlag():
-    t = np.arange(int(.7 * SR)) / SR; return rausch(len(t), 500, 3800) * (np.exp(-t * 14) + .5 * np.exp(-((t - .025) * 90) ** 2)) * .6 + np.sin(2 * np.pi * 175 * t) * np.exp(-t * 20) * .5
+@lru_cache(None)
+def saite(n, ort, abfall, mal, hell, dauer):
+    """Gezupfte Saite: ort = Zupfstelle (0,5 = Mitte, weich), abfall = Ausklang, hell = Abfall der Teiltöne."""
+    f = hz(n); t = np.arange(int(dauer * SR)) / SR; x = np.zeros(len(t))
+    for c, w in ((-1.5, .6), (2, .4)):      # zwei Saiten je Chor, fast gleich gestimmt
+        g = f * 2 ** (c / 1200)
+        for k in range(1, int(min(28, 7500 / f)) + 1): x += w * np.sin(2 * np.pi * g * k * np.sqrt(1 + 4e-5 * k * k) * t + k) * np.sin(np.pi * k * ort) / k ** hell * np.exp(-t * (abfall + mal * k) * (f / 260) ** .45)
+    an = rausch(600, 700, 3500) * np.linspace(1, 0, 600) ** 2 * .05; x[:600] += an; return x * huelle(len(x), .0015, .4)
+
+
+laute = lambda n, nr: saite(n, (.36, .44)[nr], (.95, .85)[nr], .6, (1.5, 1.6)[nr], 3)      # beide nah der Mitte gezupft: warm und dumpf
+
+
+@lru_cache(None)
+def klang(n, laenge, lage):
+    """Weicher Flächenton: schwillt an, schwebt leicht, oben dunkel; Töne des Akkords abwechselnd links und rechts."""
+    t = np.arange(laenge) / SR; x = [saege(hz(n), laenge, 560, c) * (1 + .12 * np.sin(2 * np.pi * .45 * t + n + k)) for k, c in enumerate(((-7, 2), (-2, 7)))]; w = .62 if lage % 2 else .38
+    return np.stack([x[0] * (1 - w), x[1] * w], 1) * 2 * huelle(laenge, .28, .45)[:, None]
 
 
 def melodie(teil):
@@ -133,44 +93,71 @@ def melodie(teil):
     return [(t, n, min(2, (m[i + 1][0] if i + 1 < len(m) else b) - t)) for i, (t, n) in enumerate(m)]
 
 
+def passt(v, s): return v[max((q for q in v if q <= s and len(v[q]) > 2), default=min(v))]
+
+
+def voll(v):
+    """Tonklassen eines Akkords; leere Quinten ergänzt zu g-Moll und D-Dur."""
+    pc = {x % 12 for x in v}; return pc | ({10} if pc == {7, 2} else {6} if pc == {2, 9} else set())
+
+
+def akkord(v): return sorted(next(n for n in range(53, 65) if n % 12 == p) for p in voll(v))      # enge Lage unter der Melodie
+
+
+def gegriffen(teil):
+    """Harmonie je Schlag."""
+    a, b = teil; d = {t: v for t, v in Z.items() if a <= t < b}; return [(s, passt(d, s)) for s in range(a, b)]
+
+
+def unterstimme(teil):
+    """Zweite Stimme zur Melodie: Terz, Sexte oder Quarte darunter aus dem Akkord, bei Durchgangstönen die Terz der Tonleiter, möglichst ohne Sprünge."""
+    d = {t: v for t, v in Z.items() if teil[0] <= t < teil[1]}; aus = []; vor = None
+    for t, n, l in melodie(teil):
+        pc = voll(passt(d, t)); dur = 6 in pc or n % 12 == 6
+        w = [n - q for q in (3, 4, 5, 8, 9) if (n - q) % 12 in pc] if n % 12 in pc else []
+        if not w: w = [n - q for q in (3, 4) if (n - q) % 12 in ((7, 9, 10, 0, 2, 4, 6) if dur else (7, 9, 10, 0, 2, 3, 5))] or [n - 5]
+        vor = min(w, key=lambda x: (abs(x - vor) if vor else n - x) + 2 * (n - x == 5)); aus.append((t, vor, l))
+    return aus
+
+
+def bassstimme(teil, vor=43):
+    """Dritte Stimme: die tiefsten Töne der Handschrift samt ihren Bassläufen, als ruhige Linie zwischen F und a."""
+    d = {t: v for t, v in sorted(Z.items()) if teil[0] <= t < teil[1]}; d = dict(sorted({**d, **{t: [n] for t, n in STUETZE.items() if teil[0] <= t < teil[1]}}.items())); oben = {t for t, _, _ in melodie(teil)}; aus = []
+    for t, v in d.items():
+        if t in NEBEN and len(v) == 1 or t in oben and len(v) == 1 and t not in STUETZE or min(v) >= 60 and len(v) < 4: continue      # Lauf der Oberstimme oder Akkord ohne Bass
+        n = min((min(v) % 12 + 12 * o for o in range(2, 6) if 41 <= min(v) % 12 + 12 * o <= 57), key=lambda x: abs(x - vor) + max(0, x - 53))
+        if aus and n == vor and (t % 1 or t - aus[-1][0] < 1): continue
+        aus.append((t, n)); vor = n
+    return [(t, n, min(3, (aus[i + 1][0] if i + 1 < len(aus) else teil[1]) - t)) for i, (t, n) in enumerate(aus)]
+
+
 def baue():
-    bo, tr, sch = boom(), [trommel(f) for f in (128, 172, 215)], schlag(); t0 = .4
-    for nr, (a, b, L, d) in enumerate(ABLAUF):
-        ort = lambda s: t0 + (s - a) * d * S; teil = (a, b); g = lambda s: L.get(s, 0)
-        for s, v in sorted(Z.items()):
-            if not a <= s < b: continue
-            if g('zupf'):
-                for i, n in enumerate(sorted(v)): dazu(ort(s) + i * .011 + wuerfel.uniform(0, .006), zupf(n), g('zupf') * (.34 if n == max(v) else .2) * (1.15 if s % 3 == 0 else .92), .34 + .05 * (n % 7), .34)
-            if g('glocke') and s % 1 == 0 and max(v) >= 60 + TON: dazu(ort(s), zupf(max(v) + 12, .5), g('glocke') * .2, .65, .7)
-        takte = range(a, b, 3)
-        for t in takte:
-            for s, l in ([(t, 2), (t + 2, 1)] if d == 1 else [(t, 1), (t + 1, 1), (t + 2, 1)]):      # Harmonie: Töne, die auf dem Schlag liegen
-                v = next((Z[q] for q in (s, s - 1, s - 2) if q in Z and len(Z[q]) > 2), None)
-                if not v: continue
-                n = int((l * d * S + .35) * SR); tief = min(v); tief -= 12 if tief > 50 + TON else 0
-                if g('flaeche'):
-                    for no in sorted({x if x < 62 + TON else x - 12 for x in v}):
-                        x = np.stack([saege(hz(no), n, 620, (-9, 4)), saege(hz(no), n, 620, (-4, 9))], 1) * huelle(n, .09, .33)[:, None]; dazu(ort(s), x, g('flaeche') * .13, raum=.5)
-                if g('chor'):
-                    for no in sorted({x for x in v if x >= 55})[-3:]: dazu(ort(s), chor(no, n), g('chor') * .07, raum=.65)
-                if g('bass'):
-                    for q in ((0, .9), (1, .9)) if l == 2 else ((0, .9),):
-                        m = int(q[1] * S * d * SR); dazu(ort(s + q[0]), (saege(hz(tief), m, 240, (-3, 3)) + .8 * np.sin(2 * np.pi * hz(tief) * np.arange(m) / SR)) * huelle(m, .008, .12) * np.exp(-np.arange(m) / SR * 1.3), g('bass') * .36 * (1 if q[0] == 0 else .7), raum=.08)
-            if g('boom') and (t - a) % (3 if g('trommel') > .55 else 6) == 0: dazu(ort(t), bo, g('boom') * .55, raum=.28)
-            if g('trommel'):                                                                    # Saltarello: schwer, leicht, Auftakt
-                for s, i, w in ((0, 0, .8), (1, 1, .45), (1.5, 2, .3), (2, 0, .6), (2.5, 2, .38)) if (t - a) % 12 != 9 else ((0, 0, .8), (1, 1, .5), (1.5, 1, .45), (2, 0, .6), (2.25, 2, .4), (2.5, 1, .5), (2.75, 0, .55)): dazu(ort(t + s), tr[i], g('trommel') * w * .36, .38 + .12 * i, .3)
-            if g('schlag'): dazu(ort(t + 2), sch, g('schlag') * .2, .55, .65)
-        if g('chor'):                                                                           # der Chor singt die Melodie mit
-            for s, n, l in melodie(teil): dazu(ort(s), chor(n, int((l * d * S + .12) * SR)), g('chor') * .2, raum=.5)
-        if g('leit'): dazu(t0, linie(teil, t0, d), g('leit') * .36, .46, .4)
-        if g('hoch'): dazu(t0, linie(teil, t0, d, 12, 2000), g('hoch') * .24, .56, .55)
-        if g('grund'):
-            n = int((b - a) * d * S * SR); x = np.stack([saege(hz(x), n, 330, (-7, 3)) + saege(hz(x + 7), n, 330, (-3, 7)) * .6 for x in (29 + 12 + TON, 29 + TON)], 1); dazu(t0, x * huelle(n, 2, 2)[:, None] * (1 + .25 * np.sin(np.arange(n) / SR * .8))[:, None], g('grund') * .2, raum=.4)
-        if nr + 1 < len(ABLAUF) and ABLAUF[nr + 1][2].get('boom', 0) >= .9 and nr % 2:            # Windstoß vor dem nächsten Teil
-            n = int(3 * d * S * SR); dazu(ort(b) - n / SR, rausch(n, 400, 2600) * np.linspace(0, 1, n) ** 2.5, .05, raum=.7)
-        t0 += (b - a) * d * S
-    for i, n in enumerate((41, 48, 53, 56, 60, 65)): dazu(t0 + i * .05, zupf(n + TON), .4, .3 + i * .07, .6)      # Schlussakkord
-    dazu(t0, bo, .5, raum=.5); n = int(5 * SR); dazu(t0, np.stack([sum(saege(hz(q + TON), n, 420, (-7, 6)) for q in (41, 48, 56)) for _ in '12'], 1) * huelle(n, .2, 4.5)[:, None], .1, raum=.6)
+    """Zwei warme Lauten, zweistimmig: eine führt, die andere singt Ton für Ton darunter mit. f = wer führt (0 links, 1 rechts).
+    Ab dem zweiten Teil kommt in der Mitte eine Basslaute dazu, leise gestützt von einem gestrichenen Ton."""
+    global N, trocken, hall
+    plan = [((0, 24), 0, 0, 0), ((24, 48), 1, .5, 0), ((48, 72), 0, .6, 0), ((72, 96), 1, .8, 0), ((96, 120), 0, .8, .5), ((120, 144), 1, 1, .6), ((144, 180), 0, .8, .5),
+            ((0, 24), 1, 1, .6), ((48, 72), 0, 1, .7), ((120, 144), 1, 1, .8), ((24, 48), 0, 1, .7), ((144, 180), 1, .6, 0)]
+    N = int((sum(b - a for (a, b), *_ in plan) * S + 8) * SR); trocken, hall = np.zeros((N, 2)), np.zeros((N, 2)); tr = trommel(105); bo = boom(); t0 = .4; seite = (.3, .7)
+    def ton(wer, zeit, n, w): dazu(zeit + abs(R.normal(0, .003)), laute(n, wer), w * R.uniform(.95, 1.05), seite[wer], .34)
+    for nr, (teil, f, fl, fell) in enumerate(plan):
+        a, b = teil; ort = lambda s: t0 + (s - a) * S
+        for s, n, l in bassstimme(teil) if nr else ():
+            q = int((l * S + .1) * SR); dazu(ort(s), saite(n, .38, .7, .32, 1.15, 3.6), (.5 if s % 3 == 0 else .42) * (.7 if a == 144 else 1), .5, .22)
+            dazu(ort(s), saege(hz(n), q, 520, (-3, 3)) * huelle(q, .07, .12), .12 if a == 144 else .17, .5, .35)
+        for s, n, l in melodie(teil): ton(f, ort(s), n, .46 if s % 3 == 0 else .42)
+        for s, n, l in unterstimme(teil): ton(1 - f, ort(s) + .006, n, .38 if s % 3 == 0 else .34)
+        for s, v in gegriffen(teil):
+            tief = min(v) - (12 if min(v) > 52 else 0)
+            if s % 3 == 0: ton(1 - f, ort(s), tief, .34) if not nr else None
+            elif s % 3 == 2: ton(f, ort(s), tief + 12 if tief < 46 else tief, .13)
+        for s in range(a, b, 3):
+            if fell: dazu(ort(s), bo, fell * .24, raum=.3); dazu(ort(s + 2), tr, fell * .13, .5, .4)
+            for q, l in ((s, 2), (s + 2, 1)):
+                v = passt({t: x for t, x in Z.items() if a <= t < b}, q); n = int((l * S + .45) * SR)
+                for i, no in enumerate(akkord(v)): dazu(ort(q), klang(no, n, i), (.55 + .45 * fl) * .15, raum=.6)      # leiser Akkord im Hintergrund
+                if fl: dazu(ort(q), saege(hz(min(v) - (12 if min(v) > 52 else 0)), n, 190, (-2, 2)) * huelle(n, .03, .4), fl * .12, raum=.15)
+        t0 += (b - a) * S
+    for i, n in enumerate((43, 50, 55, 58, 62, 67)): ton(i % 2, t0 + i * .035, n, .4)
     return hallen()
 
 
@@ -180,14 +167,14 @@ def hallen():
 
 
 BAND = [(20, 60), (60, 120), (120, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000)]
-ZIEL = [-10, -7, -8, -8, -6.2, -9.3, -16, -21.5]      # Mittel der vorhandenen Stücke, Dezibel je Band
+SOLL = [-20, -10, -7, -4.5, -5.5, -11.5, -21, -31]      # gewünschte Dezibel je Band: warm und dumpf
 
 
 def baender(x):
     F = np.abs(np.fft.rfft(x.mean(1))) ** 2; f = np.fft.rfftfreq(len(x), 1 / SR); e = np.array([F[(f >= a) & (f < b)].sum() for a, b in BAND]); return 10 * np.log10(e / e.sum())
 
 
-def abmischen(x, soll=ZIEL, pegel=-18.6):
+def abmischen(x, soll=SOLL, pegel=-18.8):
     f = np.fft.rfftfreq(len(x), 1 / SR); mitte = [np.log2((a * b) ** .5) for a, b in BAND]
     for _ in range(2):
         k = np.clip(np.array(soll) - baender(x), -7, 7) * .7; g = 10 ** (np.interp(np.log2(np.maximum(f, 20)), mitte, k) / 20) * (f > 28); x = np.stack([np.fft.irfft(np.fft.rfft(x[:, i]) * g, len(x)) for i in (0, 1)], 1)

@@ -85,7 +85,7 @@ export const play = n => { if (ac && laut.effekte) S[n]?.(); };
 
 // ---- Musik ---------------------------------------------------------------
 // Jede Szene hat eine Folge von Stücken; Wechsel und Ende werden überblendet. Geladen wird erst, was gebraucht wird.
-const FOLGE = { start: ['tor', 'traditora', 'traditora_harfe'], burg: ['burg1', 'burg2', 'traditora', 'traditora_duett'], krieg: ['krieg'], sieg: ['morgen', 'traditora_harfe'], ende: ['tor'] }, BLENDE = 3.5, dateien = {}, stellen = {};
+const FOLGE = { start: ['tor', 'traditora'], burg: ['burg1', 'burg2', 'traditora'], krieg: ['krieg'], sieg: ['morgen'], ende: ['tor'] }, BLENDE = 3.5, dateien = {}, stellen = {};
 let szene = 'start', dreh = 0, jetzt = null, laedt = null;
 const datei = n => (dateien[n] ||= fetch(`musik/${n}.mp3`).then(r => { if (!r.ok) throw Error(r.status); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { delete dateien[n]; return null; }));
 const belagert = () => szene === 'burg' || szene === 'krieg', soll = () => (!laut.musik || art === 'ruhig' && belagert() ? null : FOLGE[szene][dreh % FOLGE[szene].length]);      // null = kein Stück
